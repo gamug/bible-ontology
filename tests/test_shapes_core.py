@@ -27,6 +27,10 @@ CASES = {
     "unresolved": {("ClaimUnresolvedTarget", WARNING)},
     "unresolved-with-object": {("ClaimUnresolvedHasNoObject", VIOLATION), ("ClaimUnresolvedTarget", WARNING)},
     "undeclared-property": {("Claim", VIOLATION)},
+    "literal-object": {("claimObject", VIOLATION)},
+    "untyped-claim": {("ClaimTyped", VIOLATION)},
+    # A subclass of Claim is checked too: the shortcut ex:passage bo:alignsTo ex:other is missing.
+    "subclass-claim": {("ClaimShortcut", VIOLATION)},
 }
 
 

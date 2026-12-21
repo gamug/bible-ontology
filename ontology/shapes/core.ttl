@@ -29,7 +29,7 @@ bos:claimPredicate a sh:PropertyShape ;
     sh:path bo:claimPredicate ; sh:maxCount 1 ; sh:nodeKind sh:IRI .
 
 bos:claimObject a sh:PropertyShape ;
-    sh:path bo:claimObject ; sh:maxCount 1 .
+    sh:path bo:claimObject ; sh:maxCount 1 ; sh:nodeKind sh:BlankNodeOrIRI .
 
 bos:source a sh:PropertyShape ;
     sh:path bo:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:class bo:Source .
@@ -54,6 +54,11 @@ bos:noVerseInSource a sh:PropertyShape ;
 
 bos:unresolvedTarget a sh:PropertyShape ;
     sh:path bo:unresolvedTarget ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 .
+
+# A node that uses the claim structure must be typed, or none of these shapes would look at it.
+bos:ClaimTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:claimSubject , bo:claimPredicate , bo:claimObject ;
+    sh:class bo:Claim .
 
 # A claim has a predicate and an object, except a NameMatch (its target is nameMatchTarget) and an
 # unresolved see-also claim (it has only the raw text).
