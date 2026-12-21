@@ -176,7 +176,7 @@ Tasks for the product Work Items are decomposed here when each Work Item starts 
 
 ### TASK-018 — Owner decisions on the register
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** TASK-017
 - **Acceptance criteria:** AC-FR002-01
