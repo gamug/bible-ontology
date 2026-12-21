@@ -67,6 +67,8 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 
 ## 4. Datatype properties
 
+Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`: `book`, `usfmCode`, `bookOrder`, the endpoint and ordinal properties, and `wholeChapter`). The declaration is descriptive; no reasoner is run (adr-010). The three per-source book-code properties are not functional until a conversion verifies them.
+
 | Property | Domain | Range | Notes |
 |---|---|---|---|
 | `usfmCode` | `Book` | string | Canonical key, for example `GEN` |
