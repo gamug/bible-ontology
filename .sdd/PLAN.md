@@ -4,7 +4,7 @@
 
 ## FR-001 — Discover and initialize the project
 
-FR-001 is the only functional requirement. It is fulfilled by completing WI-001 through WI-006 in order. The project remains intentionally undefined until discovery produces `docs/PRODUCT.md`.
+FR-001 is the initialization requirement. It is fulfilled by completing WI-001 through WI-006 in order, and is complete. The product requirements discovered in WI-001 are `FR-002` to `FR-021`; their Work Items (WI-007 to WI-026) are under "Product Work Items" below.
 
 ### Acceptance criteria
 
@@ -251,7 +251,7 @@ Implement FR-017: The graph shall keep AI-written TIPNR descriptions in a separa
 ### WI-023 — Release manifest
 
 **Parent:** FR-018  
-**Depends on:** WI-014, WI-015, WI-016, WI-017, WI-018  
+**Depends on:** WI-014, WI-015, WI-016, WI-017, WI-018, WI-019, WI-022  
 **Acceptance criteria:** AC-FR018-01
 
 Implement FR-018: WHEN a release is tagged, the repository shall include a manifest with attribution and licence records for every source, the pinned source versions, and the published dataset revision.
@@ -271,7 +271,7 @@ Implement FR-019: WHERE a conversion or validation step is run locally, the repo
 ### WI-025 — CI publishing to Hugging Face
 
 **Parent:** FR-020  
-**Depends on:** WI-020, WI-023  
+**Depends on:** WI-020, WI-021, WI-023, WI-026  
 **Acceptance criteria:** AC-FR020-01
 
 Implement FR-020: WHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository using a token held only in the CI secret store.
