@@ -116,3 +116,28 @@ ex:m9 a bo:NameMatch ;
     bo:ambiguous true ;
     bo:candidateCount 3 ;
     bo:nameMatchTarget ex:person .
+ex:group bo:parentOf ex:person .
+ex:c20 a bo:Claim ;
+    bo:claimSubject ex:group ;
+    bo:claimPredicate bo:parentOf ;
+    bo:claimObject ex:person .
+ex:person bo:parentOf ex:group2 .
+ex:c21 a bo:Claim ;
+    bo:claimSubject ex:person ;
+    bo:claimPredicate bo:parentOf ;
+    bo:claimObject ex:group2 .
+ex:group bo:childOf ex:group2 .
+ex:c22 a bo:Claim ;
+    bo:claimSubject ex:group ;
+    bo:claimPredicate bo:childOf ;
+    bo:claimObject ex:group2 .
+ex:group bo:siblingOf ex:group2 .
+ex:c23 a bo:Claim ;
+    bo:claimSubject ex:group ;
+    bo:claimPredicate bo:siblingOf ;
+    bo:claimObject ex:group2 .
+ex:group bo:partnerOf ex:person .
+ex:c24 a bo:Claim ;
+    bo:claimSubject ex:group ;
+    bo:claimPredicate bo:partnerOf ;
+    bo:claimObject ex:person .
