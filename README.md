@@ -25,6 +25,10 @@ bash scripts/init.sh
 
 The script installs the locked Python 3.12 environment, installs the git hooks, and runs the baseline checks (`ruff`, `pytest`, `pre-commit`). A missing prerequisite or a failing step stops it with the error and a recovery hint. Re-running it is safe.
 
+## Converting a source
+
+`uv run python -m bible_ontology.convert <source>` converts one source pinned in `sources.toml` and writes Turtle under `build/`. No source has a converter yet. The raw inputs are cached in `.cache/sources/`, which Git ignores. Keep a copy of that folder: OpenBible replaces its downloads in place, so your copy may be the only way to rebuild a pinned version.
+
 ## Working here
 
 The repository follows Specification-Driven Development: see `.sdd/constitution.md`, `.sdd/SPEC.md`, `.sdd/PLAN.md`, and `.sdd/TASKS.md`. Copy `.env.example` to `.env` for the publishing token; `.env` is git-ignored and must never be committed.
