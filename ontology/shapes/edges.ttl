@@ -195,3 +195,16 @@ bos:MarkerOnlyFamily a sh:NodeShape ;
 bos:NameMatchTyped a sh:NodeShape ;
     sh:targetSubjectsOf bo:method , bo:ambiguous , bo:candidateCount , bo:nameMatchTarget ;
     sh:class bo:NameMatch .
+
+# The annotations that mark chains. No depth limit has a value yet; it is decided when the graph is
+# evaluated.
+
+bos:ChainAnnotations a sh:NodeShape ;
+    sh:targetSubjectsOf bo:chainable , bo:suggestedMaxDepth ;
+    sh:property bos:chainable , bos:suggestedMaxDepth .
+
+bos:chainable a sh:PropertyShape ;
+    sh:path bo:chainable ; sh:maxCount 1 ; sh:datatype xsd:boolean .
+
+bos:suggestedMaxDepth a sh:PropertyShape ;
+    sh:path bo:suggestedMaxDepth ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 .
