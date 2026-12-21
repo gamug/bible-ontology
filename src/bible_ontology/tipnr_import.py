@@ -148,16 +148,17 @@ def add_family(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
     by_tag = {record.tag: record for record in parsed.records}
     problems: list[Problem] = []
 
-    def usable(owner: Record, tag: str) -> Record | None:
+    def reachable(owner: Record, tag: str) -> bool:
+        """True when the far end is a person or a group; otherwise the link is reported."""
         other = by_tag.get(tag)
         if other is None:
             problems.append(Problem(owner.line, owner.tag, "family link not imported: no record has this tag", tag))
-        elif not {BO.Person, BO.Group} & set(_kind(other)[1]):
+            return False
+        if not {BO.Person, BO.Group} & set(_kind(other)[1]):
             kind = "a place" if BO.Place in _kind(other)[1] else "an other name"
             problems.append(Problem(owner.line, owner.tag, f"family link not imported: the other end is {kind}", tag))
-        else:
-            return other
-        return None
+            return False
+        return True
 
     parents: dict[tuple[str, str], list[tuple[Record, str | None]]] = {}
     for record in parsed.records:  # the parents lists come first, so their marker is listed first
@@ -169,7 +170,7 @@ def add_family(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
     for (parent_tag, child_tag), listed in parents.items():
         owner = listed[0][0]
         far = child_tag if owner.tag == parent_tag else parent_tag  # the owner is a person or group itself
-        if not usable(owner, far):
+        if not reachable(owner, far):
             continue
         marker, difference = _merge([m for _, m in listed])
         if difference:
@@ -197,12 +198,14 @@ def add_family(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
         for (a, b), listed in sides.items():
             owner = listed[0][0]
             key = frozenset((a, b))
-            if not usable(owner, b):
+            if not reachable(owner, b):
                 continue
             marker, difference = _merge(pairs[key])
             if marker not in (None, "?"):
-                reason = f"family link not imported: marker {marker} does not fit a {column[:-1]} link"
-                problems.append(Problem(owner.line, owner.tag, reason, b))
+                if key not in told:
+                    told.add(key)
+                    reason = f"family link not imported: marker {marker} does not fit a {column[:-1]} link"
+                    problems.append(Problem(owner.line, owner.tag, reason, b))
                 continue
             if difference and key not in told:
                 told.add(key)

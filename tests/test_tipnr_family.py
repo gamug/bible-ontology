@@ -153,6 +153,11 @@ class SiblingAndPartnerTest(unittest.TestCase):
         self.assertEqual(list(kinds["family"].triples((None, BO.siblingOf, None))), [])
         self.assertEqual(len(problems), 1)
 
+    def test_a_marker_that_does_not_fit_is_reported_once_for_a_pair_listed_both_ways(self):
+        _, kinds, problems = build(member(A, siblings=f"{B}(d)"), member(B, siblings=f"{A}(d)"))
+        self.assertEqual(list(kinds["family"].triples((None, BO.siblingOf, None))), [])
+        self.assertEqual(len(problems), 1)
+
     def test_groups_may_be_siblings(self):
         g1 = ["PERSON(s)", person("Ammon@Gen.19.38=H9301", kind="Group", siblings="Moab@Gen.19.37"), form()]
         g2 = ["PERSON(s)", person("Moab@Gen.19.37=H9302", kind="Group"), form(unique="Moab@Gen.19.37")]
