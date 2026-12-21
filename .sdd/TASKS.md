@@ -63,7 +63,7 @@ Calls agreed with the tasks:
 
 ### TASK-050 — Family arcs and tribes
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-012
 - **Depends on:** TASK-048
 - **Acceptance criteria:** AC-FR007-01

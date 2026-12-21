@@ -1,8 +1,8 @@
 @prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
 @prefix ex: <https://example.org/fixture/> .
 
-ex:person bo:childOf ex:group .
+ex:person bo:childOf ex:place .
 ex:c20 a bo:Claim ;
     bo:claimSubject ex:person ;
     bo:claimPredicate bo:childOf ;
-    bo:claimObject ex:group .
+    bo:claimObject ex:place .

@@ -13,35 +13,35 @@ bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-o
 
 bos:parentOfDomain a sh:NodeShape ;
     sh:targetSubjectsOf bo:parentOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:parentOfRange a sh:NodeShape ;
     sh:targetObjectsOf bo:parentOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:childOfDomain a sh:NodeShape ;
     sh:targetSubjectsOf bo:childOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:childOfRange a sh:NodeShape ;
     sh:targetObjectsOf bo:childOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:siblingOfDomain a sh:NodeShape ;
     sh:targetSubjectsOf bo:siblingOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:siblingOfRange a sh:NodeShape ;
     sh:targetObjectsOf bo:siblingOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:partnerOfDomain a sh:NodeShape ;
     sh:targetSubjectsOf bo:partnerOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:partnerOfRange a sh:NodeShape ;
     sh:targetObjectsOf bo:partnerOf ;
-    sh:class bo:Person .
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
 
 bos:ancestorOfDomain a sh:NodeShape ;
     sh:targetSubjectsOf bo:ancestorOf ;

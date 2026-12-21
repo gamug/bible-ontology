@@ -49,10 +49,10 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 | `backedBy` | `Claim` | `Passage` | none | Backing passages where the source gives them (adr-010) |
 | `book` | `Passage` | `Book` | none | Book of the passage |
 | `alignsTo` | `Passage` | `Passage` | symmetric | Shortcut for `AlignmentClaim` |
-| `parentOf` | `Person` | `Person` | `childOf` | Direct parent only; marker `a` never lands here |
+| `parentOf` | `Person`, `Group` | `Person`, `Group` | `childOf` | Direct parent only; marker `a` never lands here (adr-017) |
 | `ancestorOf` | `Person`, `Group` | `Person`, `Group` | `descendantOf` | Marker `a` ancestry; `d` and `f` carried as claim qualifiers |
-| `siblingOf` | `Person` | `Person` | symmetric | Only where the source attests it |
-| `partnerOf` | `Person` | `Person` | symmetric | Only where the source attests it |
+| `siblingOf` | `Person`, `Group` | `Person`, `Group` | symmetric | Only where the source attests it (adr-017) |
+| `partnerOf` | `Person`, `Group` | `Person`, `Group` | symmetric | Only where the source attests it (adr-017) |
 | `memberOfTribe` | `Person` | `Group` | none | Tribe or nation as a relation, not a class (adr-011) |
 | `hasForm` | `Person`, `Group`, `Place`, `OtherName` | `NameForm` | `formOf` | One name form, modelled once |
 | `occursIn` | `NameForm` | `Passage` | none | Occurrence of a form; carries no repeated form text |

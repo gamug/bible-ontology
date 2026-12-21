@@ -125,3 +125,116 @@ def add_occurrences(parsed: Parsed, source: Source, kinds: MutableMapping[str, G
             node = add_passage(passages, verse)
             add_arc(arcs, source, form_iri, BO.occursIn, node, backed_by=[node])
     return problems
+
+
+_MARKS = {"?": "?", "d": "d", "a": "a", "f": "f", "d?": "?"}  # TIPNR's d? is kept as ? (adr-017)
+_ERA = "Early Patriarch"
+
+
+def _merge(marks: list[str | None]) -> tuple[str | None, str | None]:
+    """One marker for a link listed by several sides, and why the sides differ, if they do."""
+    given = [_MARKS[m] for m in marks if m]
+    kept = list(dict.fromkeys(given))
+    if not kept:
+        return None, None
+    if len(kept) > 1:
+        return kept[0], "markers differ; the first listed is kept"
+    return kept[0], ("marker given by one side only" if len(given) < len(marks) else None)
+
+
+def add_family(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> list[Problem]:
+    """Add parent, ancestor, sibling and partner arcs (kind `family`) and report what has no home."""
+    graph = kinds.setdefault("family", Graph())
+    by_tag = {record.tag: record for record in parsed.records}
+    problems: list[Problem] = []
+
+    def usable(owner: Record, tag: str) -> Record | None:
+        other = by_tag.get(tag)
+        if other is None:
+            problems.append(Problem(owner.line, owner.tag, "family link not imported: no record has this tag", tag))
+        elif not {BO.Person, BO.Group} & set(_kind(other)[1]):
+            kind = "a place" if BO.Place in _kind(other)[1] else "an other name"
+            problems.append(Problem(owner.line, owner.tag, f"family link not imported: the other end is {kind}", tag))
+        else:
+            return other
+        return None
+
+    parents: dict[tuple[str, str], list[tuple[Record, str | None]]] = {}
+    for record in parsed.records:  # the parents lists come first, so their marker is listed first
+        for relation in record.parents:
+            parents.setdefault((relation.tag, record.tag), []).append((record, relation.marker))
+    for record in parsed.records:
+        for relation in record.offspring:
+            parents.setdefault((record.tag, relation.tag), []).append((record, relation.marker))
+    for (parent_tag, child_tag), listed in parents.items():
+        owner = listed[0][0]
+        far = child_tag if owner.tag == parent_tag else parent_tag  # the owner is a person or group itself
+        if not usable(owner, far):
+            continue
+        marker, difference = _merge([m for _, m in listed])
+        if difference:
+            problems.append(Problem(owner.line, owner.tag, f"family link: {difference}", far))
+        predicate = BO.ancestorOf if marker == "a" else BO.parentOf
+        add_arc(
+            graph,
+            source,
+            entity_node(by_tag[parent_tag]),
+            predicate,
+            entity_node(by_tag[child_tag]),
+            backed_by=[],
+            marker=marker,
+        )
+
+    for column, predicate in (("siblings", BO.siblingOf), ("partners", BO.partnerOf)):
+        sides: dict[tuple[str, str], list[tuple[Record, str | None]]] = {}
+        for record in parsed.records:
+            for relation in getattr(record, column):
+                sides.setdefault((record.tag, relation.tag), []).append((record, relation.marker))
+        pairs: dict[frozenset[str], list[str | None]] = {}
+        for (a, b), listed in sides.items():
+            pairs.setdefault(frozenset((a, b)), []).extend(m for _, m in listed)
+        told: set[frozenset[str]] = set()
+        for (a, b), listed in sides.items():
+            owner = listed[0][0]
+            key = frozenset((a, b))
+            if not usable(owner, b):
+                continue
+            marker, difference = _merge(pairs[key])
+            if marker not in (None, "?"):
+                reason = f"family link not imported: marker {marker} does not fit a {column[:-1]} link"
+                problems.append(Problem(owner.line, owner.tag, reason, b))
+                continue
+            if difference and key not in told:
+                told.add(key)
+                problems.append(Problem(owner.line, owner.tag, f"family link: {difference}", b))
+            add_arc(
+                graph, source, entity_node(by_tag[a]), predicate, entity_node(by_tag[b]), backed_by=[], marker=marker
+            )
+    return problems
+
+
+def add_tribes(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> list[Problem]:
+    """Add a group for each tribe or nation value and a `memberOfTribe` arc for each person (kind `tribe`)."""
+    graph = kinds.setdefault("tribe", Graph())
+    problems: list[Problem] = []
+    for record in parsed.records:
+        if record.tribe is None:
+            continue
+        value, marker = record.tribe, None
+        if value.endswith("(?)"):
+            value, marker = value[:-3].strip(), "?"
+        if record.kind == "Group" or BO.Person not in _kind(record)[1]:
+            reason = "tribe or nation not imported: only a person belongs to one"
+        elif value == _ERA:
+            reason = "tribe or nation not imported: the value names an era"
+        elif not value or "@" in value:
+            reason = "tribe or nation not imported: the value cannot be a name"
+        else:
+            group = URIRef(f"{BASE}id/group/{_encoded(value)}")
+            graph.add((group, RDF.type, BO.Group))
+            graph.add((group, BO.sourceTag, Literal(value)))
+            graph.add((group, BO.labelEn, Literal(value)))
+            add_arc(graph, source, entity_node(record), BO.memberOfTribe, group, backed_by=[], marker=marker)
+            continue
+        problems.append(Problem(record.line, record.tag, reason, record.tribe))
+    return problems

@@ -24,18 +24,18 @@ bo:NameMatch a owl:Class ;
 
 bo:parentOf a owl:ObjectProperty ;
     rdfs:label "parent of"@en ;
-    rdfs:comment "A direct parent of a person. Marker a never lands here; ancestry is ancestorOf."@en ;
+    rdfs:comment "A direct parent, of a person or a group. The source's marker stays on the claim. Marker a never lands here; ancestry is ancestorOf (adr-017)."@en ;
     owl:inverseOf bo:childOf ;
     bo:chainable true ;
-    rdfs:domain bo:Person ;
-    rdfs:range bo:Person .
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] .
 
 bo:childOf a owl:ObjectProperty ;
     rdfs:label "child of"@en ;
-    rdfs:comment "A direct child of a person. Inverse of parentOf."@en ;
+    rdfs:comment "A direct child, of a person or a group. Inverse of parentOf (adr-017)."@en ;
     bo:chainable true ;
-    rdfs:domain bo:Person ;
-    rdfs:range bo:Person .
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] .
 
 bo:ancestorOf a owl:ObjectProperty ;
     rdfs:label "ancestor of"@en ;
@@ -54,17 +54,17 @@ bo:descendantOf a owl:ObjectProperty ;
 
 bo:siblingOf a owl:ObjectProperty, owl:SymmetricProperty ;
     rdfs:label "sibling of"@en ;
-    rdfs:comment "A sibling, only where the source attests it."@en ;
+    rdfs:comment "A sibling, of a person or a group, only where the source attests it (adr-017)."@en ;
     bo:chainable true ;
-    rdfs:domain bo:Person ;
-    rdfs:range bo:Person .
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] .
 
 bo:partnerOf a owl:ObjectProperty, owl:SymmetricProperty ;
     rdfs:label "partner of"@en ;
-    rdfs:comment "A partner, only where the source attests it."@en ;
+    rdfs:comment "A partner, of a person or a group, only where the source attests it (adr-017)."@en ;
     bo:chainable true ;
-    rdfs:domain bo:Person ;
-    rdfs:range bo:Person .
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] .
 
 bo:memberOfTribe a owl:ObjectProperty ;
     rdfs:label "member of tribe"@en ;
