@@ -102,3 +102,7 @@ Recorded on 2026-12-21 from the owner's answers; decisions 1 to 4 are Accepted i
 | `adr-014` | Publication conditions for source data | DA-029 to DA-032 | no |
 
 Open for the owner when accepting: the base IRI in `adr-008`, the 50 MB shard cap in `adr-009` (to be confirmed on the first real conversion), and the Hugging Face dataset id.
+
+## Later amendments
+
+- 2026-12-21: `adr-015` amends the file list of `adr-009` by adding `topics.ttl` and its shapes file. `adr-009` itself is unchanged.
