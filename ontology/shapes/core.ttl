@@ -1,0 +1,191 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix bos: <https://gamug.github.io/bible-ontology/shapes#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL shapes for ontology/core.ttl (FR-004). The data graph must hold the ontology files and the
+# Source file together with the data: subclass targets and declared predicates are read from them.
+# Structural faults are violations; gaps the sources really have are warnings.
+
+bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-ontology/ns#"^^xsd:anyURI ] ,
+    [ sh:prefix "owl" ; sh:namespace "http://www.w3.org/2002/07/owl#"^^xsd:anyURI ] .
+
+# Structure of a claim. Closed: a property the ontology does not declare is a violation.
+# The NameMatch properties are ignored here and constrained in edges.ttl.
+bos:Claim a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>
+        bo:method bo:ambiguous bo:candidateCount bo:nameMatchTarget ) ;
+    sh:property bos:claimSubject , bos:claimPredicate , bos:claimObject , bos:source , bos:backedBy ,
+        bos:marker , bos:descentKind , bos:votes , bos:score , bos:noVerseInSource , bos:unresolvedTarget .
+
+bos:claimSubject a sh:PropertyShape ;
+    sh:path bo:claimSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:BlankNodeOrIRI .
+
+# Not every claim has a predicate: a NameMatch stands for no shortcut (see ClaimObjectRequired).
+bos:claimPredicate a sh:PropertyShape ;
+    sh:path bo:claimPredicate ; sh:maxCount 1 ; sh:nodeKind sh:IRI .
+
+bos:claimObject a sh:PropertyShape ;
+    sh:path bo:claimObject ; sh:maxCount 1 ; sh:nodeKind sh:BlankNodeOrIRI .
+
+bos:source a sh:PropertyShape ;
+    sh:path bo:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:class bo:Source .
+
+bos:backedBy a sh:PropertyShape ;
+    sh:path bo:backedBy ; sh:class bo:Passage .
+
+bos:marker a sh:PropertyShape ;
+    sh:path bo:marker ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "?" "d" "a" "f" ) .
+
+bos:descentKind a sh:PropertyShape ;
+    sh:path bo:descentKind ; sh:maxCount 1 ; sh:datatype xsd:string .
+
+bos:votes a sh:PropertyShape ;
+    sh:path bo:votes ; sh:maxCount 1 ; sh:datatype xsd:integer .
+
+bos:score a sh:PropertyShape ;
+    sh:path bo:score ; sh:maxCount 1 ; sh:datatype xsd:decimal .
+
+bos:noVerseInSource a sh:PropertyShape ;
+    sh:path bo:noVerseInSource ; sh:maxCount 1 ; sh:datatype xsd:boolean .
+
+bos:unresolvedTarget a sh:PropertyShape ;
+    sh:path bo:unresolvedTarget ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 .
+
+# A node that uses the claim structure must be typed, or none of these shapes would look at it.
+bos:ClaimTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:claimSubject , bo:claimPredicate , bo:claimObject ;
+    sh:class bo:Claim .
+
+# A claim has a predicate and an object, except a NameMatch (its target is nameMatchTarget) and an
+# unresolved see-also claim (it has only the raw text).
+bos:ClaimObjectRequired a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "A claim needs claimObject unless it is a NameMatch or carries unresolvedTarget." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this a bo:NameMatch }
+                FILTER NOT EXISTS { $this bo:claimObject ?o }
+                FILTER NOT EXISTS { $this bo:unresolvedTarget ?t }
+            }
+        """ ;
+    ] .
+
+bos:ClaimPredicateRequired a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "A claim needs claimPredicate unless it is a NameMatch." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this a bo:NameMatch }
+                FILTER NOT EXISTS { $this bo:claimPredicate ?p }
+            }
+        """ ;
+    ] .
+
+bos:ClaimPredicateDeclared a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "claimPredicate must be a declared object property." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this bo:claimPredicate ?p .
+                FILTER NOT EXISTS { ?p a owl:ObjectProperty }
+            }
+        """ ;
+    ] .
+
+bos:ClaimShortcut a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "The claim has no matching shortcut triple." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this bo:claimSubject ?s ; bo:claimPredicate ?p ; bo:claimObject ?o .
+                FILTER NOT EXISTS { ?s ?p ?o }
+            }
+        """ ;
+    ] .
+
+# Signals are kept apart: one claim carries at most one of marker, votes and score.
+bos:ClaimOneSignal a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "A claim carries at most one of marker, votes and score." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                { $this bo:marker ?a ; bo:votes ?b . }
+                UNION { $this bo:marker ?a ; bo:score ?b . }
+                UNION { $this bo:votes ?a ; bo:score ?b . }
+            }
+        """ ;
+    ] .
+
+bos:ClaimDescentKind a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "descentKind qualifies only the markers d and f." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this bo:descentKind ?kind .
+                FILTER NOT EXISTS { $this bo:marker ?m . FILTER (?m IN ("d", "f")) }
+            }
+        """ ;
+    ] .
+
+bos:ClaimNoVerseUnbacked a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "noVerseInSource is true, so the claim must not list a backing passage." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:noVerseInSource true ; bo:backedBy ?passage .
+            }
+        """ ;
+    ] .
+
+bos:ClaimBacking a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:severity sh:Warning ;
+    sh:sparql [
+        sh:message "No backing passage and no noVerseInSource true." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this bo:backedBy ?passage }
+                FILTER NOT EXISTS { $this bo:noVerseInSource true }
+            }
+        """ ;
+    ] .
+
+bos:ClaimUnresolvedTarget a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:severity sh:Warning ;
+    sh:sparql [
+        sh:message "The see-also target of this line matches no topic." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE { $this bo:unresolvedTarget ?text }
+        """ ;
+    ] .
+
+bos:ClaimUnresolvedHasNoObject a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "An unresolved claim has no claimObject." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE { $this bo:unresolvedTarget ?text ; bo:claimObject ?o . }
+        """ ;
+    ] .

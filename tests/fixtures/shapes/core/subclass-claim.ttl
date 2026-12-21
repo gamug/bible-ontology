@@ -1,0 +1,5 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:claim a bo:AlignmentClaim ; bo:claimSubject ex:passage ; bo:claimPredicate bo:alignsTo ; bo:claimObject ex:other ; bo:source ex:source ; bo:backedBy ex:passage .
+ex:other a bo:Passage .

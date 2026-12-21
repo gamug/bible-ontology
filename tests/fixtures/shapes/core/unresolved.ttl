@@ -1,0 +1,4 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:claim a bo:Claim ; bo:claimSubject ex:topic ; bo:claimPredicate bo:seeAlso ; bo:source ex:source ; bo:noVerseInSource true ; bo:unresolvedTarget "SIN, FORGIVENESS OF" .
