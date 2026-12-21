@@ -14,7 +14,7 @@ bos:Topic a sh:NodeShape ;
     sh:targetClass bo:Topic ;
     sh:closed true ;
     sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
-    sh:property bos:topicSourceTag , bos:topicLabel , bos:depth , bos:parentTopic , bos:hasSubtopic ,
+    sh:property bos:topicSourceTag , bos:topicLabel , bos:depth , bos:parentTopic , bos:oneParent , bos:hasSubtopic ,
         bos:seeAlso , bos:topicPassage .
 
 bos:topicSourceTag a sh:PropertyShape ;
@@ -27,7 +27,11 @@ bos:depth a sh:PropertyShape ;
     sh:path bo:depth ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 .
 
 bos:parentTopic a sh:PropertyShape ;
-    sh:path bo:parentTopic ; sh:maxCount 1 ; sh:class bo:Topic .
+    sh:path bo:parentTopic ; sh:class bo:Topic .
+
+# One parent, whether the data says parentTopic or its inverse hasSubtopic.
+bos:oneParent a sh:PropertyShape ;
+    sh:path [ sh:alternativePath ( bo:parentTopic [ sh:inversePath bo:hasSubtopic ] ) ] ; sh:maxCount 1 .
 
 bos:hasSubtopic a sh:PropertyShape ;
     sh:path bo:hasSubtopic ; sh:class bo:Topic .
@@ -51,7 +55,7 @@ bos:TopicDepth a sh:NodeShape ;
         sh:select """
             SELECT DISTINCT $this WHERE {
                 $this bo:depth ?depth .
-                OPTIONAL { $this bo:parentTopic ?parent . ?parent bo:depth ?above }
+                OPTIONAL { $this (bo:parentTopic|^bo:hasSubtopic) ?parent . ?parent bo:depth ?above }
                 FILTER (?depth != COALESCE(?above + 1, 1))
             }
         """ ;
