@@ -5,6 +5,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # The project's locked Python dependencies (pyproject.toml and uv.lock).
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
   # The initialization tooling's pinned Python dependencies.
   - package-ecosystem: pip
     directory: /skills/sdd-init/scripts

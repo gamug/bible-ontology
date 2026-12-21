@@ -13,6 +13,16 @@ An open Bible knowledge graph in Turtle: an OWL 2 ontology, SHACL shapes, and th
 | `docs/PRODUCT.md`, `adr.md`, `.sdd/` | Approved discovery, architecture decisions, and the spec-driven plan |
 | Hugging Face dataset | The graph content (nodes and arcs); its id is set at the first release |
 
+## Getting started
+
+Prerequisites: `git`, [`uv`](https://docs.astral.sh/uv/), and [`gitleaks`](https://github.com/gitleaks/gitleaks). Then, from a clean checkout:
+
+```bash
+bash scripts/init.sh
+```
+
+The script installs the locked Python 3.12 environment, installs the git hooks, and runs the baseline checks (`ruff`, `pytest`, `pre-commit`). A missing prerequisite or a failing step stops it with the error and a recovery hint. Re-running it is safe.
+
 ## Working here
 
 The repository follows Specification-Driven Development: see `.sdd/constitution.md`, `.sdd/SPEC.md`, `.sdd/PLAN.md`, and `.sdd/TASKS.md`. Copy `.env.example` to `.env` for the publishing token; `.env` is git-ignored and must never be committed.
