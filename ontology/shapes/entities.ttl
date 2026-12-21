@@ -31,7 +31,7 @@ bos:excluded a sh:PropertyShape ;
     sh:path bo:excluded ; sh:maxCount 1 ; sh:datatype xsd:boolean .
 
 bos:wikidataId a sh:PropertyShape ;
-    sh:path bo:wikidataId ; sh:datatype xsd:string .
+    sh:path bo:wikidataId ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 # Where the entity properties may be used. Topic and SearchTopic share the labels (topics.ttl).
 bos:sourceTagDomain a sh:NodeShape ;
@@ -68,10 +68,10 @@ bos:originalText a sh:PropertyShape ;
     sh:path bo:originalText ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 bos:translatedName a sh:PropertyShape ;
-    sh:path bo:translatedName ; sh:maxCount 1 ; sh:datatype xsd:string .
+    sh:path bo:translatedName ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 bos:dStrong a sh:PropertyShape ;
-    sh:path bo:dStrong ; sh:maxCount 1 ; sh:datatype xsd:string .
+    sh:path bo:dStrong ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 bos:occursIn a sh:PropertyShape ;
     sh:path bo:occursIn ; sh:minCount 1 ; sh:class bo:Passage .
@@ -112,7 +112,7 @@ bos:wikidataGiven a sh:PropertyShape ;
     sh:path bo:wikidataId ; sh:minCount 1 ; sh:severity sh:Warning .
 
 bos:tipnrTag a sh:PropertyShape ;
-    sh:path bo:tipnrTag ; sh:datatype xsd:string .
+    sh:path bo:tipnrTag ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 bos:locationSource a sh:PropertyShape ;
     sh:path bo:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:class bo:Source .
