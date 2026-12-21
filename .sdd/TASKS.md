@@ -160,7 +160,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## Product Work Items (WI-007 onward)
 
-Tasks for the product Work Items are decomposed here when each Work Item starts (see `.sdd/PLAN.md`, "Product Work Items"), each with one parent Work Item, the acceptance-criteria IDs it implements, and its dependencies. WI-007 has started; the other Work Items have not.
+Tasks for the product Work Items are decomposed here when each Work Item starts (see `.sdd/PLAN.md`, "Product Work Items"), each with one parent Work Item, the acceptance-criteria IDs it implements, and its dependencies. WI-007 and WI-008 are complete; the other Work Items have not started.
 
 ## WI-007 — Audit the design draft against the research notes
 
@@ -209,9 +209,9 @@ Tasks for the product Work Items are decomposed here when each Work Item starts 
 
 ## WI-008 — Ontology classes and properties in Turtle
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
-The remaining tasks of this Work Item are decomposed when the owner approves the class and property list drawn from `adr-007` to `adr-014`.
+The tasks below were decomposed after the owner approved the class and property list in `docs/design/ontology-terms.md` (2026-12-21).
 
 ### TASK-022 — Record the dataset id and refresh the constitution
 
@@ -263,7 +263,7 @@ The remaining tasks of this Work Item are decomposed when the owner approves the
 
 ### TASK-028 — Check every term and close WI-008
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-008
 - **Depends on:** TASK-027
 - **Acceptance criteria:** AC-FR003-01
