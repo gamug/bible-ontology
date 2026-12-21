@@ -255,7 +255,7 @@ The remaining tasks of this Work Item are decomposed when the owner approves the
 
 ### TASK-027 — Write topic and edge Turtle
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-008
 - **Depends on:** TASK-025, TASK-026
 - **Acceptance criteria:** AC-FR003-01

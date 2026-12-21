@@ -1,0 +1,112 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Annotation properties. They mark where chains are meaningful; enforcement belongs to the consumer (adr-010).
+
+bo:chainable a owl:AnnotationProperty ;
+    rdfs:label "chainable"@en ;
+    rdfs:comment "True on a relation whose chains are meaningful, so a consumer may follow it. Only family, Nave's nesting, Nave's see-also and cross-reference arcs carry it (adr-010)."@en .
+
+bo:suggestedMaxDepth a owl:AnnotationProperty ;
+    rdfs:label "suggested maximum depth"@en ;
+    rdfs:comment "The recommended maximum chain depth for a chainable relation. No record states a number yet, so none is set; a consumer enforces its own bound and keeps a visited set."@en .
+
+# Classes
+
+bo:NameMatch a owl:Class ;
+    rdfs:label "name match"@en ;
+    rdfs:comment "A labelled match between a Nave's topic and a TIPNR name, found by deterministic normalised name comparison. It is never identity: there is no sameAs (adr-012)."@en ;
+    rdfs:subClassOf bo:Claim .
+
+# Object properties
+
+bo:parentOf a owl:ObjectProperty ;
+    rdfs:label "parent of"@en ;
+    rdfs:comment "A direct parent of a person. Marker a never lands here; ancestry is ancestorOf."@en ;
+    owl:inverseOf bo:childOf ;
+    bo:chainable true ;
+    rdfs:domain bo:Person ;
+    rdfs:range bo:Person .
+
+bo:childOf a owl:ObjectProperty ;
+    rdfs:label "child of"@en ;
+    rdfs:comment "A direct child of a person. Inverse of parentOf."@en ;
+    bo:chainable true ;
+    rdfs:domain bo:Person ;
+    rdfs:range bo:Person .
+
+bo:ancestorOf a owl:ObjectProperty ;
+    rdfs:label "ancestor of"@en ;
+    rdfs:comment "Ancestry attested by the family marker a, which does not say the link is direct. The markers d and f are kept as claim qualifiers (adr-010)."@en ;
+    owl:inverseOf bo:descendantOf ;
+    bo:chainable true ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] .
+
+bo:descendantOf a owl:ObjectProperty ;
+    rdfs:label "descendant of"@en ;
+    rdfs:comment "Inverse of ancestorOf."@en ;
+    bo:chainable true ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group ) ] .
+
+bo:siblingOf a owl:ObjectProperty, owl:SymmetricProperty ;
+    rdfs:label "sibling of"@en ;
+    rdfs:comment "A sibling, only where the source attests it."@en ;
+    bo:chainable true ;
+    rdfs:domain bo:Person ;
+    rdfs:range bo:Person .
+
+bo:partnerOf a owl:ObjectProperty, owl:SymmetricProperty ;
+    rdfs:label "partner of"@en ;
+    rdfs:comment "A partner, only where the source attests it."@en ;
+    bo:chainable true ;
+    rdfs:domain bo:Person ;
+    rdfs:range bo:Person .
+
+bo:memberOfTribe a owl:ObjectProperty ;
+    rdfs:label "member of tribe"@en ;
+    rdfs:comment "The group, such as a tribe or nation, that a person belongs to. It is a relation, not a class (adr-011)."@en ;
+    rdfs:domain bo:Person ;
+    rdfs:range bo:Group .
+
+bo:hasLocation a owl:ObjectProperty ;
+    rdfs:label "has location"@en ;
+    rdfs:comment "A coordinate candidate for a place. Several are allowed and no precedence is asserted (adr-011)."@en ;
+    rdfs:domain bo:Place ;
+    rdfs:range bo:Location .
+
+bo:nameMatchTarget a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "name match target"@en ;
+    rdfs:comment "The TIPNR side of a name match, one per claim (adr-012). The Nave's side is the claim subject."@en ;
+    rdfs:domain bo:NameMatch ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName ) ] .
+
+bo:crossReference a owl:ObjectProperty ;
+    rdfs:label "cross reference"@en ;
+    rdfs:comment "An OpenBible cross-reference arc with 10 or more votes. The target is a passage with from and to bounds."@en ;
+    bo:chainable true ;
+    rdfs:domain bo:Passage ;
+    rdfs:range bo:Passage .
+
+# Datatype properties
+
+bo:method a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "method"@en ;
+    rdfs:comment "How a name match was found: exact-normalised or alias."@en ;
+    rdfs:domain bo:NameMatch ;
+    rdfs:range xsd:string .
+
+bo:ambiguous a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "ambiguous"@en ;
+    rdfs:comment "True when several TIPNR candidates exist for the match."@en ;
+    rdfs:domain bo:NameMatch ;
+    rdfs:range xsd:boolean .
+
+bo:candidateCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "candidate count"@en ;
+    rdfs:comment "The number of TIPNR candidates found for the match."@en ;
+    rdfs:domain bo:NameMatch ;
+    rdfs:range xsd:integer .
