@@ -268,3 +268,17 @@ The tasks below were decomposed after the owner approved the class and property 
 - **Depends on:** TASK-027
 - **Acceptance criteria:** AC-FR003-01
 - **Action:** Test that every term is declared once with a label and a comment, that the file set matches `adr-009`, and that no `owl:sameAs` appears; then check WI-008.
+
+## WI-009 — SHACL shapes
+
+- [ ] **Done** (checked only when every task below is checked)
+
+The shapes mirror the ontology files, so the file layout is settled first. The remaining tasks of this Work Item are decomposed when the owner agrees the shape plan.
+
+### TASK-029 — Amend the file layout for `topics.ttl`
+
+- [ ] **Done**
+- **Work Item:** WI-009
+- **Depends on:** TASK-028
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Write `adr-015`, which adds `topics.ttl` (and its shapes file) to the layout of `adr-009`, and obtain the owner's decision on it.
