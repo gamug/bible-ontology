@@ -206,3 +206,17 @@ Tasks for the product Work Items are decomposed here when each Work Item starts 
 - **Acceptance criteria:** AC-FR002-01
 - **Action:** Obtain the owner's acceptance of each ADR, apply the spec amendments of the register to `bible-ontology-design.md` or mark it superseded, set every register entry to its final status, and update the SDD artifacts.
 
+
+## WI-008 — Ontology classes and properties in Turtle
+
+- [ ] **Done** (checked only when every task below is checked)
+
+The remaining tasks of this Work Item are decomposed when the owner approves the class and property list drawn from `adr-007` to `adr-014`.
+
+### TASK-022 — Record the dataset id and refresh the constitution
+
+- [x] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-021
+- **Acceptance criteria:** none (housekeeping before the ontology is written)
+- **Action:** Record the Hugging Face dataset `gamug/bible-ontology-graph` (created private by the owner's request on 2026-12-21, nothing uploaded) in `config.yaml` and `docs/PRODUCT.md` Configuration Decisions, replace the stale design-draft constraint, and re-render `.sdd/constitution.md`.
