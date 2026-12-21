@@ -5,7 +5,6 @@ import subprocess
 import sys
 import unittest
 
-from fixtures import ROOT
 from pyshacl import validate
 from rdflib import RDF, Graph, URIRef
 from shacl_helper import ONTOLOGY
@@ -48,7 +47,7 @@ class PassageTriplesTest(unittest.TestCase):
         )
         outputs = set()
         for seed, order in (("1", "1"), ("2", "-1"), ("3", "1")):
-            env = {**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": os.path.join(ROOT, "src")}
+            env = {**os.environ, "PYTHONHASHSEED": seed}
             run = subprocess.run([sys.executable, "-c", script, order], env=env, capture_output=True, check=True)
             outputs.add(run.stdout)
         self.assertEqual(len(outputs), 1)
