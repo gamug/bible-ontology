@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "skills", "sdd-init", "scripts")
 sys.path.insert(0, SCRIPTS)
 
-import validate_config  # noqa: E402
+import validate_config
 
 CONFIG_SCRIPT = os.path.join(SCRIPTS, "validate_config.py")
 DISCOVERY_SCRIPT = os.path.join(SCRIPTS, "validate_discovery.py")
@@ -27,8 +27,11 @@ SAMPLE = os.path.join(ROOT, "skills", "sdd-init", "examples", "sample-discovery-
 TEMPLATES = os.path.join(ROOT, "skills", "sdd-init", "templates")
 PRODUCT_TEMPLATE = os.path.join(TEMPLATES, "product-template.md")
 FRAGMENTS = (
-    "use-case-template.md", "prd-user-stories-template.md", "tech-stack-evaluation-matrix.md",
-    "adr-template.md", "dev-environment-checklist.md",
+    "use-case-template.md",
+    "prd-user-stories-template.md",
+    "tech-stack-evaluation-matrix.md",
+    "adr-template.md",
+    "dev-environment-checklist.md",
 )
 USER_SOURCE = "user, 2026-01-15"
 PLAIN_SCALAR = re.compile(r"^[\w./-]+$")
@@ -48,7 +51,11 @@ def write(path, text):
 def run(script, *args, cwd=None):
     return subprocess.run(
         [sys.executable, script, *args],
-        capture_output=True, text=True, encoding="utf-8", cwd=cwd,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=cwd,
     )
 
 
@@ -96,10 +103,7 @@ class Project:
         self.config_path = os.path.join(self.dir, "config.yaml")
         self.product = read(SAMPLE).replace("\r\n", "\n")
         _, self.required = validate_config.load_template(TEMPLATE)
-        self.values = {
-            key: sample_value(spec, "x-" + key.replace(".", "-"))
-            for key, spec in self.required.items()
-        }
+        self.values = {key: sample_value(spec, "x-" + key.replace(".", "-")) for key, spec in self.required.items()}
         self.values["governance.ratified"] = "2026-01-15"
         self.values["governance.version"] = "1.10"
         self.sources = {key: USER_SOURCE for key in self.required}
@@ -127,8 +131,7 @@ class Project:
             rows.append(f"| `{key}` | {text} | {self.sources[key]} |")
         write(
             self.product_path,
-            self.product.rstrip("\n")
-            + f"\n\n## {validate_config.DECISIONS_HEADING}\n\n"
+            self.product.rstrip("\n") + f"\n\n## {validate_config.DECISIONS_HEADING}\n\n"
             "| Key | Value | Source |\n| :--- | :--- | :--- |\n" + "\n".join(rows) + "\n",
         )
 
@@ -140,9 +143,12 @@ class Project:
         """Run validate_config.py on the files as they are on disk."""
         return run(
             CONFIG_SCRIPT,
-            "--template", TEMPLATE,
-            "--config", self.config_path,
-            "--product", self.product_path,
+            "--template",
+            TEMPLATE,
+            "--config",
+            self.config_path,
+            "--product",
+            self.product_path,
             *mode,
             cwd=self.dir,
         )

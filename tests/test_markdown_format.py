@@ -124,13 +124,16 @@ class MarkdownFormatTest(unittest.TestCase):
             with self.subTest(file=path):
                 self.assertEqual(wrapped_lines(text), [], "join wrapped lines into one line per paragraph or list item")
 
-
     def test_repository_markdown_writes_adr_in_uppercase_in_prose(self):
         for path in tracked_markdown():
             with open(f"{ROOT}/{path}", encoding="utf-8") as f:
                 text = f.read().replace("\r\n", "\n")
             with self.subTest(file=path):
-                self.assertEqual(lowercase_adr_lines(text), [], "write ADR in uppercase in running text; adr stays lowercase in filenames and IDs")
+                self.assertEqual(
+                    lowercase_adr_lines(text),
+                    [],
+                    "write ADR in uppercase in running text; adr stays lowercase in filenames and IDs",
+                )
 
 
 if __name__ == "__main__":

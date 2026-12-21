@@ -3,8 +3,8 @@
 import os
 import unittest
 
-from fixtures import CONFIG_SCRIPT, TEMPLATE, Project, read, run, write
 import validate_config
+from fixtures import CONFIG_SCRIPT, TEMPLATE, Project, read, run, write
 
 
 class DiscoveryGateTest(unittest.TestCase):
@@ -76,14 +76,21 @@ class ScaffoldTest(unittest.TestCase):
         write(project.product_path, project.product)
         result = run(
             CONFIG_SCRIPT,
-            "--config", project.config_path,
-            "--product", project.product_path,
+            "--config",
+            project.config_path,
+            "--product",
+            project.product_path,
             "scaffold",
             cwd=project.dir,
         )
         self.assertEqual(result.returncode, 0, result.stdout)
         text = read(project.config_path)
-        for leak in (os.path.dirname(os.path.dirname(CONFIG_SCRIPT)), "skills/sdd-init", "SKILL_DIR", "validate_config"):
+        for leak in (
+            os.path.dirname(os.path.dirname(CONFIG_SCRIPT)),
+            "skills/sdd-init",
+            "SKILL_DIR",
+            "validate_config",
+        ):
             self.assertNotIn(leak, text)
         self.assertIn("$SKILL_DIR", result.stdout)
 
@@ -129,9 +136,7 @@ class CheckTest(unittest.TestCase):
         # vouched for itself.
         project = Project(self)
         project.set("project.name", "zzz-invented-name", "PRODUCT.md § Technical Discovery")
-        self.assertCheckFails(
-            project, "cites a section with subsections: 'PRODUCT.md § Technical Discovery'"
-        )
+        self.assertCheckFails(project, "cites a section with subsections: 'PRODUCT.md § Technical Discovery'")
 
     def test_decisions_table_is_not_citable(self):
         project = Project(self)
@@ -238,8 +243,10 @@ class RenderTest(unittest.TestCase):
         project.write()
         result = run(
             CONFIG_SCRIPT,
-            "--config", project.config_path,
-            "--product", project.product_path,
+            "--config",
+            project.config_path,
+            "--product",
+            project.product_path,
             "render",
             cwd=project.dir,
         )

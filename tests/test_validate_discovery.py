@@ -5,8 +5,8 @@ import shutil
 import tempfile
 import unittest
 
-from fixtures import DISCOVERY_SCRIPT, FRAGMENTS, PRODUCT_TEMPLATE, SAMPLE, TEMPLATES, read, run, write
 import validate_discovery
+from fixtures import DISCOVERY_SCRIPT, FRAGMENTS, PRODUCT_TEMPLATE, SAMPLE, TEMPLATES, read, run, write
 
 
 class DiscoveryTest(unittest.TestCase):
@@ -22,9 +22,7 @@ class DiscoveryTest(unittest.TestCase):
 
     def approved(self, product):
         """Re-record the approval hash, as if the user approved this content."""
-        return product.replace(
-            validate_discovery.content_hash(self.sample), validate_discovery.content_hash(product)
-        )
+        return product.replace(validate_discovery.content_hash(self.sample), validate_discovery.content_hash(product))
 
     def assertFails(self, result, message):
         self.assertEqual(result.returncode, 1, result.stdout)
@@ -58,9 +56,7 @@ class DiscoveryTest(unittest.TestCase):
         expected = validate_discovery.content_hash(self.sample)
         for heading in ("### Configuration Decisions", "## configuration decisions"):
             # Inserted before the Approval section so it isn't a subsection of it.
-            product = self.sample.replace(
-                "## 9. Approval", f"{heading}\n\nAdded after approval.\n\n## 9. Approval"
-            )
+            product = self.sample.replace("## 9. Approval", f"{heading}\n\nAdded after approval.\n\n## 9. Approval")
             self.assertNotEqual(validate_discovery.content_hash(product), expected, heading)
 
     def test_adr_trade_off_spellings(self):
@@ -78,10 +74,13 @@ class DiscoveryTest(unittest.TestCase):
         # Reviewer's repro: a second FR-002 row used to pass as "4 unique" IDs.
         product = self.sample.replace("| `FR-003` |", "| `FR-002` |")
         self.assertFails(self.validate(product, "--draft"), "Duplicate ID definition(s): FR-002")
-        product = self.sample.replace("## 6. Development Environment Setup", (
-            "### `adr-001`: A second record\n\nContext, decision, consequences, trade-offs.\n\n"
-            "## 6. Development Environment Setup"
-        ))
+        product = self.sample.replace(
+            "## 6. Development Environment Setup",
+            (
+                "### `adr-001`: A second record\n\nContext, decision, consequences, trade-offs.\n\n"
+                "## 6. Development Environment Setup"
+            ),
+        )
         self.assertFails(self.validate(product, "--draft"), "Duplicate ID definition(s): adr-001")
 
     def test_adr_ids_are_case_insensitive_and_reported_in_lowercase(self):
@@ -89,10 +88,13 @@ class DiscoveryTest(unittest.TestCase):
         result = self.validate(upper, "--draft")
         self.assertEqual(result.returncode, 0)
         self.assertIn("Found 1 ADR ID(s): adr-001", result.stdout)
-        mixed = self.sample.replace("## 6. Development Environment Setup", (
-            "### `ADR-001`: A second record\n\nContext, decision, consequences, trade-offs.\n\n"
-            "## 6. Development Environment Setup"
-        ))
+        mixed = self.sample.replace(
+            "## 6. Development Environment Setup",
+            (
+                "### `ADR-001`: A second record\n\nContext, decision, consequences, trade-offs.\n\n"
+                "## 6. Development Environment Setup"
+            ),
+        )
         self.assertFails(self.validate(mixed, "--draft"), "Duplicate ID definition(s): adr-001")
         short = self.sample.replace("### `adr-001`", "### `adr-01`")
         self.assertFails(self.validate(short, "--draft"), "IDs use three digits (e.g. UC-001): adr-01")
@@ -146,8 +148,7 @@ class DiscoveryTest(unittest.TestCase):
             self.assertFalse(any(line.startswith("# ") for line in text.split("\n")), name)
             self.assertIn("product-template.md", text, name)
             malformed = [
-                match.group(0) for match in validate_discovery.ID_PATTERN.finditer(text)
-                if len(match.group(1)) != 3
+                match.group(0) for match in validate_discovery.ID_PATTERN.finditer(text) if len(match.group(1)) != 3
             ]
             self.assertEqual(malformed, [], name)
 
@@ -243,10 +244,7 @@ class DiscoveryTest(unittest.TestCase):
 
     def test_citations_and_footnotes_are_not_placeholders(self):
         # Reviewer's repro: "[1]" and "[^1]" failed as template placeholders.
-        addition = (
-            "- **Standards**: FITS 4.0 [1], see note[^1]; also [1, 2] and [1-3].\n\n"
-            "[^1]: The FITS standard.\n\n"
-        )
+        addition = "- **Standards**: FITS 4.0 [1], see note[^1]; also [1, 2] and [1-3].\n\n[^1]: The FITS standard.\n\n"
         product = self.approved(self.sample.replace("- **Naming**:", addition + "- **Naming**:"))
         result = self.validate(product)
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -254,10 +252,11 @@ class DiscoveryTest(unittest.TestCase):
     def test_traceability_rows_outside_owning_sections_are_references(self):
         # Reviewer's repro: a traceability matrix gave EARS, duplicate, and MoSCoW failures.
         matrix = (
-            "### Traceability\n\n| ID | ADR |\n| :--- | :--- |\n"
-            "| `FR-002` | `adr-001` |\n| `RSK-001` | `adr-001` |\n\n"
+            "### Traceability\n\n| ID | ADR |\n| :--- | :--- |\n| `FR-002` | `adr-001` |\n| `RSK-001` | `adr-001` |\n\n"
         )
-        product = self.approved(self.sample.replace("## 6. Development Environment", matrix + "## 6. Development Environment"))
+        product = self.approved(
+            self.sample.replace("## 6. Development Environment", matrix + "## 6. Development Environment")
+        )
         result = self.validate(product)
         self.assertEqual(result.returncode, 0, result.stdout)
         unresolved = product.replace("| `FR-002` | `adr-001` |", "| `FR-009` | `adr-001` |")
