@@ -1,6 +1,10 @@
 # Bible ontology repo: scope and SDD workflow (brainstorm design)
 
-Date: 2026-12-21. Status: draft for the owner's approval. This is the input to `sdd-init` discovery (WI-001), not a replacement for `docs/PRODUCT.md`.
+Date: 2026-12-21. Status: approved; amended during discovery (see Amendment 1). This is the input to `sdd-init` discovery (WI-001), not a replacement for `docs/PRODUCT.md`.
+
+## Amendment 1 (discovery, 2026-12-21)
+
+The graph content (all nodes and arcs) is large and is **not** committed to this GitHub repository. It is published to the owner's Hugging Face dataset repository (id to be defined) from CI with a repository secret; this repository holds the ontology, shapes, scripts, small fixtures, coverage reports, and release manifests. A local `.env` holds `HF_TOKEN` and is git-ignored; it must never be read, printed, or committed. This supersedes every statement below that places graph content in this repository. See `docs/PRODUCT.md` (`adr-006`).
 
 ## Intent
 
