@@ -114,329 +114,395 @@ bo:wholeChapter a owl:DatatypeProperty, owl:FunctionalProperty ;
 book:GEN a bo:Book ;
     rdfs:label "Genesis"@en ;
     bo:usfmCode "GEN" ;
+    bo:tipnrBookCode "Gen" ;
     bo:bookOrder 1 .
 
 book:EXO a bo:Book ;
     rdfs:label "Exodus"@en ;
     bo:usfmCode "EXO" ;
+    bo:tipnrBookCode "Exo" ;
     bo:bookOrder 2 .
 
 book:LEV a bo:Book ;
     rdfs:label "Leviticus"@en ;
     bo:usfmCode "LEV" ;
+    bo:tipnrBookCode "Lev" ;
     bo:bookOrder 3 .
 
 book:NUM a bo:Book ;
     rdfs:label "Numbers"@en ;
     bo:usfmCode "NUM" ;
+    bo:tipnrBookCode "Num" ;
     bo:bookOrder 4 .
 
 book:DEU a bo:Book ;
     rdfs:label "Deuteronomy"@en ;
     bo:usfmCode "DEU" ;
+    bo:tipnrBookCode "Deu" ;
     bo:bookOrder 5 .
 
 book:JOS a bo:Book ;
     rdfs:label "Joshua"@en ;
     bo:usfmCode "JOS" ;
+    bo:tipnrBookCode "Jos" ;
     bo:bookOrder 6 .
 
 book:JDG a bo:Book ;
     rdfs:label "Judges"@en ;
     bo:usfmCode "JDG" ;
+    bo:tipnrBookCode "Jdg" ;
     bo:bookOrder 7 .
 
 book:RUT a bo:Book ;
     rdfs:label "Ruth"@en ;
     bo:usfmCode "RUT" ;
+    bo:tipnrBookCode "Rut" ;
     bo:bookOrder 8 .
 
 book:1SA a bo:Book ;
     rdfs:label "1 Samuel"@en ;
     bo:usfmCode "1SA" ;
+    bo:tipnrBookCode "1Sa" ;
     bo:bookOrder 9 .
 
 book:2SA a bo:Book ;
     rdfs:label "2 Samuel"@en ;
     bo:usfmCode "2SA" ;
+    bo:tipnrBookCode "2Sa" ;
     bo:bookOrder 10 .
 
 book:1KI a bo:Book ;
     rdfs:label "1 Kings"@en ;
     bo:usfmCode "1KI" ;
+    bo:tipnrBookCode "1Ki" ;
     bo:bookOrder 11 .
 
 book:2KI a bo:Book ;
     rdfs:label "2 Kings"@en ;
     bo:usfmCode "2KI" ;
+    bo:tipnrBookCode "2Ki" ;
     bo:bookOrder 12 .
 
 book:1CH a bo:Book ;
     rdfs:label "1 Chronicles"@en ;
     bo:usfmCode "1CH" ;
+    bo:tipnrBookCode "1Ch" ;
     bo:bookOrder 13 .
 
 book:2CH a bo:Book ;
     rdfs:label "2 Chronicles"@en ;
     bo:usfmCode "2CH" ;
+    bo:tipnrBookCode "2Ch" ;
     bo:bookOrder 14 .
 
 book:EZR a bo:Book ;
     rdfs:label "Ezra"@en ;
     bo:usfmCode "EZR" ;
+    bo:tipnrBookCode "Ezr" ;
     bo:bookOrder 15 .
 
 book:NEH a bo:Book ;
     rdfs:label "Nehemiah"@en ;
     bo:usfmCode "NEH" ;
+    bo:tipnrBookCode "Neh" ;
     bo:bookOrder 16 .
 
 book:EST a bo:Book ;
     rdfs:label "Esther"@en ;
     bo:usfmCode "EST" ;
+    bo:tipnrBookCode "Est" ;
     bo:bookOrder 17 .
 
 book:JOB a bo:Book ;
     rdfs:label "Job"@en ;
     bo:usfmCode "JOB" ;
+    bo:tipnrBookCode "Job" ;
     bo:bookOrder 18 .
 
 book:PSA a bo:Book ;
     rdfs:label "Psalms"@en ;
     bo:usfmCode "PSA" ;
+    bo:tipnrBookCode "Psa" ;
     bo:bookOrder 19 .
 
 book:PRO a bo:Book ;
     rdfs:label "Proverbs"@en ;
     bo:usfmCode "PRO" ;
+    bo:tipnrBookCode "Pro" ;
     bo:bookOrder 20 .
 
 book:ECC a bo:Book ;
     rdfs:label "Ecclesiastes"@en ;
     bo:usfmCode "ECC" ;
+    bo:tipnrBookCode "Ecc" ;
     bo:bookOrder 21 .
 
 book:SNG a bo:Book ;
     rdfs:label "Song of Solomon"@en ;
     bo:usfmCode "SNG" ;
+    bo:tipnrBookCode "Sng" ;
     bo:bookOrder 22 .
 
 book:ISA a bo:Book ;
     rdfs:label "Isaiah"@en ;
     bo:usfmCode "ISA" ;
+    bo:tipnrBookCode "Isa" ;
     bo:bookOrder 23 .
 
 book:JER a bo:Book ;
     rdfs:label "Jeremiah"@en ;
     bo:usfmCode "JER" ;
+    bo:tipnrBookCode "Jer" ;
     bo:bookOrder 24 .
 
 book:LAM a bo:Book ;
     rdfs:label "Lamentations"@en ;
     bo:usfmCode "LAM" ;
+    bo:tipnrBookCode "Lam" ;
     bo:bookOrder 25 .
 
 book:EZK a bo:Book ;
     rdfs:label "Ezekiel"@en ;
     bo:usfmCode "EZK" ;
+    bo:tipnrBookCode "Ezk" ;
     bo:bookOrder 26 .
 
 book:DAN a bo:Book ;
     rdfs:label "Daniel"@en ;
     bo:usfmCode "DAN" ;
+    bo:tipnrBookCode "Dan" ;
     bo:bookOrder 27 .
 
 book:HOS a bo:Book ;
     rdfs:label "Hosea"@en ;
     bo:usfmCode "HOS" ;
+    bo:tipnrBookCode "Hos" ;
     bo:bookOrder 28 .
 
 book:JOL a bo:Book ;
     rdfs:label "Joel"@en ;
     bo:usfmCode "JOL" ;
+    bo:tipnrBookCode "Jol" ;
     bo:bookOrder 29 .
 
 book:AMO a bo:Book ;
     rdfs:label "Amos"@en ;
     bo:usfmCode "AMO" ;
+    bo:tipnrBookCode "Amo" ;
     bo:bookOrder 30 .
 
 book:OBA a bo:Book ;
     rdfs:label "Obadiah"@en ;
     bo:usfmCode "OBA" ;
+    bo:tipnrBookCode "Oba" ;
     bo:bookOrder 31 .
 
 book:JON a bo:Book ;
     rdfs:label "Jonah"@en ;
     bo:usfmCode "JON" ;
+    bo:tipnrBookCode "Jon" ;
     bo:bookOrder 32 .
 
 book:MIC a bo:Book ;
     rdfs:label "Micah"@en ;
     bo:usfmCode "MIC" ;
+    bo:tipnrBookCode "Mic" ;
     bo:bookOrder 33 .
 
 book:NAM a bo:Book ;
     rdfs:label "Nahum"@en ;
     bo:usfmCode "NAM" ;
+    bo:tipnrBookCode "Nam" ;
     bo:bookOrder 34 .
 
 book:HAB a bo:Book ;
     rdfs:label "Habakkuk"@en ;
     bo:usfmCode "HAB" ;
+    bo:tipnrBookCode "Hab" ;
     bo:bookOrder 35 .
 
 book:ZEP a bo:Book ;
     rdfs:label "Zephaniah"@en ;
     bo:usfmCode "ZEP" ;
+    bo:tipnrBookCode "Zep" ;
     bo:bookOrder 36 .
 
 book:HAG a bo:Book ;
     rdfs:label "Haggai"@en ;
     bo:usfmCode "HAG" ;
+    bo:tipnrBookCode "Hag" ;
     bo:bookOrder 37 .
 
 book:ZEC a bo:Book ;
     rdfs:label "Zechariah"@en ;
     bo:usfmCode "ZEC" ;
+    bo:tipnrBookCode "Zec" ;
     bo:bookOrder 38 .
 
 book:MAL a bo:Book ;
     rdfs:label "Malachi"@en ;
     bo:usfmCode "MAL" ;
+    bo:tipnrBookCode "Mal" ;
     bo:bookOrder 39 .
 
 book:MAT a bo:Book ;
     rdfs:label "Matthew"@en ;
     bo:usfmCode "MAT" ;
+    bo:tipnrBookCode "Mat" ;
     bo:bookOrder 40 .
 
 book:MRK a bo:Book ;
     rdfs:label "Mark"@en ;
     bo:usfmCode "MRK" ;
+    bo:tipnrBookCode "Mrk" ;
     bo:bookOrder 41 .
 
 book:LUK a bo:Book ;
     rdfs:label "Luke"@en ;
     bo:usfmCode "LUK" ;
+    bo:tipnrBookCode "Luk" ;
     bo:bookOrder 42 .
 
 book:JHN a bo:Book ;
     rdfs:label "John"@en ;
     bo:usfmCode "JHN" ;
+    bo:tipnrBookCode "Jhn" ;
     bo:bookOrder 43 .
 
 book:ACT a bo:Book ;
     rdfs:label "Acts"@en ;
     bo:usfmCode "ACT" ;
+    bo:tipnrBookCode "Act" ;
     bo:bookOrder 44 .
 
 book:ROM a bo:Book ;
     rdfs:label "Romans"@en ;
     bo:usfmCode "ROM" ;
+    bo:tipnrBookCode "Rom" ;
     bo:bookOrder 45 .
 
 book:1CO a bo:Book ;
     rdfs:label "1 Corinthians"@en ;
     bo:usfmCode "1CO" ;
+    bo:tipnrBookCode "1Co" ;
     bo:bookOrder 46 .
 
 book:2CO a bo:Book ;
     rdfs:label "2 Corinthians"@en ;
     bo:usfmCode "2CO" ;
+    bo:tipnrBookCode "2Co" ;
     bo:bookOrder 47 .
 
 book:GAL a bo:Book ;
     rdfs:label "Galatians"@en ;
     bo:usfmCode "GAL" ;
+    bo:tipnrBookCode "Gal" ;
     bo:bookOrder 48 .
 
 book:EPH a bo:Book ;
     rdfs:label "Ephesians"@en ;
     bo:usfmCode "EPH" ;
+    bo:tipnrBookCode "Eph" ;
     bo:bookOrder 49 .
 
 book:PHP a bo:Book ;
     rdfs:label "Philippians"@en ;
     bo:usfmCode "PHP" ;
+    bo:tipnrBookCode "Php" ;
     bo:bookOrder 50 .
 
 book:COL a bo:Book ;
     rdfs:label "Colossians"@en ;
     bo:usfmCode "COL" ;
+    bo:tipnrBookCode "Col" ;
     bo:bookOrder 51 .
 
 book:1TH a bo:Book ;
     rdfs:label "1 Thessalonians"@en ;
     bo:usfmCode "1TH" ;
+    bo:tipnrBookCode "1Th" ;
     bo:bookOrder 52 .
 
 book:2TH a bo:Book ;
     rdfs:label "2 Thessalonians"@en ;
     bo:usfmCode "2TH" ;
+    bo:tipnrBookCode "2Th" ;
     bo:bookOrder 53 .
 
 book:1TI a bo:Book ;
     rdfs:label "1 Timothy"@en ;
     bo:usfmCode "1TI" ;
+    bo:tipnrBookCode "1Ti" ;
     bo:bookOrder 54 .
 
 book:2TI a bo:Book ;
     rdfs:label "2 Timothy"@en ;
     bo:usfmCode "2TI" ;
+    bo:tipnrBookCode "2Ti" ;
     bo:bookOrder 55 .
 
 book:TIT a bo:Book ;
     rdfs:label "Titus"@en ;
     bo:usfmCode "TIT" ;
+    bo:tipnrBookCode "Tit" ;
     bo:bookOrder 56 .
 
 book:PHM a bo:Book ;
     rdfs:label "Philemon"@en ;
     bo:usfmCode "PHM" ;
+    bo:tipnrBookCode "Phm" ;
     bo:bookOrder 57 .
 
 book:HEB a bo:Book ;
     rdfs:label "Hebrews"@en ;
     bo:usfmCode "HEB" ;
+    bo:tipnrBookCode "Heb" ;
     bo:bookOrder 58 .
 
 book:JAS a bo:Book ;
     rdfs:label "James"@en ;
     bo:usfmCode "JAS" ;
+    bo:tipnrBookCode "Jas" ;
     bo:bookOrder 59 .
 
 book:1PE a bo:Book ;
     rdfs:label "1 Peter"@en ;
     bo:usfmCode "1PE" ;
+    bo:tipnrBookCode "1Pe" ;
     bo:bookOrder 60 .
 
 book:2PE a bo:Book ;
     rdfs:label "2 Peter"@en ;
     bo:usfmCode "2PE" ;
+    bo:tipnrBookCode "2Pe" ;
     bo:bookOrder 61 .
 
 book:1JN a bo:Book ;
     rdfs:label "1 John"@en ;
     bo:usfmCode "1JN" ;
+    bo:tipnrBookCode "1Jn" ;
     bo:bookOrder 62 .
 
 book:2JN a bo:Book ;
     rdfs:label "2 John"@en ;
     bo:usfmCode "2JN" ;
+    bo:tipnrBookCode "2Jn" ;
     bo:bookOrder 63 .
 
 book:3JN a bo:Book ;
     rdfs:label "3 John"@en ;
     bo:usfmCode "3JN" ;
+    bo:tipnrBookCode "3Jn" ;
     bo:bookOrder 64 .
 
 book:JUD a bo:Book ;
     rdfs:label "Jude"@en ;
     bo:usfmCode "JUD" ;
+    bo:tipnrBookCode "Jud" ;
     bo:bookOrder 65 .
 
 book:REV a bo:Book ;
     rdfs:label "Revelation"@en ;
     bo:usfmCode "REV" ;
+    bo:tipnrBookCode "Rev" ;
     bo:bookOrder 66 .

@@ -36,7 +36,7 @@ Calls agreed with the tasks:
 
 ### TASK-047 — Read the TIPNR records
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-012
 - **Depends on:** TASK-046
 - **Acceptance criteria:** AC-FR007-01
