@@ -93,6 +93,21 @@ class ArcTest(unittest.TestCase):
             with self.subTest(label), self.assertRaises(ClaimError):
                 add_arc(Graph(), TIPNR, EX.a, BO.parentOf, obj, backed_by=[], **arguments)
 
+    def test_only_iris_are_joined_and_nothing_is_half_written(self):
+        for label, change in {
+            "text predicate": {"predicate": "parentOf"},
+            "literal subject": {"subject": Literal("x")},
+            "text passage": {"backed_by": ["x"]},
+            "a passage, not a list": {"backed_by": EX.p},
+            "literal passage": {"backed_by": [EX.p, Literal("x")]},
+        }.items():
+            data = Graph()
+            arguments = {"subject": EX.a, "predicate": BO.parentOf, "obj": EX.b, "backed_by": [], **change}
+            with self.subTest(label):
+                with self.assertRaises(ClaimError):
+                    add_arc(data, TIPNR, **arguments)
+                self.assertEqual(len(data), 0)
+
     def test_the_output_passes_the_core_shapes(self):
         data = Graph()
         add_source(data, TIPNR)  # claims only point to it; a shard is read with the Source file

@@ -57,8 +57,12 @@ def add_arc(
     `backed_by` is the passages the source gives for the arc; an empty list records that it gives
     none. Signals are kept as the source states them. The Source node is added by `add_source`.
     """
-    if not isinstance(subject, URIRef) or not isinstance(obj, URIRef):
-        raise ClaimError(f"an arc joins two IRIs, got {subject!r} and {obj!r}")
+    if isinstance(backed_by, str):
+        raise ClaimError(f"backed_by is a list of passages, got {backed_by!r}")
+    passages = set(backed_by)
+    for term in (subject, predicate, obj, *passages):
+        if not isinstance(term, URIRef):
+            raise ClaimError(f"an arc, its predicate and its passages are IRIs, got {term!r}")
     signals = (
         ("marker", marker, str),
         ("descentKind", descent_kind, str),
@@ -79,7 +83,6 @@ def add_arc(
         if type(value) is not kind:
             raise ClaimError(f"{name} is a {kind.__name__}, got {value!r}")
         triples.add((claim, BO[name], Literal(value)))
-    passages = set(backed_by)
     triples |= {(claim, BO.backedBy, passage) for passage in passages}
     if not passages:
         triples.add((claim, BO.noVerseInSource, Literal(True)))
