@@ -43,8 +43,13 @@ class CoverageTest(unittest.TestCase):
         covered = set()
         for predicate in (SH.targetSubjectsOf, SH.targetObjectsOf):
             covered |= {str(o) for o in self.shapes.objects(None, predicate)}
-        for path in self.shapes.objects(None, SH.path):
-            covered |= path_terms(self.shapes, path)
+        # only a property shape that a targeted shape uses ever runs
+        targets = (SH.targetClass, SH.targetSubjectsOf, SH.targetObjectsOf)
+        for target in targets:
+            for shape in self.shapes.subjects(target, None):
+                for used in self.shapes.objects(shape, SH.property):
+                    for path in self.shapes.objects(used, SH.path):
+                        covered |= path_terms(self.shapes, path)
         properties = declared(self.ontology, OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty)
         self.assertEqual(properties - covered, set())
 
