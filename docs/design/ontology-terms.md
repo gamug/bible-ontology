@@ -1,6 +1,6 @@
-# Ontology class and property list (draft for owner approval, WI-008)
+# Ontology class and property list (approved by the owner, WI-008)
 
-Drafted on 2026-12-21 from the Accepted records adr-007 to adr-014 and the research notes in `docs/research/`. Nothing here is Turtle yet. When the owner approves the list, TASK-024 onward write it. Names, domains and ranges are proposals; every count and field name from a source is confirmed against the real file at import (WI-012 onward), never taken from this list.
+Drafted on 2026-12-21 from the Accepted records adr-007 to adr-014 and the research notes in `docs/research/`. Nothing here is Turtle yet. The owner approved the list on 2026-12-21; TASK-024 onward write it. Names, domains and ranges are proposals; every count and field name from a source is confirmed against the real file at import (WI-012 onward), never taken from this list.
 
 Conventions: prefix `bo:` is `https://gamug.github.io/bible-ontology/ns#` (adr-008). Terms are English `UpperCamelCase` classes and `lowerCamelCase` properties. OWL axioms are descriptive, no reasoner runs, and checks are SHACL (adr-010). No `owl:sameAs`, no identity property of any kind.
 
@@ -108,12 +108,13 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 | `chainable` | Marks a relation whose chains are meaningful; consumers may follow it (adr-010) |
 | `suggestedMaxDepth` | Recommended maximum chain depth; enforcement belongs to the consumer |
 
-## 6. Points for the owner to confirm
+## 6. Owner decisions (2026-12-21)
 
-1. **Shortcut triples.** adr-010 emits a claim and a shortcut per arc. For `crossReference` (about 46,000 arcs) and `topicPassage` this doubles the triples. The list keeps both everywhere, as the ADR says; say so if a relation should get the claim only.
-2. **Where the provenance fields live.** The list puts them on `Source` and links each claim to it, so an arc carries credit through one resource. If you want the fields repeated on every claim for self-contained shards, say so.
-3. **Names.** The `bo:` prefix and English camel-case names are my proposal; the documents do not state them.
-4. **Deferred terms.** Nothing for the Adventist lens (DA-033), TIPNR `Description` fields beyond the AI ones, Bible Ontology bridges, or Nave's `Person` and `Event` CSVs. They need their own records first.
+1. **Shortcut triples:** both everywhere, as adr-010 says. Every arc has a claim and a shortcut triple, kept consistent by a shape.
+2. **Provenance fields:** on `Source`, linked from each claim. A shard is read together with the `Source` file.
+3. **Names:** prefix `bo:`, English `UpperCamelCase` classes and `lowerCamelCase` properties.
+4. **Languages:** English only for now. Translation is left to consumers through USFM codes and Wikidata identifiers; labels may be language-tagged later without a structural change.
+5. **Deferred terms:** nothing for the Adventist lens (DA-033), TIPNR descriptions beyond the AI ones, Bible Ontology bridges, or Nave's `Person` and `Event` CSVs. They need their own records first. The owner was not asked about this point separately; it follows the audit and is open to change.
 
 ## 7. Proposed tasks after approval
 

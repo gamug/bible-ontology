@@ -228,3 +228,43 @@ The remaining tasks of this Work Item are decomposed when the owner approves the
 - **Depends on:** TASK-022
 - **Acceptance criteria:** AC-FR003-01
 - **Action:** Draft `docs/design/ontology-terms.md` from `adr-007` to `adr-014` for the owner's approval. The Turtle tasks TASK-024 to TASK-028 listed in that document are added here once the owner approves the list.
+
+### TASK-024 — Write core and provenance Turtle
+
+- [ ] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-023
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Write `ontology/core.ttl` and `ontology/provenance.ttl` from `docs/design/ontology-terms.md`, with a test that parses them with `rdflib`, written first and watched failing.
+
+### TASK-025 — Write passage Turtle
+
+- [ ] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-024
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Write `ontology/passage.ttl` (`Book`, `Passage`, alignment) and document the ordinal rule of `adr-007`, test first.
+
+### TASK-026 — Write entity Turtle
+
+- [ ] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-024
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Write `ontology/entities.ttl` with no disjointness between `Person`, `Group` and `Place`, test first.
+
+### TASK-027 — Write topic and edge Turtle
+
+- [ ] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-025, TASK-026
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Write `ontology/topics.ttl` and `ontology/edges.ttl`, with the `chainable` and `suggestedMaxDepth` annotations, test first.
+
+### TASK-028 — Check every term and close WI-008
+
+- [ ] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-027
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Test that every term is declared once with a label and a comment, that the file set matches `adr-009`, and that no `owl:sameAs` appears; then check WI-008.
