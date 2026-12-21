@@ -1,0 +1,11 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+# one claim covers both directions of a name link
+ex:person bo:hasForm ex:form .
+ex:form bo:formOf ex:person ; bo:occursIn ex:passage .
+ex:person2 bo:hasForm ex:form2 .
+ex:form2 bo:formOf ex:person2 .
+ex:c1 bo:claimSubject ex:person ; bo:claimPredicate bo:hasForm ; bo:claimObject ex:form .
+ex:c2 bo:claimSubject ex:form2 ; bo:claimPredicate bo:formOf ; bo:claimObject ex:person2 .
+ex:c3 bo:claimSubject ex:form ; bo:claimPredicate bo:occursIn ; bo:claimObject ex:passage .
