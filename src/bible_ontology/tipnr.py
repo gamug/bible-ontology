@@ -45,6 +45,7 @@ class Relation:
 
 @dataclass(frozen=True)
 class Form:
+    line: int
     significance: str
     unique_name: str
     dstrong: str
@@ -140,6 +141,7 @@ def _form(columns: list[str], tag: str, line: int, problems: list[Problem]) -> F
     original = strong[3].strip()
     translated = columns[3].strip()
     return Form(
+        line=line,
         significance=columns[0].lstrip(DASH).strip(),
         unique_name=columns[1].strip(),
         dstrong=strong[1],
