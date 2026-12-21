@@ -73,6 +73,9 @@ class OntologyCoreTest(unittest.TestCase):
         self.assertEqual(list(self.graph.objects(BO.backedBy, RDFS.range)), [BO.Passage])
         self.assertEqual(list(self.graph.objects(BO.source, RDFS.range)), [BO.Source])
 
+    def test_claim_predicate_points_at_a_property(self):
+        self.assertEqual(list(self.graph.objects(BO.claimPredicate, RDFS.range)), [RDF.Property])
+
     def test_source_property_covers_claim_location_and_ai_description(self):
         (domain,) = self.graph.objects(BO.source, RDFS.domain)
         members = set(Collection(self.graph, self.graph.value(domain, OWL.unionOf)))

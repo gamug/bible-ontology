@@ -1,6 +1,7 @@
 @prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
@@ -35,7 +36,8 @@ bo:claimObject a owl:ObjectProperty ;
 bo:claimPredicate a owl:ObjectProperty ;
     rdfs:label "claim predicate"@en ;
     rdfs:comment "The shortcut property that the claim stands for."@en ;
-    rdfs:domain bo:Claim .
+    rdfs:domain bo:Claim ;
+    rdfs:range rdf:Property .
 
 bo:source a owl:ObjectProperty ;
     rdfs:label "source"@en ;
