@@ -47,7 +47,7 @@ Owner decisions (2026-12-21):
 
 ### TASK-044 — Sources and claims
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-011
 - **Depends on:** TASK-042
 - **Acceptance criteria:** AC-FR006-01
