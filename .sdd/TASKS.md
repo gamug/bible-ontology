@@ -56,7 +56,7 @@ The shapes mirror the ontology files. The plan is in [`docs/design/shacl-shape-p
 
 ### TASK-034 — Topic shapes
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-009
 - **Depends on:** TASK-030
 - **Acceptance criteria:** AC-FR004-01

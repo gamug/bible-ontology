@@ -1,0 +1,10 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:Claim ;
+    bo:claimSubject ex:head ;
+    bo:claimPredicate bo:topicPassage ;
+    bo:claimObject ex:passage ;
+    bo:score 1.0 .
+ex:search a bo:SearchTopic ;
+    bo:labelEn "S" .

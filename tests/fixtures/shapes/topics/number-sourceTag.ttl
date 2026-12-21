@@ -1,0 +1,8 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:Topic ;
+    bo:sourceTag 7 ;
+    bo:labelEn "Child" ;
+    bo:depth 2 ;
+    bo:parentTopic ex:head .
