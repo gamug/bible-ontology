@@ -160,4 +160,49 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## Product Work Items (WI-007 onward)
 
-Tasks for the product Work Items are decomposed here when each Work Item starts (see `.sdd/PLAN.md`, "Product Work Items"), each with one parent Work Item, the acceptance-criteria IDs it implements, and its dependencies. None has started.
+Tasks for the product Work Items are decomposed here when each Work Item starts (see `.sdd/PLAN.md`, "Product Work Items"), each with one parent Work Item, the acceptance-criteria IDs it implements, and its dependencies. WI-007 has started; the other Work Items have not.
+
+## WI-007 — Audit the design draft against the research notes
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-017 — Record the discrepancy register
+
+- [x] **Done**
+- **Work Item:** WI-007
+- **Depends on:** none
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Compare each class, edge, count, bridge, and guardrail of `bible-ontology-design.md` with the matching research note and write every discrepancy, with evidence and a proposed resolution, in `docs/audit/design-audit.md`.
+
+### TASK-018 — Owner decisions on the register
+
+- [ ] **Done**
+- **Work Item:** WI-007
+- **Depends on:** TASK-017
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Put each open question of the register (owner questions DA-029 to DA-033 and the modelling choices behind the ADR-needed entries) to the owner, and record every answer in the register.
+
+### TASK-019 — Move the research notes and re-approve PRODUCT.md
+
+- [ ] **Done**
+- **Work Item:** WI-007
+- **Depends on:** TASK-018
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Move the notes from `ontology/` to `docs/research/`, update every reference (including `docs/PRODUCT.md`, `adr.md`, `config.yaml`, and `README.md`), fix the index-builder persona line to match adr-006, and obtain the owner's re-approval of `docs/PRODUCT.md` keeping `First approved on`.
+
+### TASK-020 — Draft the ADRs
+
+- [ ] **Done**
+- **Work Item:** WI-007
+- **Depends on:** TASK-018
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Draft as Proposed in `adr.md` the seven records listed in the register summary (passage model, entity and topic model, edge representation, IRI scheme, Turtle file layout and size, TIPNR-to-Nave's matching, AI descriptions), each citing the register entries it resolves.
+
+### TASK-021 — Accept the ADRs and amend the specification
+
+- [ ] **Done**
+- **Work Item:** WI-007
+- **Depends on:** TASK-019, TASK-020
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Obtain the owner's acceptance of each ADR, apply the spec amendments of the register to `bible-ontology-design.md` or mark it superseded, set every register entry to its final status, and update the SDD artifacts.
+
