@@ -1,0 +1,42 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Provenance fields of a bo:Source. Every claim inherits them through bo:source (FR-006, adr-014).
+
+bo:sourceName a owl:DatatypeProperty ;
+    rdfs:label "source name"@en ;
+    rdfs:comment "The name of the source dataset, for example TIPNR."@en ;
+    rdfs:domain bo:Source ;
+    rdfs:range xsd:string .
+
+bo:pinnedVersion a owl:DatatypeProperty ;
+    rdfs:label "pinned version"@en ;
+    rdfs:comment "The commit or release of the source that the data was converted from."@en ;
+    rdfs:domain bo:Source ;
+    rdfs:range xsd:string .
+
+bo:licence a owl:DatatypeProperty ;
+    rdfs:label "licence"@en ;
+    rdfs:comment "The licence the source declares for its data."@en ;
+    rdfs:domain bo:Source ;
+    rdfs:range xsd:string .
+
+bo:attribution a owl:DatatypeProperty ;
+    rdfs:label "attribution"@en ;
+    rdfs:comment "The credit line the source's licence requires."@en ;
+    rdfs:domain bo:Source ;
+    rdfs:range xsd:string .
+
+bo:sourceUrl a owl:DatatypeProperty ;
+    rdfs:label "source URL"@en ;
+    rdfs:comment "A link to the source repository."@en ;
+    rdfs:domain bo:Source ;
+    rdfs:range xsd:string .
+
+bo:changeNote a owl:DatatypeProperty ;
+    rdfs:label "change note"@en ;
+    rdfs:comment "A record of how the data was changed by the conversion."@en ;
+    rdfs:domain bo:Source ;
+    rdfs:range xsd:string .
