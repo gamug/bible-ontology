@@ -30,7 +30,8 @@ Calls agreed with the tasks:
 - A record's tag is its `UnifiedName` (the text before `=`), as other records refer to it. The label is the part before `@`, with underscores as spaces.
 - A verse named twice by one form counts once. A comma list such as `Num.13.8,16` is read as both verses. The 24 references found only in the Greek Septuagint and the 4 "etc" notes are not imported; they are reported.
 - Parent links are written as `parentOf` only; sibling and partner links are written as the source lists them. The marker `(d?)` is kept as `?`.
-- Founder links to places, the people living in a place, the area column and the OpenBible name have no property in the ontology, so they are not imported; they are reported.
+- An `(f)` link to a person, a group or a place and person is a family arc with its marker. A link to a place alone, the founder column, the people living in a place, the area column and the OpenBible name have no property in the ontology, so they are not imported; they are reported.
+- A stray `>` left by the spreadsheet is stripped from a tribe or nation value. Only persons get `memberOfTribe`; the value on a record of type Group is reported.
 - Skipped items go to a report file beside the output, which WI-019 will extend.
 
 ### TASK-047 — Read the TIPNR records
