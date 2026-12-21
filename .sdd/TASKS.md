@@ -55,7 +55,7 @@ Owner decisions (2026-12-21):
 
 ### TASK-045 — Output files
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-011
 - **Depends on:** TASK-044
 - **Acceptance criteria:** AC-FR006-01
