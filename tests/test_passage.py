@@ -79,6 +79,14 @@ class BooksTest(unittest.TestCase):
         self.assertEqual(books.by_usfm("REV"), Book("REV", 66))
         self.assertEqual(len(books), 66)
 
+    def test_ontology_maps_the_tipnr_codes(self):
+        books = ontology_books()
+        self.assertEqual(books.by_source("tipnr", "Gen"), GEN)
+        self.assertEqual(books.by_source("tipnr", "Rev"), Book("REV", 66))
+        self.assertEqual(books.by_source("tipnr", "1Sa"), Book("1SA", 9))
+        with self.assertRaises(PassageError):
+            books.by_source("tipnr", "GEN")
+
     def test_source_codes(self):
         books = Books(graph(("GEN", 1, "tipnr", "Gn"), ("GEN", 1, "tipnr", "Gen"), ("EXO", 2, "openbible", "Ex")))
         self.assertEqual(books.by_source("tipnr", "Gn"), GEN)

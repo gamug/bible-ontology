@@ -96,6 +96,12 @@ ORDER = [
     "REV",
 ]
 
+TIPNR_CODES = (
+    "Gen Exo Lev Num Deu Jos Jdg Rut 1Sa 2Sa 1Ki 2Ki 1Ch 2Ch Ezr Neh Est Job Psa Pro Ecc Sng Isa Jer Lam Ezk Dan "
+    "Hos Jol Amo Oba Jon Mic Nam Hab Zep Hag Zec Mal Mat Mrk Luk Jhn Act Rom 1Co 2Co Gal Eph Php Col 1Th 2Th 1Ti "
+    "2Ti Tit Phm Heb Jas 1Pe 2Pe 1Jn 2Jn 3Jn Jud Rev"
+)
+
 
 def load() -> Graph:
     graph = Graph()
@@ -138,8 +144,17 @@ class OntologyPassageTest(unittest.TestCase):
                 self.assertEqual(self.graph.value(BOOK[code], BO.bookOrder), Literal(position, datatype=XSD_INTEGER))
                 self.assertEqual(len(list(self.graph.objects(BOOK[code], RDFS.label))), 1)
 
-    def test_source_code_crosswalks_are_not_guessed(self):
-        for prop in ("tipnrBookCode", "naveBookCode", "openbibleBookCode"):
+    def test_tipnr_book_codes_are_the_ones_found_in_the_real_file(self):
+        """Read from the pinned file in TASK-047: 66 codes, none beyond a book's last chapter."""
+        codes = TIPNR_CODES.split()
+        self.assertEqual(len(codes), 66)
+        for usfm, code in zip(ORDER, codes, strict=True):
+            with self.subTest(usfm=usfm):
+                self.assertEqual(list(self.graph.objects(BOOK[usfm], BO.tipnrBookCode)), [Literal(code)])
+        self.assertEqual(len(list(self.graph.triples((None, BO.tipnrBookCode, None)))), 66)
+
+    def test_the_other_source_code_crosswalks_are_not_guessed(self):
+        for prop in ("naveBookCode", "openbibleBookCode"):
             with self.subTest(prop=prop):
                 self.assertEqual(list(self.graph.triples((None, BO[prop], None))), [])
 
