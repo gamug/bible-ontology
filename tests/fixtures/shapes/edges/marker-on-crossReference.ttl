@@ -1,0 +1,10 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:passage bo:crossReference ex:passage2 .
+ex:c41 a bo:Claim ;
+    bo:claimSubject ex:passage ;
+    bo:claimPredicate bo:crossReference ;
+    bo:claimObject ex:passage2 ;
+    bo:marker "a" ;
+    bo:votes 10 .

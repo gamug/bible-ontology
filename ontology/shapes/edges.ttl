@@ -175,6 +175,23 @@ bos:AmbiguousExactly a sh:NodeShape ;
         """ ;
     ] .
 
+# The family marker belongs on family and tribe claims only.
+bos:MarkerOnlyFamily a sh:NodeShape ;
+    sh:targetSubjectsOf bo:marker ;
+    sh:sparql [
+        sh:message "marker belongs only on a family or tribe claim." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:marker ?marker .
+                FILTER NOT EXISTS {
+                    $this bo:claimPredicate ?p .
+                    FILTER (?p IN (bo:parentOf, bo:childOf, bo:siblingOf, bo:partnerOf, bo:ancestorOf, bo:descendantOf, bo:memberOfTribe))
+                }
+            }
+        """ ;
+    ] .
+
 bos:NameMatchTyped a sh:NodeShape ;
     sh:targetSubjectsOf bo:method , bo:ambiguous , bo:candidateCount , bo:nameMatchTarget ;
     sh:class bo:NameMatch .
