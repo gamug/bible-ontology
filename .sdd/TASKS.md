@@ -239,7 +239,7 @@ The remaining tasks of this Work Item are decomposed when the owner approves the
 
 ### TASK-025 — Write passage Turtle
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-008
 - **Depends on:** TASK-024
 - **Acceptance criteria:** AC-FR003-01
