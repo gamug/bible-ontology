@@ -440,10 +440,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-015`: Ontology file layout amendment: add `topics.ttl`
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A

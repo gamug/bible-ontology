@@ -277,7 +277,7 @@ The shapes mirror the ontology files, so the file layout is settled first. The r
 
 ### TASK-029 — Amend the file layout for `topics.ttl`
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-009
 - **Depends on:** TASK-028
 - **Acceptance criteria:** AC-FR004-01
