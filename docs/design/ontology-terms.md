@@ -110,7 +110,7 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `chainable` | Marks a relation whose chains are meaningful; consumers may follow it (adr-010) |
 | `suggestedMaxDepth` | Recommended maximum chain depth; enforcement belongs to the consumer |
 
-`chainable` is true on `parentOf`, `childOf`, `ancestorOf`, `descendantOf`, `siblingOf`, `partnerOf`, `parentTopic`, `hasSubtopic`, `seeAlso` and `crossReference`, the allow-list of adr-010. `suggestedMaxDepth` is declared but carries no value yet: no record states a depth, so none is invented.
+`chainable` is true on `parentOf`, `childOf`, `ancestorOf`, `descendantOf`, `siblingOf`, `partnerOf`, `parentTopic`, `hasSubtopic`, `seeAlso` and `crossReference`, the allow-list of adr-010. `suggestedMaxDepth` is declared but carries no value yet: no record states a depth, so none is invented. The owner decided on 2026-12-21 to take this decision when the knowledge graph is evaluated, not a priori.
 
 ## 6. Owner decisions (2026-12-21)
 

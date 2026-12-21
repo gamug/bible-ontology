@@ -42,5 +42,5 @@ The CI gate that runs the shapes on every pull request belongs to WI-020 (as `RE
 
 ## 5. Not decided here
 
-- The numbers that say how deep a chain may go (`suggestedMaxDepth`) stay empty, so no shape checks depth limits other than the topic depth rule above.
+- **Chain depth (`suggestedMaxDepth`):** the owner decided on 2026-12-21 that these numbers are not set in advance, because depth is too sensitive a feature to fix a priori. The decision is taken when the knowledge graph is evaluated, from the depths the real conversions measure. Until then the property stays without values and no shape checks a depth limit, other than the topic depth rule above.
 - The per-source book-code properties stay unconstrained until a conversion verifies them against a real file.

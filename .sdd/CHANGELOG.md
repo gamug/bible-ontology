@@ -23,3 +23,4 @@ Record completed Work Items and their associated tasks here after verification. 
 - **WI-009 started** (TASK-029): drafted `adr-015` (Proposed), which amends `adr-009` by adding `topics.ttl` and its shapes file. The owner chose a new amending record over editing `adr-009`, and accepted it (approved by gamug, 2026-12-21). TASK-029 is done.
 - **Housekeeping** (TASK-029): moved the finished WI-001 to WI-008 out of `.sdd/TASKS.md`, which now lists only active work. Their summaries were already in this file.
 - **WI-009** (planning): drafted the SHACL shape plan in `docs/design/shacl-shape-plan.md` and decomposed TASK-030 to TASK-036. Owner choices: closed shapes, SHACL-SPARQL for cross rules, Violation for structure and Warning for source gaps. Awaiting the owner's agreement to the plan.
+- **WI-009** (planning): the owner decided that `suggestedMaxDepth` values are set when the knowledge graph is evaluated, not a priori. Recorded in the shape plan and the term list.
