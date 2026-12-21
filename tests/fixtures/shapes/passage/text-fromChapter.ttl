@@ -1,0 +1,12 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix book: <https://gamug.github.io/bible-ontology/id/book/> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:p a bo:Passage ;
+    bo:book book:GEN ;
+    bo:fromChapter "one" ;
+    bo:fromVerse 2 ;
+    bo:toChapter 1 ;
+    bo:toVerse 5 ;
+    bo:fromOrdinal 1001002 ;
+    bo:toOrdinal 1001005 .
