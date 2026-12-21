@@ -4,6 +4,7 @@
 
 ex:ok-person a bo:Person ;
     bo:sourceTag "T2" ;
+    bo:sourceType "Male" ;
     bo:labelEn "Two" ;
     bo:hasForm ex:form .
 ex:ok-place a bo:Place ;

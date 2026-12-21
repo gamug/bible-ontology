@@ -529,3 +529,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: A new class carries no data and needs its type written on every node; keeping the shapes drops recorded links and verses.
 - **Traceability**: `FR-004`, `FR-007`, `UC-003`; amends `adr-008` and `adr-011`; TASK-048, TASK-050
 - **External Docs**: none
+
+### `adr-018`: Keep the source's type word on an entity
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-21
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Every TIPNR record has a Type (`Male` 2,854, `Female` 199, `Group`, `Place`, and for other names `Supernatural`, `Time`, `Musical`, `Language`, `Title`, `Star`, `Other`). The design's node table lists it, but the ontology of `adr-011` has no property for it, so a month could not be told from a deity, nor a man from a woman.
+- **Decision Drivers**:
+  - **Business goal**: the graph holds what the source states (`FR-007`)
+  - **Technical constraint**: other sources may give no type, so it cannot be required
+  - **Quality attribute**: the source's words are kept as written and not turned into classes
+- **Considered Options**:
+  1. One optional text property `sourceType` on persons, groups, places and other names, holding the source's word as written
+  2. A class for each type word
+  3. Leave the type out and report the column as not imported
+- **Decision**: Adopt option 1, as the owner chose on 2026-12-21, keeping it optional because other sources may not give a type. `sourceType` is functional, has no required presence, and is added to the entity shape and to the approved text properties.
+- **Consequences (Positive)**: A month, a deity, a man and a woman can be told apart without new classes.
+- **Consequences (Trade-offs)**: The values are the source's words, so another source may use others; a consumer filters on text.
+- **Mitigation**: `adr-011` still defines `Group` by the TIPNR `Type` value, so the class follows the value and the property keeps it.
+- **Rejected Options**: A class for each word grows the ontology with source vocabulary; leaving it out discards a stated fact.
+- **Traceability**: `FR-004`, `FR-007`, `UC-003`; amends `adr-011`; TASK-048
+- **External Docs**: `docs/research/stepbible-data.md`

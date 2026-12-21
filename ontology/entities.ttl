@@ -74,6 +74,12 @@ bo:labelEn a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName bo:Topic bo:SearchTopic ) ] ;
     rdfs:range xsd:string .
 
+bo:sourceType a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "source type"@en ;
+    rdfs:comment "The type word the source gives the record, as written, for example Male, Female or Time for TIPNR. Optional, because other sources may not give one (adr-018)."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName ) ] ;
+    rdfs:range xsd:string .
+
 bo:excluded a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "excluded"@en ;
     rdfs:comment "True when the source marks the record as excluded. The record is imported and flagged, never dropped (adr-011)."@en ;
