@@ -1,0 +1,179 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix bos: <https://gamug.github.io/bible-ontology/shapes#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL shapes for ontology/passage.ttl (FR-004, adr-007). The data graph must hold the ontology
+# files with the data: the books and their order are read from passage.ttl.
+
+bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-ontology/ns#"^^xsd:anyURI ] .
+
+# Books
+
+bos:Book a sh:NodeShape ;
+    sh:targetClass bo:Book ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> rdfs:label ) ;
+    sh:property bos:usfmCode , bos:bookOrder , bos:tipnrBookCode , bos:naveBookCode , bos:openbibleBookCode .
+
+bos:usfmCode a sh:PropertyShape ;
+    sh:path bo:usfmCode ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:in (
+        "GEN" "EXO" "LEV" "NUM" "DEU" "JOS" "JDG" "RUT" "1SA" "2SA" "1KI"
+        "2KI" "1CH" "2CH" "EZR" "NEH" "EST" "JOB" "PSA" "PRO" "ECC" "SNG"
+        "ISA" "JER" "LAM" "EZK" "DAN" "HOS" "JOL" "AMO" "OBA" "JON" "MIC"
+        "NAM" "HAB" "ZEP" "HAG" "ZEC" "MAL" "MAT" "MRK" "LUK" "JHN" "ACT"
+        "ROM" "1CO" "2CO" "GAL" "EPH" "PHP" "COL" "1TH" "2TH" "1TI" "2TI"
+        "TIT" "PHM" "HEB" "JAS" "1PE" "2PE" "1JN" "2JN" "3JN" "JUD" "REV"
+    ) .
+
+bos:bookOrder a sh:PropertyShape ;
+    sh:path bo:bookOrder ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 66 .
+
+# The per-source codes stay unconstrained until a conversion verifies them against the real file.
+
+bos:tipnrBookCode a sh:PropertyShape ;
+    sh:path bo:tipnrBookCode .
+
+bos:naveBookCode a sh:PropertyShape ;
+    sh:path bo:naveBookCode .
+
+bos:openbibleBookCode a sh:PropertyShape ;
+    sh:path bo:openbibleBookCode .
+
+bos:BookTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:usfmCode , bo:bookOrder , bo:tipnrBookCode , bo:naveBookCode , bo:openbibleBookCode ;
+    sh:class bo:Book .
+
+# Passages. bo:crossReference is ignored here and constrained in edges.ttl.
+
+bos:Passage a sh:NodeShape ;
+    sh:targetClass bo:Passage ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> bo:crossReference ) ;
+    sh:property bos:book , bos:fromChapter , bos:fromVerse , bos:toChapter , bos:toVerse ,
+        bos:fromOrdinal , bos:toOrdinal , bos:wholeChapter , bos:alignsTo .
+
+bos:book a sh:PropertyShape ;
+    sh:path bo:book ; sh:minCount 1 ; sh:maxCount 1 ; sh:class bo:Book .
+
+# Chapter and verse stay under 1000, or two passages could share an ordinal.
+
+bos:fromChapter a sh:PropertyShape ;
+    sh:path bo:fromChapter ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 999 .
+
+bos:fromVerse a sh:PropertyShape ;
+    sh:path bo:fromVerse ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 999 .
+
+bos:toChapter a sh:PropertyShape ;
+    sh:path bo:toChapter ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 999 .
+
+bos:toVerse a sh:PropertyShape ;
+    sh:path bo:toVerse ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 999 .
+
+bos:fromOrdinal a sh:PropertyShape ;
+    sh:path bo:fromOrdinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer .
+
+bos:toOrdinal a sh:PropertyShape ;
+    sh:path bo:toOrdinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer .
+
+bos:wholeChapter a sh:PropertyShape ;
+    sh:path bo:wholeChapter ; sh:maxCount 1 ; sh:datatype xsd:boolean .
+
+bos:alignsTo a sh:PropertyShape ;
+    sh:path bo:alignsTo ; sh:class bo:Passage .
+
+bos:PassageTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:book , bo:fromChapter , bo:fromVerse , bo:toChapter , bo:toVerse ,
+        bo:fromOrdinal , bo:toOrdinal , bo:wholeChapter , bo:alignsTo ;
+    sh:class bo:Passage .
+
+# Ordinal = book x 1000000 + chapter x 1000 + verse (adr-007).
+
+bos:PassageFromOrdinal a sh:NodeShape ;
+    sh:targetClass bo:Passage ;
+    sh:sparql [
+        sh:message "fromOrdinal does not match book, fromChapter and fromVerse." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:book ?book ; bo:fromChapter ?chapter ; bo:fromVerse ?verse ; bo:fromOrdinal ?ordinal .
+                ?book bo:bookOrder ?order .
+                FILTER (?ordinal != ?order * 1000000 + ?chapter * 1000 + ?verse)
+            }
+        """ ;
+    ] .
+
+bos:PassageToOrdinal a sh:NodeShape ;
+    sh:targetClass bo:Passage ;
+    sh:sparql [
+        sh:message "toOrdinal does not match book, toChapter and toVerse." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:book ?book ; bo:toChapter ?chapter ; bo:toVerse ?verse ; bo:toOrdinal ?ordinal .
+                ?book bo:bookOrder ?order .
+                FILTER (?ordinal != ?order * 1000000 + ?chapter * 1000 + ?verse)
+            }
+        """ ;
+    ] .
+
+bos:PassageOrder a sh:NodeShape ;
+    sh:targetClass bo:Passage ;
+    sh:sparql [
+        sh:message "The passage ends before it starts." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:fromChapter ?fc ; bo:fromVerse ?fv ; bo:toChapter ?tc ; bo:toVerse ?tv .
+                FILTER (?fc > ?tc || (?fc = ?tc && ?fv > ?tv))
+            }
+        """ ;
+    ] .
+
+bos:PassageWholeChapter a sh:NodeShape ;
+    sh:targetClass bo:Passage ;
+    sh:sparql [
+        sh:message "wholeChapter is true exactly for verse 1 to 999 of one chapter." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:fromChapter ?fc ; bo:fromVerse ?fv ; bo:toChapter ?tc ; bo:toVerse ?tv .
+                OPTIONAL { $this bo:wholeChapter ?flag }
+                BIND ((?fc = ?tc && ?fv = 1 && ?tv = 999) AS ?whole)
+                FILTER (?whole != COALESCE(?flag, false))
+            }
+        """ ;
+    ] .
+
+# An alignment claim joins two passages and stands for bo:alignsTo. core.ttl constrains its structure.
+
+bos:alignmentSubject a sh:PropertyShape ;
+    sh:path bo:claimSubject ; sh:class bo:Passage .
+
+bos:alignmentObject a sh:PropertyShape ;
+    sh:path bo:claimObject ; sh:class bo:Passage .
+
+bos:alignmentPredicate a sh:PropertyShape ;
+    sh:path bo:claimPredicate ; sh:in ( bo:alignsTo ) .
+
+bos:AlignmentClaim a sh:NodeShape ;
+    sh:targetClass bo:AlignmentClaim ;
+    sh:property bos:alignmentSubject , bos:alignmentObject , bos:alignmentPredicate .
+
+# One book per code and per order, or two books would share ordinals.
+
+bos:BookCodeUnique a sh:NodeShape ;
+    sh:targetObjectsOf bo:usfmCode ;
+    sh:property bos:oneBookPerCode .
+
+bos:oneBookPerCode a sh:PropertyShape ;
+    sh:path [ sh:inversePath bo:usfmCode ] ; sh:maxCount 1 .
+
+bos:BookOrderUnique a sh:NodeShape ;
+    sh:targetObjectsOf bo:bookOrder ;
+    sh:property bos:oneBookPerOrder .
+
+bos:oneBookPerOrder a sh:PropertyShape ;
+    sh:path [ sh:inversePath bo:bookOrder ] ; sh:maxCount 1 .
