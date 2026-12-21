@@ -53,6 +53,12 @@ class LoaderTest(unittest.TestCase):
             "same file twice": GOOD + file_block,
             "no files": GOOD[: GOOD.index("[[sources.demo.files]]")],
             "nothing": "",
+            "not toml": "[sources",
+            "sources is a value": "sources = 1",
+            "source is a value": "[sources]\ndemo = 1",
+            "files is a value": GOOD[: GOOD.index("[[sources.demo.files]]")] + "files = 1",
+            "file is a value": GOOD[: GOOD.index("[[sources.demo.files]]")] + "files = [1]",
+            "stray table": GOOD + "[other]\n",
         }.items():
             with self.subTest(label), self.assertRaises(PinError):
                 load(text)

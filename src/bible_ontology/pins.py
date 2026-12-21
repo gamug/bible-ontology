@@ -54,17 +54,29 @@ def _file(values: dict, where: str) -> InputFile:
     return file
 
 
+def _table(value, where: str) -> dict:
+    if not isinstance(value, dict):
+        raise PinError(f"{where}: expected a table")
+    return value
+
+
 def load_pins(path: Path = PINS) -> dict[str, Source]:
-    with path.open("rb") as handle:
-        table = tomllib.load(handle).get("sources", {})
-    if not table:
-        raise PinError(f"{path.name}: no sources")
+    try:
+        with path.open("rb") as handle:
+            document = tomllib.load(handle)
+    except tomllib.TOMLDecodeError as error:
+        raise PinError(f"{path.name}: {error}") from None
+    if set(document) != {"sources"} or not _table(document["sources"], path.name):
+        raise PinError(f"{path.name}: it holds a non-empty sources table and nothing else")
     pins = {}
-    for key, values in table.items():
+    for key, values in document["sources"].items():
         if not _PLAIN_NAME.fullmatch(key):
             raise PinError(f"{key!r} is not a plain source id")
+        values = dict(_table(values, key))
         entries = values.pop("files", [])
-        files = tuple(_file(entry, key) for entry in entries)
+        if not isinstance(entries, list):
+            raise PinError(f"{key}: files is a list of tables")
+        files = tuple(_file(_table(entry, key), key) for entry in entries)
         if not files or len({f.name for f in files}) != len(files):
             raise PinError(f"{key}: at least one file, each named once")
         pins[key] = _record(Source, values, key, id=key, files=files)
