@@ -1,0 +1,491 @@
+# Specification
+
+## Functional requirements
+
+### FR-001 — Discover and initialize the project
+
+The project must complete the ordered Work Items in [`PLAN.md`](./PLAN.md). The hierarchy is strictly:
+
+```text
+FR-001
+└── Work Items
+    └── Tasks
+```
+
+FR-001 does not define the project's purpose, scope, product, stack, or architecture in advance. Those decisions are discovered through WI-001 and then applied by the remaining Work Items. FR-001 is reserved for initialization: the product requirements discovered in WI-001 are numbered from `FR-002`, and `validate_discovery.py` rejects an `FR-001` row in `docs/PRODUCT.md`.
+
+### FR-002 — Design audit
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `ontology/` notes with its resolution as an accepted ADR or an amended specification.
+- **Priority:** Must Have
+- **Traceability:** UC-001 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR002-01
+
+### FR-003 — Ontology classes and properties in Turtle
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The repository shall define the ontology as RDFS and OWL 2 classes and properties in Turtle files.
+- **Priority:** Must Have
+- **Traceability:** UC-002 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR003-01
+
+### FR-004 — SHACL shapes
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The repository shall define SHACL shapes that constrain every ontology class, edge, and provenance field.
+- **Priority:** Must Have
+- **Traceability:** UC-002 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR004-01
+
+### FR-005 — Passages as b-c-v Segments, no Bible text
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall contain no Bible text of any version and shall reference passages only by book, chapter, and verse (`b-c-v`) segments.
+- **Priority:** Must Have
+- **Traceability:** UC-002, UC-003, UC-005 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR005-01
+
+### FR-006 — Pinned conversion with provenance
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN a source is converted, the conversion script shall fetch the pinned source version and write Turtle nodes and arcs that each carry source, pinned version, licence, and attribution.
+- **Priority:** Must Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR006-01
+
+### FR-007 — TIPNR content
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall hold TIPNR-derived people, groups, places, other proper nouns, family arcs, and name occurrences.
+- **Priority:** Must Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR007-01
+
+### FR-008 — Nave's content
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall hold Nave's headings, subtopic arcs, see-also arcs, and verse-range index arcs.
+- **Priority:** Must Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR008-01
+
+### FR-009 — OpenBible cross-references
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall hold OpenBible cross-reference arcs with 10 or more votes, storing target verse ranges as from-to bounds.
+- **Priority:** Must Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR009-01
+
+### FR-010 — OpenBible search topics
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall hold OpenBible search topics in classes and arcs separate from Nave's topics and labelled as search-derived.
+- **Priority:** Must Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR010-01
+
+### FR-011 — OpenBible geocoding
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall hold OpenBible geocoding places with coordinates and identification confidence.
+- **Priority:** Must Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR011-01
+
+### FR-012 — TIPNR to Nave's name-match bridge
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN names in TIPNR and Nave's match, the conversion script shall write a labelled name-match arc and shall never assert identity with `owl:sameAs`.
+- **Priority:** Must Have
+- **Traceability:** UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR012-01
+
+### FR-013 — TVTMS versification alignment
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall hold the TVTMS versification alignment between numbering schemes as arcs between segments.
+- **Priority:** Must Have
+- **Traceability:** UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR013-01
+
+### FR-014 — Conversion coverage report
+
+- **EARS pattern:** Unwanted / Error
+- **Statement:** IF a source record cannot be converted, THEN the conversion script shall list it in a report with its reason and shall not drop it silently.
+- **Priority:** Must Have
+- **Traceability:** UC-003, UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR014-01
+
+### FR-015 — CI shape validation
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN a pull request changes Turtle files, continuous integration shall validate every changed ontology, shape, and fixture file against the SHACL shapes.
+- **Priority:** Must Have
+- **Traceability:** UC-002, UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR015-01
+
+### FR-016 — Deterministic conversion
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN a conversion is re-run from the same pinned source version, the script shall produce byte-identical Turtle.
+- **Priority:** Must Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR016-01
+
+### FR-017 — AI-labelled TIPNR descriptions
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The graph shall keep AI-written TIPNR descriptions in a separate property marked as AI-written so they can be removed without affecting any arc.
+- **Priority:** Should Have
+- **Traceability:** UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR017-01
+
+### FR-018 — Release manifest
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN a release is tagged, the repository shall include a manifest with attribution and licence records for every source, the pinned source versions, and the published dataset revision.
+- **Priority:** Must Have
+- **Traceability:** UC-004, UC-005 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR018-01
+
+### FR-019 — Single command per step
+
+- **EARS pattern:** Optional
+- **Statement:** WHERE a conversion or validation step is run locally, the repository shall run it through a single documented command per step.
+- **Priority:** Could Have
+- **Traceability:** UC-002, UC-003 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR019-01
+
+### FR-020 — CI publishing to Hugging Face
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository using a token held only in the CI secret store.
+- **Priority:** Must Have
+- **Traceability:** UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR020-01
+
+### FR-021 — No secrets in the repository
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The repository shall contain no secret value: the Hugging Face token lives only in the ignored local `.env` file and in the CI secret store, and the repository shall provide a `.env.example` with a placeholder.
+- **Priority:** Must Have
+- **Traceability:** UC-003, UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR021-01
+
+## Acceptance criteria
+
+Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
+
+- **AC-FR001-01:**
+
+  ```gherkin
+  SCENARIO: Discovery package approved
+    GIVEN the discovery phases are complete
+    WHEN the user approves `docs/PRODUCT.md`
+    THEN it contains the complete discovery package
+    AND it has no unresolved decisions
+    AND it records the user's approval
+    AND `validate_discovery.py` passes without `--draft`
+  ```
+
+  ```gherkin
+  SCENARIO: Discovery ADRs accepted
+    GIVEN `docs/PRODUCT.md` is approved
+    WHEN the seeded ADRs are accepted
+    THEN the root `adr.md` holds the discovery ADRs
+    AND each is `Accepted` with `Approved by` and `Approved on` filled from the approver and first approval date recorded in `docs/PRODUCT.md`
+  ```
+
+- **AC-FR001-02:**
+
+  ```gherkin
+  SCENARIO: Configuration built
+    GIVEN an approved `docs/PRODUCT.md`
+    WHEN root `config.yaml` is built
+    THEN it defines every key the constitution template requires
+    AND each value's source (`PRODUCT.md § <section>` or `user, YYYY-MM-DD`) is recorded in the `Configuration Decisions` table of `docs/PRODUCT.md`
+    AND `validate_config.py check` passes
+  ```
+
+- **AC-FR001-03:**
+
+  ```gherkin
+  SCENARIO: Constitution rendered
+    GIVEN a `config.yaml` that passes `validate_config.py check`
+    WHEN `validate_config.py render` runs
+    THEN `.sdd/constitution.md` has no placeholders left
+  ```
+
+  ```gherkin
+  SCENARIO: SDD objects synchronized
+    GIVEN a rendered `.sdd/constitution.md`
+    WHEN the other canonical `.sdd/` artifacts are created
+    THEN they are synchronized with `docs/PRODUCT.md`
+  ```
+
+- **AC-FR001-04:**
+
+  ```gherkin
+  SCENARIO: Project structure created
+    GIVEN the approved constitution and `docs/PRODUCT.md`
+    WHEN the project structure is created
+    THEN the approved project structure and non-programmatic dependencies exist
+    AND no product source code has been implemented
+  ```
+
+- **AC-FR001-05:**
+
+  ```gherkin
+  SCENARIO: Environment created
+    GIVEN the approved project structure exists
+    WHEN the selected development environment is created
+    THEN its documented baseline checks pass without committed secrets
+  ```
+
+- **AC-FR001-06:**
+
+  ```gherkin
+  SCENARIO: Environment reproduced
+    GIVEN a clean checkout and every documented prerequisite
+    WHEN the environment initialization is run
+    THEN it reproduces the documented setup
+  ```
+
+  ```gherkin
+  SCENARIO: Missing prerequisite reported
+    GIVEN a clean checkout missing a documented prerequisite
+    WHEN the environment initialization is run
+    THEN it reports an actionable error
+  ```
+
+- **AC-FR002-01:**
+
+  ```gherkin
+  SCENARIO: Design audit
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-007 is complete
+    THEN wHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `ontology/` notes with its resolution as an accepted ADR or an amended specification.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR003-01:**
+
+  ```gherkin
+  SCENARIO: Ontology classes and properties in Turtle
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-008 is complete
+    THEN the repository shall define the ontology as RDFS and OWL 2 classes and properties in Turtle files.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR004-01:**
+
+  ```gherkin
+  SCENARIO: SHACL shapes
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-009 is complete
+    THEN the repository shall define SHACL shapes that constrain every ontology class, edge, and provenance field.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR005-01:**
+
+  ```gherkin
+  SCENARIO: Passages as b-c-v Segments, no Bible text
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-010 is complete
+    THEN the graph shall contain no Bible text of any version and shall reference passages only by book, chapter, and verse (`b-c-v`) segments.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR006-01:**
+
+  ```gherkin
+  SCENARIO: Pinned conversion with provenance
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-011 is complete
+    THEN wHEN a source is converted, the conversion script shall fetch the pinned source version and write Turtle nodes and arcs that each carry source, pinned version, licence, and attribution.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR007-01:**
+
+  ```gherkin
+  SCENARIO: TIPNR content
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-012 is complete
+    THEN the graph shall hold TIPNR-derived people, groups, places, other proper nouns, family arcs, and name occurrences.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR008-01:**
+
+  ```gherkin
+  SCENARIO: Nave's content
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-013 is complete
+    THEN the graph shall hold Nave's headings, subtopic arcs, see-also arcs, and verse-range index arcs.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR009-01:**
+
+  ```gherkin
+  SCENARIO: OpenBible cross-references
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-014 is complete
+    THEN the graph shall hold OpenBible cross-reference arcs with 10 or more votes, storing target verse ranges as from-to bounds.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR010-01:**
+
+  ```gherkin
+  SCENARIO: OpenBible search topics
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-015 is complete
+    THEN the graph shall hold OpenBible search topics in classes and arcs separate from Nave's topics and labelled as search-derived.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR011-01:**
+
+  ```gherkin
+  SCENARIO: OpenBible geocoding
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-016 is complete
+    THEN the graph shall hold OpenBible geocoding places with coordinates and identification confidence.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR012-01:**
+
+  ```gherkin
+  SCENARIO: TIPNR to Nave's name-match bridge
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-017 is complete
+    THEN wHEN names in TIPNR and Nave's match, the conversion script shall write a labelled name-match arc and shall never assert identity with `owl:sameAs`.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR013-01:**
+
+  ```gherkin
+  SCENARIO: TVTMS versification alignment
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-018 is complete
+    THEN the graph shall hold the TVTMS versification alignment between numbering schemes as arcs between segments.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR014-01:**
+
+  ```gherkin
+  SCENARIO: Conversion coverage report
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-019 is complete
+    THEN iF a source record cannot be converted, THEN the conversion script shall list it in a report with its reason and shall not drop it silently.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR015-01:**
+
+  ```gherkin
+  SCENARIO: CI shape validation
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-020 is complete
+    THEN wHEN a pull request changes Turtle files, continuous integration shall validate every changed ontology, shape, and fixture file against the SHACL shapes.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR016-01:**
+
+  ```gherkin
+  SCENARIO: Deterministic conversion
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-021 is complete
+    THEN wHEN a conversion is re-run from the same pinned source version, the script shall produce byte-identical Turtle.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR017-01:**
+
+  ```gherkin
+  SCENARIO: AI-labelled TIPNR descriptions
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-022 is complete
+    THEN the graph shall keep AI-written TIPNR descriptions in a separate property marked as AI-written so they can be removed without affecting any arc.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR018-01:**
+
+  ```gherkin
+  SCENARIO: Release manifest
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-023 is complete
+    THEN wHEN a release is tagged, the repository shall include a manifest with attribution and licence records for every source, the pinned source versions, and the published dataset revision.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR019-01:**
+
+  ```gherkin
+  SCENARIO: Single command per step
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-024 is complete
+    THEN wHERE a conversion or validation step is run locally, the repository shall run it through a single documented command per step.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR020-01:**
+
+  ```gherkin
+  SCENARIO: CI publishing to Hugging Face
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-025 is complete
+    THEN wHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository using a token held only in the CI secret store.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR021-01:**
+
+  ```gherkin
+  SCENARIO: No secrets in the repository
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-026 is complete
+    THEN the repository shall contain no secret value: the Hugging Face token lives only in the ignored local `.env` file and in the CI secret store, and the repository shall provide a `.env.example` with a placeholder.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+## Traceability
+
+- FR-001 contains WI-001 through WI-006.
+- FR-002 contains WI-007.
+- FR-003 contains WI-008.
+- FR-004 contains WI-009.
+- FR-005 contains WI-010.
+- FR-006 contains WI-011.
+- FR-007 contains WI-012.
+- FR-008 contains WI-013.
+- FR-009 contains WI-014.
+- FR-010 contains WI-015.
+- FR-011 contains WI-016.
+- FR-012 contains WI-017.
+- FR-013 contains WI-018.
+- FR-014 contains WI-019.
+- FR-015 contains WI-020.
+- FR-016 contains WI-021.
+- FR-017 contains WI-022.
+- FR-018 contains WI-023.
+- FR-019 contains WI-024.
+- FR-020 contains WI-025.
+- FR-021 contains WI-026.
+- WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
+- Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
+- Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).
+- Every task must identify exactly one parent WI.
+- Every task must reference the acceptance-criteria ID it implements.
+- No task may exist without a WI, and no WI may exist without FR-001.

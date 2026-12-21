@@ -1,0 +1,15 @@
+# Changelog
+
+## Usage
+
+Record completed Work Items and their associated tasks here after verification. Include the relevant WI/task identifiers, a concise summary of the delivered change, and the verification result. Keep active work in `TASKS.md`; this file is the historical record of completed work.
+
+## 2026-12-21
+
+- **WI-001** (TASK-001 to TASK-004): approved `docs/PRODUCT.md` and accepted `adr-001` to `adr-006` in `adr.md`. Verified with `validate_discovery.py docs/PRODUCT.md` (passed).
+- **WI-002** (TASK-005 to TASK-008): created `config.yaml` with 41 keys and their sources. Verified with `validate_config.py check` (passed).
+- **WI-003** (TASK-009, TASK-010): rendered `.sdd/constitution.md` and created `.sdd/SPEC.md`, `.sdd/PLAN.md`, `.sdd/TASKS.md`, and this changelog. Verified with `validate_config.py render --verify`.
+- **WI-004** (TASK-011, TASK-012): created `src/`, `releases/`, `scripts/`, `.env.example`, `CLAUDE.md`, and a project README. The move of the research notes to `docs/research/` is scheduled as the first task of WI-007.
+- **WI-005** (TASK-013, TASK-014): set up the host-only `uv` environment (`pyproject.toml`, `uv.lock`, `.python-version`), ruff, pytest, and the local pre-commit gates (ruff, gitleaks, commitizen with the `[FR][WI][TASK]` suffix). Verified with `uv run pytest`, `uv run ruff check .`, and `uv run pre-commit run --all-files`.
+- **WI-006** (TASK-015, TASK-016): added `scripts/init.sh` and replaced the template's maintenance CI with the project gates (ruff, format check, pytest, gitleaks). Verified from a fresh clone: the script reproduced the environment, a missing `uv` produced an actionable error, and `docs/PRODUCT.md` still validated. The SHACL gate and the publish job are added by WI-020 and WI-025.
+- **FR-001** complete.

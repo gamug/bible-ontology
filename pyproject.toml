@@ -1,0 +1,34 @@
+[project]
+name = "bible-ontology"
+version = "0.1.0"
+description = "Open Bible knowledge graph: OWL 2 ontology, SHACL shapes, and conversion scripts in Python."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "rdflib>=7.6",
+    "pyshacl>=0.40",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.17",
+    "pre-commit>=4.7",
+    "commitizen>=4.20",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+# The skill scripts are the unmodified sdd-template tooling, kept as shipped.
+extend-exclude = ["skills"]
+
+[tool.commitizen]
+name = "cz_customize"
+
+# Conventional Commits with the mandatory [FR-xxx][WI-xxx][TASK-xxx] suffix on the subject.
+[tool.commitizen.customize]
+schema_pattern = '(?s)(build|ci|chore|docs|feat|fix|perf|refactor|revert|style|test)(\(\S+\))?!?: [^\n\r]+ \[FR-\d{3}\]\[WI-\d{3}\]\[TASK-\d{3}\]((\n\n.*)|(\s*))?$'
