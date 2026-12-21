@@ -23,7 +23,7 @@ Owner decisions (2026-12-21):
 
 ### TASK-038 — Passage values in Python
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-010
 - **Depends on:** TASK-037
 - **Acceptance criteria:** AC-FR005-01
