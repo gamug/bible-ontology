@@ -1,0 +1,91 @@
+# The pinned inputs of every conversion. Raw files are never committed (adr-004): they are kept in
+# .cache/sources/, which Git ignores. A file whose hash differs stops the run, so keep your copy of
+# the OpenBible downloads, which are replaced in place.
+
+[sources.tipnr]
+name = "TIPNR"
+version = "5de0a47f35f0fc13dfe1430d104e5db8a4285f9c"
+licence = "CC BY 4.0"
+attribution = "STEP Bible (www.STEPBible.org), based on work at Tyndale House Cambridge; source: STEPBible.github.io/STEPBible-Data"
+source_url = "https://github.com/STEPBible/STEPBible-Data"
+change_note = "Converted to RDF Turtle: records become nodes and arcs, references become book-chapter-verse passages, and the generated summary sentence is left out."
+
+[[sources.tipnr.files]]
+name = "tipnr.txt"
+url = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/5de0a47f35f0fc13dfe1430d104e5db8a4285f9c/Proper%20Nouns/TIPNR%20-%20Translators%20Individualised%20Proper%20Names%20with%20all%20References%20-%20STEPBible.org%20CC%20BY.txt"
+sha256 = "d595b9163d32a400bb0ef96b27a6de58335a63da840b82531fe9f5e1d16a318c"
+
+[sources.tvtms]
+name = "TVTMS"
+version = "5de0a47f35f0fc13dfe1430d104e5db8a4285f9c"
+licence = "CC BY 4.0"
+attribution = "STEP Bible (www.STEPBible.org), based on work at Tyndale House Cambridge; source: STEPBible.github.io/STEPBible-Data"
+source_url = "https://github.com/STEPBible/STEPBible-Data"
+change_note = "Converted to RDF Turtle: versification differences become alignment arcs between passages."
+
+[[sources.tvtms.files]]
+name = "tvtms.txt"
+url = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/5de0a47f35f0fc13dfe1430d104e5db8a4285f9c/Versification/TVTMS%20-%20Translators%20Versification%20Traditions%20with%20Methodology%20for%20Standardisation%20for%20Eng%2BHeb%2BLat%2BGrk%2BOthers%20-%20STEPBible.org%20CC%20BY.txt"
+sha256 = "c42cdfec1ae82d3e0c7e2f6a89d73bbed28ede4cf3fe18d5582626881e8d5c78"
+
+[sources.nave]
+name = "Nave's Topical Bible"
+version = "720a8da6d220ff676e424c468069c7d67be2ca49"
+licence = "CC BY 4.0"
+attribution = "Nave's Topical Bible by Orville J. Nave; digital text from the bible-data repository of Brady Stephenson"
+source_url = "https://github.com/BradyStephenson/bible-data"
+change_note = "Converted to RDF Turtle: headings become topics and their verse references become book-chapter-verse passages; a truncated entry is completed with references only."
+
+[[sources.nave.files]]
+name = "NavesTopicalDictionary.csv"
+url = "https://raw.githubusercontent.com/BradyStephenson/bible-data/720a8da6d220ff676e424c468069c7d67be2ca49/NavesTopicalDictionary.csv"
+sha256 = "84f54e0c90293ed0674589cb417fa11a7dab572716735e5d626cc58645f1d49b"
+
+[sources.cross-references]
+name = "OpenBible cross references"
+version = "2026-12-21"
+licence = "CC BY"
+attribution = "OpenBible.info (www.openbible.info)"
+source_url = "https://www.openbible.info/labs/cross-references/"
+change_note = "Converted to RDF Turtle: only cross references with 10 or more votes, as arcs between passages."
+
+[[sources.cross-references.files]]
+name = "cross-references.zip"
+url = "https://a.openbible.info/data/cross-references.zip"
+sha256 = "eb555c29fd4e27c1c6bde5c8271a20147e834ba9dcdba93101ae8b36aca49192"
+
+[sources.topic-scores]
+name = "OpenBible topical Bible"
+version = "2026-12-21"
+licence = "CC BY"
+attribution = "OpenBible.info (www.openbible.info/topics)"
+source_url = "https://www.openbible.info/topics/"
+change_note = "Converted to RDF Turtle: topics are labelled as what people search for, with each score on its arc."
+
+[[sources.topic-scores.files]]
+name = "topic-scores.zip"
+url = "https://a.openbible.info/data/topic-scores.zip"
+sha256 = "36f08205d42ee104f4ab4930016e37be3f1051f70b41451e0e0948812f9251ca"
+
+[sources.geocoding]
+name = "OpenBible Bible Geocoding Data"
+version = "7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f"
+licence = "CC BY 4.0"
+attribution = "OpenBible.info Bible Geocoding Data (www.openbible.info/geo)"
+source_url = "https://github.com/openbibleinfo/Bible-Geocoding-Data"
+change_note = "Converted to RDF Turtle: coordinates, confidence and identifiers only; values taken from OpenStreetMap are refused."
+
+[[sources.geocoding.files]]
+name = "ancient.jsonl"
+url = "https://raw.githubusercontent.com/openbibleinfo/Bible-Geocoding-Data/7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f/data/ancient.jsonl"
+sha256 = "b8187aa4737e8517ccc090f765d2be11da4c548cd2a59d3cdcb62e952cb8c0f2"
+
+[[sources.geocoding.files]]
+name = "modern.jsonl"
+url = "https://raw.githubusercontent.com/openbibleinfo/Bible-Geocoding-Data/7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f/data/modern.jsonl"
+sha256 = "da731f6e110bac4ea66a9f037a0a31cfb11c4f1efc1206aa9e109092b2c60087"
+
+[[sources.geocoding.files]]
+name = "source.jsonl"
+url = "https://raw.githubusercontent.com/openbibleinfo/Bible-Geocoding-Data/7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f/data/source.jsonl"
+sha256 = "b93709cfd947430a3befe3a02a82787ef589c3223c903f4f234adaa46727856a"
