@@ -28,8 +28,11 @@ CASES = {
     "blank-translatedName": {("translatedName", VIOLATION)},
     "blank-dStrong": {("dStrong", VIOLATION)},
     "wikidata-on-person": {("wikidataDomain", VIOLATION)},
+    "blank-sourceType": {("sourceType", VIOLATION)},
+    "two-sourceType": {("sourceType", VIOLATION)},
+    "number-sourceType": {("sourceType", VIOLATION)},
     "undeclared-entity": {("Entity", VIOLATION)},
-    "missing-originalText": {("originalText", VIOLATION)},
+    "missing-originalText": {("originalTextGiven", WARNING)},
     "blank-originalText": {("originalText", VIOLATION)},
     "two-originalText": {("originalText", VIOLATION)},
     "number-originalText": {("originalText", VIOLATION)},
@@ -106,6 +109,7 @@ CASES = {
     "untyped-labelEn": {("labelDomain", VIOLATION)},
     "untyped-hasForm": {("hasFormDomain", VIOLATION)},
     "untyped-excluded": {("excludedDomain", VIOLATION)},
+    "untyped-sourceType": {("sourceTypeDomain", VIOLATION)},
     "untyped-wikidataId": {("wikidataDomain", VIOLATION)},
 }
 

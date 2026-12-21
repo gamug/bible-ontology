@@ -16,13 +16,16 @@ bos:Entity a sh:NodeShape ;
     sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>
         bo:parentOf bo:childOf bo:ancestorOf bo:descendantOf bo:siblingOf bo:partnerOf
         bo:memberOfTribe bo:hasLocation ) ;
-    sh:property bos:sourceTag , bos:labelEn , bos:hasForm , bos:excluded , bos:wikidataId .
+    sh:property bos:sourceTag , bos:labelEn , bos:sourceType , bos:hasForm , bos:excluded , bos:wikidataId .
 
 bos:sourceTag a sh:PropertyShape ;
     sh:path bo:sourceTag ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 bos:labelEn a sh:PropertyShape ;
     sh:path bo:labelEn ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:sourceType a sh:PropertyShape ;
+    sh:path bo:sourceType ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 bos:hasForm a sh:PropertyShape ;
     sh:path bo:hasForm ; sh:class bo:NameForm .
@@ -48,6 +51,10 @@ bos:hasFormDomain a sh:NodeShape ;
     sh:targetSubjectsOf bo:hasForm ;
     sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ] ) .
 
+bos:sourceTypeDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:sourceType ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ] ) .
+
 bos:excludedDomain a sh:NodeShape ;
     sh:targetSubjectsOf bo:excluded ;
     sh:class bo:OtherName .
@@ -62,10 +69,15 @@ bos:NameForm a sh:NodeShape ;
     sh:targetClass bo:NameForm ;
     sh:closed true ;
     sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
-    sh:property bos:originalText , bos:translatedName , bos:dStrong , bos:occursIn , bos:formOf .
+    sh:property bos:originalText , bos:originalTextGiven , bos:translatedName , bos:dStrong , bos:occursIn , bos:formOf .
 
+# Original text is optional: some TIPNR entries have verses but no Hebrew or Greek (adr-017). Its
+# absence is a source gap, so a warning.
 bos:originalText a sh:PropertyShape ;
-    sh:path bo:originalText ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+    sh:path bo:originalText ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:originalTextGiven a sh:PropertyShape ;
+    sh:path bo:originalText ; sh:minCount 1 ; sh:severity sh:Warning .
 
 bos:translatedName a sh:PropertyShape ;
     sh:path bo:translatedName ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .

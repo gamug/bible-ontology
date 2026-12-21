@@ -18,12 +18,13 @@ This Work Item converts the pinned TIPNR file into people, groups, places, other
 
 Measured on the pinned file (2026-12-21): 3,129 person, 996 place, 10 place and person, 102 other and 11 excluded records; 5,590 name forms; 32,861 distinct form and verse pairs; all 66 books; 972 places with coordinates.
 
-Owner decisions (2026-12-21), the first three recorded in `adr-017`:
+Owner decisions (2026-12-21), the first three recorded in `adr-017` and the fourth in `adr-018`:
 
 1. `parentOf`, `childOf`, `siblingOf` and `partnerOf` allow a person or a group at either end.
 2. Each distinct tribe or nation value becomes a `Group`, with `memberOfTribe` arcs. "Early Patriarch" is skipped and reported; a `(?)` is kept as the marker.
 3. Original text is optional on a name form, so entries without it keep their verses.
-4. Where the parent list and the offspring list differ, the marker is kept and the difference reported.
+4. A record's type word (`Male`, `Time` and so on) is kept in a new optional property `sourceType`, recorded in `adr-018`.
+5. Where the parent list and the offspring list differ, the marker is kept and the difference reported.
 
 Calls agreed with the tasks:
 
@@ -32,6 +33,7 @@ Calls agreed with the tasks:
 - Parent links are written as `parentOf` only; sibling and partner links are written as the source lists them. The marker `(d?)` is kept as `?`.
 - An `(f)` link to a person, a group or a place and person is a family arc with its marker. A link to a place alone, the founder column, the people living in a place, the area column and the OpenBible name have no property in the ontology, so they are not imported; they are reported.
 - A stray `>` left by the spreadsheet is stripped from a tribe or nation value. Only persons get `memberOfTribe`; the value on a record of type Group is reported.
+- A name form whose references are all in the Septuagint has no verse to occur in, so it is not imported and is reported. Combined forms keep the original text as the source writes it, including the second Strong's number.
 - Skipped items go to a report file beside the output, which WI-019 will extend.
 
 ### TASK-047 — Read the TIPNR records
@@ -44,11 +46,11 @@ Calls agreed with the tasks:
 
 ### TASK-048 — Names, forms and locations
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-012
 - **Depends on:** TASK-047
 - **Acceptance criteria:** AC-FR007-01
-- **Action:** Write `Person`, `Group`, `Place` and `OtherName` nodes (both classes for place and person, the `excluded` flag for excluded records), their `NameForm` nodes with claims, and a `Location` for each place with coordinates, test first (`adr-008`, `adr-011`).
+- **Action:** Write `Person`, `Group`, `Place` and `OtherName` nodes (both classes for place and person, the `excluded` flag for excluded records), their `NameForm` nodes with claims, and a `Location` for each place with coordinates, test first (`adr-008`, `adr-011`), after adding `sourceType` and making original text optional in the ontology and shapes (`adr-017`, `adr-018`).
 
 ### TASK-049 — Occurrences
 
@@ -64,7 +66,7 @@ Calls agreed with the tasks:
 - **Work Item:** WI-012
 - **Depends on:** TASK-048
 - **Acceptance criteria:** AC-FR007-01
-- **Action:** Write the family arcs with their markers and `noVerseInSource` claims, and the tribe or nation relation, as owner decisions 1, 2 and 4 say, widening the four relations in the ontology and shapes, test first (`adr-010`).
+- **Action:** Write the family arcs with their markers and `noVerseInSource` claims, and the tribe or nation relation, as owner decisions 1, 2 and 5 say, widening the four relations in the ontology and shapes, test first (`adr-010`).
 
 ### TASK-051 — Run on the real file
 

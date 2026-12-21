@@ -17,6 +17,7 @@ APPROVED: dict[URIRef, str] = {
         "method": "how a name match was made",
         "sourceTag": "the source's stable tag of a record",
         "labelEn": "the English name of an entity or topic",
+        "sourceType": "the type word a source gives a record, such as Male or Time",
         "originalText": "a name in its original language",
         "translatedName": "the translation of a name",
         "dStrong": "a lexicon number",

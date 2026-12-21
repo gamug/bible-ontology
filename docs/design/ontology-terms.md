@@ -67,7 +67,7 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 
 ## 4. Datatype properties
 
-Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`: `book`, `usfmCode`, `bookOrder`, the endpoint and ordinal properties, and `wholeChapter`). The declaration is descriptive; no reasoner is run (adr-010). The three per-source book-code properties are not functional until a conversion verifies them. In `entities.ttl` the functional ones are `sourceTag`, `labelEn`, `excluded`, `originalText`, `translatedName`, `dStrong`, `latitude`, `longitude`, `confidence` and the five AI description fields; `wikidataId` and `tipnrTag` are not, because a record may carry several or an unmatched state. In `topics.ttl` `depth` is functional. In `edges.ttl` the functional ones are `method`, `ambiguous`, `candidateCount` and `nameMatchTarget`, because adr-012 writes one `NameMatch` claim per candidate.
+Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`: `book`, `usfmCode`, `bookOrder`, the endpoint and ordinal properties, and `wholeChapter`). The declaration is descriptive; no reasoner is run (adr-010). The three per-source book-code properties are not functional until a conversion verifies them. In `entities.ttl` the functional ones are `sourceTag`, `labelEn`, `sourceType`, `excluded`, `originalText`, `translatedName`, `dStrong`, `latitude`, `longitude`, `confidence` and the five AI description fields; `wikidataId` and `tipnrTag` are not, because a record may carry several or an unmatched state. In `topics.ttl` `depth` is functional. In `edges.ttl` the functional ones are `method`, `ambiguous`, `candidateCount` and `nameMatchTarget`, because adr-012 writes one `NameMatch` claim per candidate.
 
 | Property | Domain | Range | Notes |
 |---|---|---|---|
@@ -79,8 +79,9 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `wholeChapter` | `Passage` | boolean | True for a chapter reference |
 | `sourceTag` | entities, `Topic` | string | The source's own stable key (adr-008) |
 | `labelEn` | entities, `Topic`, `SearchTopic` | string | English label |
+| `sourceType` | entities | string | The type word the source gives the record, as written, such as `Male` or `Time` for TIPNR; optional (adr-018) |
 | `excluded` | `OtherName` | boolean | TIPNR `EXCLUDED OTHER` records, imported flagged |
-| `originalText` | `NameForm` | string | Hebrew or Greek form |
+| `originalText` | `NameForm` | string | Hebrew or Greek form; optional, its absence is a warning (adr-017) |
 | `translatedName` | `NameForm` | string | Form's translated name |
 | `dStrong` | `NameForm` | string | Disambiguated Strong's number |
 | `latitude`, `longitude` | `Location` | decimal | Coordinates only; no geometry or images (adr-014) |

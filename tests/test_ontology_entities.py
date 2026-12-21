@@ -18,6 +18,7 @@ OBJECT_PROPERTIES = {"hasForm", "formOf", "occursIn", "describes"}
 DATATYPE_PROPERTIES = {
     "sourceTag": (ENTITY | {"Topic"}, STRING, True),
     "labelEn": (ENTITY | {"Topic", "SearchTopic"}, STRING, True),
+    "sourceType": (ENTITY, STRING, True),
     "excluded": ({"OtherName"}, BOOLEAN, True),
     "originalText": ({"NameForm"}, STRING, True),
     "translatedName": ({"NameForm"}, STRING, True),
