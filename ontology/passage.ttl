@@ -1,0 +1,442 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix book: <https://gamug.github.io/bible-ontology/id/book/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Classes
+
+bo:Book a owl:Class ;
+    rdfs:label "Book"@en ;
+    rdfs:comment "One of the 66 books of the Protestant canon, keyed by its USFM code (adr-008)."@en .
+
+bo:Passage a owl:Class ;
+    rdfs:label "Passage"@en ;
+    rdfs:comment "A verse, a range, or a whole chapter, with from and to endpoints and numeric ordinals. A verse is a passage with equal bounds. It is a canonical, version-neutral reference and not a biblio:Segment (adr-007)."@en .
+
+bo:AlignmentClaim a owl:Class ;
+    rdfs:label "Alignment claim"@en ;
+    rdfs:comment "A TVTMS arc that aligns passages of two numbering traditions (adr-007)."@en ;
+    rdfs:subClassOf bo:Claim .
+
+# Object properties
+
+bo:book a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "book"@en ;
+    rdfs:comment "The book that a passage belongs to."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range bo:Book .
+
+bo:alignsTo a owl:ObjectProperty, owl:SymmetricProperty ;
+    rdfs:label "aligns to"@en ;
+    rdfs:comment "Shortcut for an alignment claim: the two passages are the same text in two numbering traditions. Descriptive only; no reasoner is run."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range bo:Passage .
+
+# Datatype properties of a book
+
+bo:usfmCode a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "USFM code"@en ;
+    rdfs:comment "The canonical three-character USFM code of a book, for example GEN."@en ;
+    rdfs:domain bo:Book ;
+    rdfs:range xsd:string .
+
+bo:bookOrder a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "book order"@en ;
+    rdfs:comment "Position of the book in the canonical order, 1 to 66."@en ;
+    rdfs:domain bo:Book ;
+    rdfs:range xsd:integer .
+
+bo:tipnrBookCode a owl:DatatypeProperty ;
+    rdfs:label "TIPNR book code"@en ;
+    rdfs:comment "The code TIPNR uses for the book. Filled when a conversion verifies it against the real file."@en ;
+    rdfs:domain bo:Book ;
+    rdfs:range xsd:string .
+
+bo:naveBookCode a owl:DatatypeProperty ;
+    rdfs:label "Nave's book code"@en ;
+    rdfs:comment "The code Nave's Topical Bible uses for the book. Filled when a conversion verifies it against the real file."@en ;
+    rdfs:domain bo:Book ;
+    rdfs:range xsd:string .
+
+bo:openbibleBookCode a owl:DatatypeProperty ;
+    rdfs:label "OpenBible book code"@en ;
+    rdfs:comment "The code OpenBible uses for the book. Filled when a conversion verifies it against the real file."@en ;
+    rdfs:domain bo:Book ;
+    rdfs:range xsd:string .
+
+# Datatype properties of a passage
+
+bo:fromChapter a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "from chapter"@en ;
+    rdfs:comment "Chapter of the first verse of the passage."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range xsd:integer .
+
+bo:fromVerse a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "from verse"@en ;
+    rdfs:comment "First verse of the passage."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range xsd:integer .
+
+bo:toChapter a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "to chapter"@en ;
+    rdfs:comment "Chapter of the last verse of the passage."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range xsd:integer .
+
+bo:toVerse a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "to verse"@en ;
+    rdfs:comment "Last verse of the passage. A whole chapter uses the sentinel 999."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range xsd:integer .
+
+bo:fromOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "from ordinal"@en ;
+    rdfs:comment "Ordinal of the first verse: book order x 1000000 + chapter x 1000 + verse. Overlap and containment are comparisons of ordinals and need no chapter-length table (adr-007)."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range xsd:integer .
+
+bo:toOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "to ordinal"@en ;
+    rdfs:comment "Ordinal of the last verse: book order x 1000000 + chapter x 1000 + verse. A passage contains another when its ordinals enclose the other's (adr-007)."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range xsd:integer .
+
+bo:wholeChapter a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "whole chapter"@en ;
+    rdfs:comment "True for a chapter reference. Its from verse is 1 and its to verse is the sentinel 999, so it never depends on a versification."@en ;
+    rdfs:domain bo:Passage ;
+    rdfs:range xsd:boolean .
+
+# The 66 books in canonical order
+
+book:GEN a bo:Book ;
+    rdfs:label "Genesis"@en ;
+    bo:usfmCode "GEN" ;
+    bo:bookOrder 1 .
+
+book:EXO a bo:Book ;
+    rdfs:label "Exodus"@en ;
+    bo:usfmCode "EXO" ;
+    bo:bookOrder 2 .
+
+book:LEV a bo:Book ;
+    rdfs:label "Leviticus"@en ;
+    bo:usfmCode "LEV" ;
+    bo:bookOrder 3 .
+
+book:NUM a bo:Book ;
+    rdfs:label "Numbers"@en ;
+    bo:usfmCode "NUM" ;
+    bo:bookOrder 4 .
+
+book:DEU a bo:Book ;
+    rdfs:label "Deuteronomy"@en ;
+    bo:usfmCode "DEU" ;
+    bo:bookOrder 5 .
+
+book:JOS a bo:Book ;
+    rdfs:label "Joshua"@en ;
+    bo:usfmCode "JOS" ;
+    bo:bookOrder 6 .
+
+book:JDG a bo:Book ;
+    rdfs:label "Judges"@en ;
+    bo:usfmCode "JDG" ;
+    bo:bookOrder 7 .
+
+book:RUT a bo:Book ;
+    rdfs:label "Ruth"@en ;
+    bo:usfmCode "RUT" ;
+    bo:bookOrder 8 .
+
+book:1SA a bo:Book ;
+    rdfs:label "1 Samuel"@en ;
+    bo:usfmCode "1SA" ;
+    bo:bookOrder 9 .
+
+book:2SA a bo:Book ;
+    rdfs:label "2 Samuel"@en ;
+    bo:usfmCode "2SA" ;
+    bo:bookOrder 10 .
+
+book:1KI a bo:Book ;
+    rdfs:label "1 Kings"@en ;
+    bo:usfmCode "1KI" ;
+    bo:bookOrder 11 .
+
+book:2KI a bo:Book ;
+    rdfs:label "2 Kings"@en ;
+    bo:usfmCode "2KI" ;
+    bo:bookOrder 12 .
+
+book:1CH a bo:Book ;
+    rdfs:label "1 Chronicles"@en ;
+    bo:usfmCode "1CH" ;
+    bo:bookOrder 13 .
+
+book:2CH a bo:Book ;
+    rdfs:label "2 Chronicles"@en ;
+    bo:usfmCode "2CH" ;
+    bo:bookOrder 14 .
+
+book:EZR a bo:Book ;
+    rdfs:label "Ezra"@en ;
+    bo:usfmCode "EZR" ;
+    bo:bookOrder 15 .
+
+book:NEH a bo:Book ;
+    rdfs:label "Nehemiah"@en ;
+    bo:usfmCode "NEH" ;
+    bo:bookOrder 16 .
+
+book:EST a bo:Book ;
+    rdfs:label "Esther"@en ;
+    bo:usfmCode "EST" ;
+    bo:bookOrder 17 .
+
+book:JOB a bo:Book ;
+    rdfs:label "Job"@en ;
+    bo:usfmCode "JOB" ;
+    bo:bookOrder 18 .
+
+book:PSA a bo:Book ;
+    rdfs:label "Psalms"@en ;
+    bo:usfmCode "PSA" ;
+    bo:bookOrder 19 .
+
+book:PRO a bo:Book ;
+    rdfs:label "Proverbs"@en ;
+    bo:usfmCode "PRO" ;
+    bo:bookOrder 20 .
+
+book:ECC a bo:Book ;
+    rdfs:label "Ecclesiastes"@en ;
+    bo:usfmCode "ECC" ;
+    bo:bookOrder 21 .
+
+book:SNG a bo:Book ;
+    rdfs:label "Song of Solomon"@en ;
+    bo:usfmCode "SNG" ;
+    bo:bookOrder 22 .
+
+book:ISA a bo:Book ;
+    rdfs:label "Isaiah"@en ;
+    bo:usfmCode "ISA" ;
+    bo:bookOrder 23 .
+
+book:JER a bo:Book ;
+    rdfs:label "Jeremiah"@en ;
+    bo:usfmCode "JER" ;
+    bo:bookOrder 24 .
+
+book:LAM a bo:Book ;
+    rdfs:label "Lamentations"@en ;
+    bo:usfmCode "LAM" ;
+    bo:bookOrder 25 .
+
+book:EZK a bo:Book ;
+    rdfs:label "Ezekiel"@en ;
+    bo:usfmCode "EZK" ;
+    bo:bookOrder 26 .
+
+book:DAN a bo:Book ;
+    rdfs:label "Daniel"@en ;
+    bo:usfmCode "DAN" ;
+    bo:bookOrder 27 .
+
+book:HOS a bo:Book ;
+    rdfs:label "Hosea"@en ;
+    bo:usfmCode "HOS" ;
+    bo:bookOrder 28 .
+
+book:JOL a bo:Book ;
+    rdfs:label "Joel"@en ;
+    bo:usfmCode "JOL" ;
+    bo:bookOrder 29 .
+
+book:AMO a bo:Book ;
+    rdfs:label "Amos"@en ;
+    bo:usfmCode "AMO" ;
+    bo:bookOrder 30 .
+
+book:OBA a bo:Book ;
+    rdfs:label "Obadiah"@en ;
+    bo:usfmCode "OBA" ;
+    bo:bookOrder 31 .
+
+book:JON a bo:Book ;
+    rdfs:label "Jonah"@en ;
+    bo:usfmCode "JON" ;
+    bo:bookOrder 32 .
+
+book:MIC a bo:Book ;
+    rdfs:label "Micah"@en ;
+    bo:usfmCode "MIC" ;
+    bo:bookOrder 33 .
+
+book:NAM a bo:Book ;
+    rdfs:label "Nahum"@en ;
+    bo:usfmCode "NAM" ;
+    bo:bookOrder 34 .
+
+book:HAB a bo:Book ;
+    rdfs:label "Habakkuk"@en ;
+    bo:usfmCode "HAB" ;
+    bo:bookOrder 35 .
+
+book:ZEP a bo:Book ;
+    rdfs:label "Zephaniah"@en ;
+    bo:usfmCode "ZEP" ;
+    bo:bookOrder 36 .
+
+book:HAG a bo:Book ;
+    rdfs:label "Haggai"@en ;
+    bo:usfmCode "HAG" ;
+    bo:bookOrder 37 .
+
+book:ZEC a bo:Book ;
+    rdfs:label "Zechariah"@en ;
+    bo:usfmCode "ZEC" ;
+    bo:bookOrder 38 .
+
+book:MAL a bo:Book ;
+    rdfs:label "Malachi"@en ;
+    bo:usfmCode "MAL" ;
+    bo:bookOrder 39 .
+
+book:MAT a bo:Book ;
+    rdfs:label "Matthew"@en ;
+    bo:usfmCode "MAT" ;
+    bo:bookOrder 40 .
+
+book:MRK a bo:Book ;
+    rdfs:label "Mark"@en ;
+    bo:usfmCode "MRK" ;
+    bo:bookOrder 41 .
+
+book:LUK a bo:Book ;
+    rdfs:label "Luke"@en ;
+    bo:usfmCode "LUK" ;
+    bo:bookOrder 42 .
+
+book:JHN a bo:Book ;
+    rdfs:label "John"@en ;
+    bo:usfmCode "JHN" ;
+    bo:bookOrder 43 .
+
+book:ACT a bo:Book ;
+    rdfs:label "Acts"@en ;
+    bo:usfmCode "ACT" ;
+    bo:bookOrder 44 .
+
+book:ROM a bo:Book ;
+    rdfs:label "Romans"@en ;
+    bo:usfmCode "ROM" ;
+    bo:bookOrder 45 .
+
+book:1CO a bo:Book ;
+    rdfs:label "1 Corinthians"@en ;
+    bo:usfmCode "1CO" ;
+    bo:bookOrder 46 .
+
+book:2CO a bo:Book ;
+    rdfs:label "2 Corinthians"@en ;
+    bo:usfmCode "2CO" ;
+    bo:bookOrder 47 .
+
+book:GAL a bo:Book ;
+    rdfs:label "Galatians"@en ;
+    bo:usfmCode "GAL" ;
+    bo:bookOrder 48 .
+
+book:EPH a bo:Book ;
+    rdfs:label "Ephesians"@en ;
+    bo:usfmCode "EPH" ;
+    bo:bookOrder 49 .
+
+book:PHP a bo:Book ;
+    rdfs:label "Philippians"@en ;
+    bo:usfmCode "PHP" ;
+    bo:bookOrder 50 .
+
+book:COL a bo:Book ;
+    rdfs:label "Colossians"@en ;
+    bo:usfmCode "COL" ;
+    bo:bookOrder 51 .
+
+book:1TH a bo:Book ;
+    rdfs:label "1 Thessalonians"@en ;
+    bo:usfmCode "1TH" ;
+    bo:bookOrder 52 .
+
+book:2TH a bo:Book ;
+    rdfs:label "2 Thessalonians"@en ;
+    bo:usfmCode "2TH" ;
+    bo:bookOrder 53 .
+
+book:1TI a bo:Book ;
+    rdfs:label "1 Timothy"@en ;
+    bo:usfmCode "1TI" ;
+    bo:bookOrder 54 .
+
+book:2TI a bo:Book ;
+    rdfs:label "2 Timothy"@en ;
+    bo:usfmCode "2TI" ;
+    bo:bookOrder 55 .
+
+book:TIT a bo:Book ;
+    rdfs:label "Titus"@en ;
+    bo:usfmCode "TIT" ;
+    bo:bookOrder 56 .
+
+book:PHM a bo:Book ;
+    rdfs:label "Philemon"@en ;
+    bo:usfmCode "PHM" ;
+    bo:bookOrder 57 .
+
+book:HEB a bo:Book ;
+    rdfs:label "Hebrews"@en ;
+    bo:usfmCode "HEB" ;
+    bo:bookOrder 58 .
+
+book:JAS a bo:Book ;
+    rdfs:label "James"@en ;
+    bo:usfmCode "JAS" ;
+    bo:bookOrder 59 .
+
+book:1PE a bo:Book ;
+    rdfs:label "1 Peter"@en ;
+    bo:usfmCode "1PE" ;
+    bo:bookOrder 60 .
+
+book:2PE a bo:Book ;
+    rdfs:label "2 Peter"@en ;
+    bo:usfmCode "2PE" ;
+    bo:bookOrder 61 .
+
+book:1JN a bo:Book ;
+    rdfs:label "1 John"@en ;
+    bo:usfmCode "1JN" ;
+    bo:bookOrder 62 .
+
+book:2JN a bo:Book ;
+    rdfs:label "2 John"@en ;
+    bo:usfmCode "2JN" ;
+    bo:bookOrder 63 .
+
+book:3JN a bo:Book ;
+    rdfs:label "3 John"@en ;
+    bo:usfmCode "3JN" ;
+    bo:bookOrder 64 .
+
+book:JUD a bo:Book ;
+    rdfs:label "Jude"@en ;
+    bo:usfmCode "JUD" ;
+    bo:bookOrder 65 .
+
+book:REV a bo:Book ;
+    rdfs:label "Revelation"@en ;
+    bo:usfmCode "REV" ;
+    bo:bookOrder 66 .
