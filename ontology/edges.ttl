@@ -78,9 +78,9 @@ bo:hasLocation a owl:ObjectProperty ;
     rdfs:domain bo:Place ;
     rdfs:range bo:Location .
 
-bo:nameMatchTarget a owl:ObjectProperty ;
+bo:nameMatchTarget a owl:ObjectProperty, owl:FunctionalProperty ;
     rdfs:label "name match target"@en ;
-    rdfs:comment "The TIPNR side of a name match. The Nave's side is the claim subject."@en ;
+    rdfs:comment "The TIPNR side of a name match, one per claim (adr-012). The Nave's side is the claim subject."@en ;
     rdfs:domain bo:NameMatch ;
     rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName ) ] .
 

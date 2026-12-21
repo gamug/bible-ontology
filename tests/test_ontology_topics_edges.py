@@ -122,6 +122,10 @@ class OntologyTopicsEdgesTest(unittest.TestCase):
         # No depth number is stated by any record, so none is invented.
         self.assertEqual(list(self.graph.triples((None, BO.suggestedMaxDepth, None))), [])
 
+    def test_a_name_match_has_one_target_per_claim(self):
+        """adr-012: one NameMatch claim per candidate, so the target is single-valued."""
+        self.assertIn((BO.nameMatchTarget, RDF.type, OWL.FunctionalProperty), self.graph)
+
     def test_name_match_is_a_labelled_claim_never_identity(self):
         comment = str(self.graph.value(BO.NameMatch, RDFS.comment)).lower()
         self.assertIn("never identity", comment)
