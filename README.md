@@ -6,7 +6,9 @@ An open Bible knowledge graph in Turtle: an OWL 2 ontology, SHACL shapes, and th
 
 | Path | Contents |
 | :--- | :--- |
-| `ontology/` | Source-research notes today (moving to `docs/research/` in the design audit); the Turtle ontology and SHACL shapes after it |
+| `ontology/` | The Turtle ontology and SHACL shapes (written under the Accepted ADRs; none yet) |
+| `docs/research/` | Source-research notes on the datasets |
+| `docs/audit/` | The design-audit register |
 | `bible-ontology-design.md` | Draft design, audited before any ontology is written |
 | `src/` | Conversion and publishing scripts (Python 3.12, managed by `uv`) |
 | `releases/` | Release manifests and coverage reports |

@@ -12,8 +12,8 @@
 
 - **Problem Statement**: No ready-made Bible ontology is both human-curated and complete. Human-made open datasets exist (STEPBible TIPNR and TVTMS, Nave's Topical Bible, OpenBible.info) but they are heterogeneous files with no shared schema, so people and applications cannot traverse characters, places, topics, and verse links together or know where each fact comes from.
 - **Vision**: A public, open Bible knowledge graph in Turtle, split across two homes. This GitHub repository holds the design: an OWL 2 ontology, the SHACL shapes that enforce coherence, the conversion and publishing scripts, small test fixtures, and the release manifests and coverage reports. The graph content itself, every node and arc derived from the accepted sources with full provenance, is large and lives in the owner's Hugging Face dataset repository. The graph never contains Bible text. It points to passages only by book-chapter-verse, so it works with any Bible version. The Evangeliza app is one consumer; anyone studying the Bible may use it.
-- **Success Metrics**: (1) the ontology, the shapes, the fixtures, and every published graph file pass all SHACL shapes (`FR-004`, `FR-015`); (2) every arc carries source, pinned source version, licence, and attribution (`FR-006`); (3) per-source row counts reconcile with the `ontology/` notes and every dropped or unresolved record is listed in a report, none silently (`FR-014`); (4) re-running a conversion from the pinned sources yields byte-identical Turtle (`FR-016`).
-- **Personas**: Ontology Maintainer (owner): designs the ontology, runs the conversions, reviews and approves content. Evangeliza index-builder (system consumer): reads the committed `.ttl` files to build the app's database. Bible student or researcher (any person): reads or queries the open graph for biblical facts. Reviewer or future contributor: audits coherence or adds sources later.
+- **Success Metrics**: (1) the ontology, the shapes, the fixtures, and every published graph file pass all SHACL shapes (`FR-004`, `FR-015`); (2) every arc carries source, pinned source version, licence, and attribution (`FR-006`); (3) per-source row counts reconcile with the `docs/research/` notes and every dropped or unresolved record is listed in a report, none silently (`FR-014`); (4) re-running a conversion from the pinned sources yields byte-identical Turtle (`FR-016`).
+- **Personas**: Ontology Maintainer (owner): designs the ontology, runs the conversions, reviews and approves content. Evangeliza index-builder (system consumer): reads the graph content published to the Hugging Face dataset to build the app's database. Bible student or researcher (any person): reads or queries the open graph for biblical facts. Reviewer or future contributor: audits coherence or adds sources later.
 
 ---
 
@@ -23,12 +23,12 @@
 
 - **Primary Actor**: Ontology Maintainer
 - **Secondary Actors**: Reviewer
-- **Brief Description**: The maintainer audits `bible-ontology-design.md` against the five notes in `ontology/` and records every discrepancy with a resolution before any ontology is written.
-- **Preconditions**: `bible-ontology-design.md` and `ontology/` are in the repository; the SDD objects exist.
+- **Brief Description**: The maintainer audits `bible-ontology-design.md` against the five notes in `docs/research/` and records every discrepancy with a resolution before any ontology is written.
+- **Preconditions**: `bible-ontology-design.md` and `docs/research/` are in the repository; the SDD objects exist.
 - **Triggers**: The audit Work Item is started.
 
 #### Basic Flow (Happy Path)
-1. The maintainer compares each class, edge, count, bridge, and guardrail in the design with the evidence in the matching `ontology/` note.
+1. The maintainer compares each class, edge, count, bridge, and guardrail in the design with the evidence in the matching `docs/research/` note.
 2. The maintainer lists each discrepancy, gap, or contradiction.
 3. The maintainer resolves each one with an accepted ADR or an amended specification.
 4. The reviewer confirms that no unresolved item remains.
@@ -140,7 +140,7 @@
 
 | Requirement ID | EARS Pattern | Statement | MoSCoW Priority | Traceability |
 | :--- | :--- | :--- | :--- | :--- |
-| `FR-002` | Event-Driven | WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `ontology/` notes with its resolution as an accepted ADR or an amended specification. | Must Have | `UC-001` |
+| `FR-002` | Event-Driven | WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `docs/research/` notes with its resolution as an accepted ADR or an amended specification. | Must Have | `UC-001` |
 | `FR-003` | Ubiquitous | The repository shall define the ontology as RDFS and OWL 2 classes and properties in Turtle files. | Must Have | `UC-002` |
 | `FR-004` | Ubiquitous | The repository shall define SHACL shapes that constrain every ontology class, edge, and provenance field. | Must Have | `UC-002` |
 | `FR-005` | Ubiquitous | The graph shall contain no Bible text of any version and shall reference passages only by book, chapter, and verse (`b-c-v`) segments. | Must Have | `UC-002`, `UC-003`, `UC-005` |
@@ -315,7 +315,7 @@ Evaluating the toolchain for conversion scripts and Turtle/SHACL validation. Sco
 - **Mitigation**: TVTMS alignment ships as graph content; testing against a consumer's Bible files stays the consumer's gate.
 - **Rejected Options**: Embedding text adds licence and size problems; a Spanish normalisation is lossy and needs files this repository does not hold.
 - **Traceability**: `FR-005`, `FR-013`, `UC-005`
-- **External Docs**: `bible-ontology-design.md` section 4.2 and `ontology/stepbible-data.md`
+- **External Docs**: `bible-ontology-design.md` section 4.2 and `docs/research/stepbible-data.md`
 
 ### `adr-004`: Conversion scripts live here and raw sources are fetched at pinned versions
 
@@ -334,11 +334,11 @@ Evaluating the toolchain for conversion scripts and Turtle/SHACL validation. Sco
 - **Mitigation**: Pin commits or file hashes and fail without output when a pin is unavailable (`UC-003-EX2`).
 - **Rejected Options**: External scripts split the evidence from the content; hand authoring cannot scale to tens of thousands of arcs.
 - **Traceability**: `FR-006`, `FR-014`, `FR-016`, `UC-003`
-- **External Docs**: `ontology/README.md` section 4
+- **External Docs**: `docs/research/README.md` section 4
 
 ### `adr-005`: Scripts under MIT, ontology and graph content under CC BY 4.0
 
-- **Context**: The repository is public. The graph is derived from sources declared CC BY 4.0 or CC BY, and the owner accepted their declared licences (Decision 8 in `ontology/README.md`).
+- **Context**: The repository is public. The graph is derived from sources declared CC BY 4.0 or CC BY, and the owner accepted their declared licences (Decision 8 in `docs/research/README.md`).
 - **Decision Drivers**:
   - **Business goal**: open and reusable knowledge
   - **Technical constraint**: attribution duties of the sources
@@ -353,7 +353,7 @@ Evaluating the toolchain for conversion scripts and Turtle/SHACL validation. Sco
 - **Mitigation**: Record the accepted risks in the `meta` records and revisit them before any commercial use.
 - **Rejected Options**: MIT for data does not carry the attribution duties; CC BY for code is unusual for software.
 - **Traceability**: `FR-018`, `UC-004`, `UC-005`
-- **External Docs**: `ontology/README.md` section 2, decision 8
+- **External Docs**: `docs/research/README.md` section 2, decision 8
 
 ### `adr-006`: Graph content lives in a Hugging Face dataset repository, published from CI
 
@@ -399,7 +399,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 | Risk ID | Description | Impact | Probability | Score | Mitigation Plan |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `RSK-001` | pySHACL or rdflib is too slow or memory-hungry for the full graph (about 46,000 cross-references, about 41,000 Nave's references, all TIPNR occurrences). | High (3) | Medium (2) | **6** | Measure validation time and memory on the largest slice in its first Work Item; split Turtle files by source and validate per file; revisit `adr-002` (for example Jena) if the budget is exceeded. |
-| `RSK-002` | Source licences are unverified (TIPNR has no LICENSE file; Nave's 1896 text and the cross-reference origin were not checked) and the derived data is public. | High (3) | Medium (2) | **6** | Record each as an accepted risk in the release metadata, keep attribution complete, never commit raw files, and ask the authors for written confirmation if the situation changes (`ontology/README.md` section 7). |
+| `RSK-002` | Source licences are unverified (TIPNR has no LICENSE file; Nave's 1896 text and the cross-reference origin were not checked) and the derived data is public. | High (3) | Medium (2) | **6** | Record each as an accepted risk in the release metadata, keep attribution complete, never commit raw files, and ask the authors for written confirmation if the situation changes (`docs/research/README.md` section 7). The TIPNR header asks users not to post copies of the raw file; the owner accepted this risk on 2026-12-21 on the reading that CC BY 4.0 permits publishing the transformed graph with credit, a source link, the pinned commit and a change note (recorded in `adr.md`). |
 | `RSK-003` | The design document contains errors or inconsistencies that propagate into the ontology. | High (3) | Medium (2) | **6** | The audit (`FR-002`) comes before any ontology work and every resolution is an ADR. |
 | `RSK-004` | Name matching between TIPNR and Nave's creates wrong links. | Medium (2) | Medium (2) | **4** | Matches are labelled name-match arcs, never `owl:sameAs`, and ambiguous matches are listed for review (`FR-012`, `UC-004-EX1`). |
 | `RSK-006` | The Hugging Face token leaks, through a commit, a log, or a pull request from a fork, and lets someone alter the published dataset. | High (3) | Medium (2) | **6** | `.env` is git-ignored and never read or printed by agents; `gitleaks` runs in hooks and CI; the token is scoped to the one dataset repository; CI publishes only from tagged releases on the integration branch and the secret is not exposed to pull requests from forks; rotate the token if any leak is suspected. |
@@ -431,7 +431,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 - **Approved by**: gamug
 - **First approved on**: 2026-12-21
 - **Approved on**: 2026-12-21
-- **Approved content**: sha256:826677d695b45e375fc4d2d9df8b55cdd018f9dc81a4be1aed6912546f78bea1
+- **Approved content**: sha256:dabc1311630ce72cc5000d3f91ca6d4e87967e1db34f3dc82635c32ffd513302
 
 ## Configuration Decisions
 

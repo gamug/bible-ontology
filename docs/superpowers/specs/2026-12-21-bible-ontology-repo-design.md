@@ -32,12 +32,12 @@ Evangeliza (a Spanish-language Bible study Android app) needs an offline knowled
 | 2 | Template: files from `gamug/sdd-template` copied except `README.md` (own README kept); includes `tests/`, validators CI, dependabot, CODEOWNERS. | owner |
 | 3 | `bible-ontology-design.md` is a **strong draft to be audited**, not an approved baseline. | owner |
 | 4 | Formalism: **RDFS/OWL 2 + SHACL shapes**. | owner |
-| 5 | TIPNR-derived Turtle **is committed**, with attribution and pinned source versions in metadata (owner's Decision 8 in `ontology/README.md` stands). | owner |
+| 5 | TIPNR-derived Turtle **is committed**, with attribution and pinned source versions in metadata (owner's Decision 8 in `docs/research/README.md` stands). | owner |
 | 6 | Delivery: **vertical by source**: core ontology and shapes first, then one source at a time end to end (TIPNR, Nave's, OpenBible xref, search topics, geocoding), bridges after both sides exist. | owner |
 | 7 | Versification: Segments use KJV-aligned `b-c-v`; **TVTMS mapping is modelled as graph content**. Testing against the Reina Valera files stays Evangeliza's gate. | owner |
 | 8 | Order: **initialize with `sdd-init` first**, then audit the design doc as the first real FR. | owner |
 
-Decisions 1 to 9 in `ontology/README.md` (source mix, AI labelling, 10+ vote cross-references, ranges stored as from-to, English labels, and so on) are inherited and remain subject to the audit.
+Decisions 1 to 9 in `docs/research/README.md` (source mix, AI labelling, 10+ vote cross-references, ranges stored as from-to, English labels, and so on) are inherited and remain subject to the audit.
 
 ## Approaches considered
 
@@ -47,7 +47,7 @@ Decisions 1 to 9 in `ontology/README.md` (source mix, AI labelling, 10+ vote cro
 ## Proposed FR order (a proposal for discovery, not a decision)
 
 1. Initialize the project (template FR-001, WI-001 to WI-006).
-2. Audit `bible-ontology-design.md` against the `ontology/` notes.
+2. Audit `bible-ontology-design.md` against the `docs/research/` notes.
 3. Ontology core plus SHACL shapes (incl. reified claim/provenance model, certainty, `Segment`).
 4. TIPNR slice. 5. Nave's slice. 6. OpenBible cross-references. 7. OpenBible search topics. 8. OpenBible geocoding.
 9. Bridges (TIPNR to geocoding by id, TIPNR to Nave's by name, TVTMS alignment).
