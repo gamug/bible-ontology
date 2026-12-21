@@ -498,3 +498,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: A launcher script avoids the dependency but every entry point would have to go through it.
 - **Traceability**: `FR-006`, `UC-003`; TASK-041
 - **External Docs**: https://docs.astral.sh/uv/concepts/build-backend/
+
+### `adr-017`: Groups in family relations, name forms without original text, and tribe group nodes
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-21
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Measuring the pinned TIPNR file for WI-012 found family links where one end is a group, name entries with verses but no original-language text, and a tribe or nation column that is free text with no record behind it. The ontology allowed `parentOf`, `childOf`, `siblingOf` and `partnerOf` between persons only, required original text on every name form, and `adr-008` keys groups by the source's own tag.
+- **Decision Drivers**:
+  - **Business goal**: the graph holds what the source states (`FR-007`)
+  - **Technical constraint**: checks are closed-world SHACL and no reasoner runs (`adr-010`)
+  - **Quality attribute**: no record or verse is dropped for not fitting a shape
+- **Considered Options**:
+  1. Widen the four family relations to person or group, make original text optional, and create one group node for each distinct tribe or nation value
+  2. A new class above `Person` and `Group` for family relations to point to
+  3. Keep the shapes and do not import what does not fit
+- **Decision**: Adopt option 1, as the owner chose on 2026-12-21. `parentOf`, `childOf`, `siblingOf` and `partnerOf` take a `Person` or a `Group` at either end, as `ancestorOf` and `descendantOf` already do, and the source's marker stays on the claim. `originalText` is optional on a `NameForm`; its absence is a warning. Each distinct tribe or nation value becomes a `Group` whose tag and label are that value, and persons point to it with `memberOfTribe`; the value "Early Patriarch" names an era and is not imported.
+- **Consequences (Positive)**: Nothing in the family lists, occurrences or tribe column is lost for want of a matching class.
+- **Consequences (Trade-offs)**: A query for a person's children may return a group, which the consumer filters by type. Some groups have a tag made from a column value and not from a TIPNR record.
+- **Mitigation**: Record tags contain `@`, so a tribe tag cannot equal one; skipped values are listed in the conversion report.
+- **Rejected Options**: A new class carries no data and needs its type written on every node; keeping the shapes drops recorded links and verses.
+- **Traceability**: `FR-004`, `FR-007`, `UC-003`; amends `adr-008` and `adr-011`; TASK-048, TASK-050
+- **External Docs**: none

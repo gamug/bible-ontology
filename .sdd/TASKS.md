@@ -18,14 +18,14 @@ This Work Item converts the pinned TIPNR file into people, groups, places, other
 
 Measured on the pinned file (2026-12-21): 3,129 person, 996 place, 10 place and person, 102 other and 11 excluded records; 5,590 name forms; 32,861 distinct form and verse pairs; all 66 books; 972 places with coordinates.
 
-Open points for the owner:
+Owner decisions (2026-12-21), the first three recorded in `adr-017`:
 
-1. Family links where one end is a group or another name do not fit the shapes: `parentOf`, `siblingOf` and `partnerOf` allow persons only.
-2. The tribe or nation column is free text, not a record, so `memberOfTribe` has no group node to point to (1,466 values, 32 distinct, 121 of them the era "Early Patriarch").
-3. 56 name entries, almost all unnamed people marked "Mentioned", have verses but no original text, which a name form requires.
-4. The parent list and the offspring list give a different marker for 73 pairs.
+1. `parentOf`, `childOf`, `siblingOf` and `partnerOf` allow a person or a group at either end.
+2. Each distinct tribe or nation value becomes a `Group`, with `memberOfTribe` arcs. "Early Patriarch" is skipped and reported; a `(?)` is kept as the marker.
+3. Original text is optional on a name form, so entries without it keep their verses.
+4. Where the parent list and the offspring list differ, the marker is kept and the difference reported.
 
-Calls to be confirmed with this breakdown:
+Calls agreed with the tasks:
 
 - A record's tag is its `UnifiedName` (the text before `=`), as other records refer to it. The label is the part before `@`, with underscores as spaces.
 - A verse named twice by one form counts once. A comma list such as `Num.13.8,16` is read as both verses. The 24 references found only in the Greek Septuagint and the 4 "etc" notes are not imported; they are reported.
@@ -63,7 +63,7 @@ Calls to be confirmed with this breakdown:
 - **Work Item:** WI-012
 - **Depends on:** TASK-048
 - **Acceptance criteria:** AC-FR007-01
-- **Action:** Write the family arcs with their markers and `noVerseInSource` claims, and the tribe or nation relation, as open points 1, 2 and 4 are decided, test first (`adr-010`).
+- **Action:** Write the family arcs with their markers and `noVerseInSource` claims, and the tribe or nation relation, as owner decisions 1, 2 and 4 say, widening the four relations in the ontology and shapes, test first (`adr-010`).
 
 ### TASK-051 — Run on the real file
 
