@@ -1,0 +1,15 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:person a bo:Person .
+ex:person2 a bo:Person .
+ex:group a bo:Group .
+ex:group2 a bo:Group .
+ex:place a bo:Place .
+ex:location a bo:Location .
+ex:passage a bo:Passage .
+ex:passage2 a bo:Passage .
+ex:topic a bo:Topic .
+ex:topic2 a bo:Topic .
+ex:search a bo:SearchTopic .
+ex:other a bo:OtherName .

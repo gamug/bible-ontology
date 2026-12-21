@@ -1,0 +1,180 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix bos: <https://gamug.github.io/bible-ontology/shapes#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL shapes for ontology/edges.ttl (FR-004, adr-010, adr-012). The data graph must hold the
+# ontology files with the data: subclasses, inverses and symmetry are read from them.
+
+bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-ontology/ns#"^^xsd:anyURI ] ,
+    [ sh:prefix "owl" ; sh:namespace "http://www.w3.org/2002/07/owl#"^^xsd:anyURI ] .
+
+# Domain and range of each relation
+
+bos:parentOfDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:parentOf ;
+    sh:class bo:Person .
+
+bos:parentOfRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:parentOf ;
+    sh:class bo:Person .
+
+bos:childOfDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:childOf ;
+    sh:class bo:Person .
+
+bos:childOfRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:childOf ;
+    sh:class bo:Person .
+
+bos:siblingOfDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:siblingOf ;
+    sh:class bo:Person .
+
+bos:siblingOfRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:siblingOf ;
+    sh:class bo:Person .
+
+bos:partnerOfDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:partnerOf ;
+    sh:class bo:Person .
+
+bos:partnerOfRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:partnerOf ;
+    sh:class bo:Person .
+
+bos:ancestorOfDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:ancestorOf ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
+
+bos:ancestorOfRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:ancestorOf ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
+
+bos:descendantOfDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:descendantOf ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
+
+bos:descendantOfRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:descendantOf ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] ) .
+
+bos:memberOfTribeDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:memberOfTribe ;
+    sh:class bo:Person .
+
+bos:memberOfTribeRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:memberOfTribe ;
+    sh:class bo:Group .
+
+bos:hasLocationDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:hasLocation ;
+    sh:class bo:Place .
+
+bos:hasLocationRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:hasLocation ;
+    sh:class bo:Location .
+
+bos:crossReferenceDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:crossReference ;
+    sh:class bo:Passage .
+
+bos:crossReferenceRange a sh:NodeShape ;
+    sh:targetObjectsOf bo:crossReference ;
+    sh:class bo:Passage .
+
+# Every arc has a claim that carries its source, the reverse of the core rule. A claim also covers
+# the inverse triple, and the reverse triple of a symmetric relation.
+bos:ShortcutClaimed a sh:NodeShape ;
+    sh:targetSubjectsOf bo:parentOf , bo:childOf , bo:siblingOf , bo:partnerOf , bo:ancestorOf , bo:descendantOf , bo:memberOfTribe , bo:hasLocation , bo:crossReference , bo:alignsTo , bo:parentTopic , bo:hasSubtopic , bo:seeAlso , bo:topicPassage , bo:relevantTo ;
+    sh:sparql [
+        sh:message "This relation triple has no claim." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this ?p ?o .
+                FILTER (?p IN (bo:parentOf, bo:childOf, bo:siblingOf, bo:partnerOf, bo:ancestorOf, bo:descendantOf, bo:memberOfTribe, bo:hasLocation, bo:crossReference, bo:alignsTo, bo:parentTopic, bo:hasSubtopic, bo:seeAlso, bo:topicPassage, bo:relevantTo))
+                FILTER NOT EXISTS { ?claim bo:claimSubject $this ; bo:claimPredicate ?p ; bo:claimObject ?o }
+                FILTER NOT EXISTS {
+                    ?back bo:claimSubject ?o ; bo:claimPredicate ?q ; bo:claimObject $this .
+                    FILTER (EXISTS { ?p owl:inverseOf ?q } || EXISTS { ?q owl:inverseOf ?p }
+                        || (?p = ?q && EXISTS { ?p a owl:SymmetricProperty }))
+                }
+            }
+        """ ;
+    ] .
+
+# Cross-references: only arcs with 10 or more votes are imported, and only they carry votes.
+
+bos:CrossReferenceVotes a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "A cross-reference claim needs 10 or more votes." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this bo:claimPredicate bo:crossReference .
+                FILTER NOT EXISTS { $this bo:votes ?votes . FILTER (?votes >= 10) }
+            }
+        """ ;
+    ] .
+
+bos:VotesOnlyCrossReference a sh:NodeShape ;
+    sh:targetSubjectsOf bo:votes ;
+    sh:sparql [
+        sh:message "votes belongs only on a cross-reference claim." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:votes ?votes .
+                FILTER NOT EXISTS { $this bo:claimPredicate bo:crossReference }
+            }
+        """ ;
+    ] .
+
+# Name matches. The Nave's side is the claim subject and the TIPNR side is nameMatchTarget: a match
+# is never identity and stands for no shortcut.
+
+bos:NameMatch a sh:NodeShape ;
+    sh:targetClass bo:NameMatch ;
+    sh:property bos:nameMatchSubject , bos:nameMatchTarget , bos:method , bos:ambiguous ,
+        bos:candidateCount , bos:nameMatchNoObject , bos:nameMatchNoPredicate .
+
+bos:nameMatchSubject a sh:PropertyShape ;
+    sh:path bo:claimSubject ; sh:minCount 1 ; sh:class bo:Topic .
+
+bos:nameMatchTarget a sh:PropertyShape ;
+    sh:path bo:nameMatchTarget ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ] ) .
+
+bos:method a sh:PropertyShape ;
+    sh:path bo:method ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "exact-normalised" "alias" ) .
+
+bos:ambiguous a sh:PropertyShape ;
+    sh:path bo:ambiguous ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean .
+
+bos:candidateCount a sh:PropertyShape ;
+    sh:path bo:candidateCount ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 .
+
+bos:nameMatchNoObject a sh:PropertyShape ;
+    sh:path bo:claimObject ; sh:maxCount 0 .
+
+bos:nameMatchNoPredicate a sh:PropertyShape ;
+    sh:path bo:claimPredicate ; sh:maxCount 0 .
+
+bos:AmbiguousExactly a sh:NodeShape ;
+    sh:targetClass bo:NameMatch ;
+    sh:sparql [
+        sh:message "ambiguous is true exactly when candidateCount is above 1." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:ambiguous ?flag ; bo:candidateCount ?count .
+                FILTER (?flag != (?count > 1))
+            }
+        """ ;
+    ] .
+
+bos:NameMatchTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:method , bo:ambiguous , bo:candidateCount , bo:nameMatchTarget ;
+    sh:class bo:NameMatch .
