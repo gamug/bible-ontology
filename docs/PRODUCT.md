@@ -399,7 +399,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 | Risk ID | Description | Impact | Probability | Score | Mitigation Plan |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `RSK-001` | pySHACL or rdflib is too slow or memory-hungry for the full graph (about 46,000 cross-references, about 41,000 Nave's references, all TIPNR occurrences). | High (3) | Medium (2) | **6** | Measure validation time and memory on the largest slice in its first Work Item; split Turtle files by source and validate per file; revisit `adr-002` (for example Jena) if the budget is exceeded. |
-| `RSK-002` | Source licences are unverified (TIPNR has no LICENSE file; Nave's 1896 text and the cross-reference origin were not checked) and the derived data is public. | High (3) | Medium (2) | **6** | Record each as an accepted risk in the release metadata, keep attribution complete, never commit raw files, and ask the authors for written confirmation if the situation changes (`docs/research/README.md` section 7). |
+| `RSK-002` | Source licences are unverified (TIPNR has no LICENSE file; Nave's 1896 text and the cross-reference origin were not checked) and the derived data is public. | High (3) | Medium (2) | **6** | Record each as an accepted risk in the release metadata, keep attribution complete, never commit raw files, and ask the authors for written confirmation if the situation changes (`docs/research/README.md` section 7). The TIPNR header asks users not to post copies of the raw file; the owner accepted this risk on 2026-12-21 on the reading that CC BY 4.0 permits publishing the transformed graph with credit, a source link, the pinned commit and a change note (recorded in `adr.md`). |
 | `RSK-003` | The design document contains errors or inconsistencies that propagate into the ontology. | High (3) | Medium (2) | **6** | The audit (`FR-002`) comes before any ontology work and every resolution is an ADR. |
 | `RSK-004` | Name matching between TIPNR and Nave's creates wrong links. | Medium (2) | Medium (2) | **4** | Matches are labelled name-match arcs, never `owl:sameAs`, and ambiguous matches are listed for review (`FR-012`, `UC-004-EX1`). |
 | `RSK-006` | The Hugging Face token leaks, through a commit, a log, or a pull request from a fork, and lets someone alter the published dataset. | High (3) | Medium (2) | **6** | `.env` is git-ignored and never read or printed by agents; `gitleaks` runs in hooks and CI; the token is scoped to the one dataset repository; CI publishes only from tagged releases on the integration branch and the secret is not exposed to pull requests from forks; rotate the token if any leak is suspected. |
@@ -431,7 +431,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 - **Approved by**: gamug
 - **First approved on**: 2026-12-21
 - **Approved on**: 2026-12-21
-- **Approved content**: sha256:21de3dec4cc29a1a39cd49b0d324046097ddb6d511677d8d07d28e6435a104ee
+- **Approved content**: sha256:dabc1311630ce72cc5000d3f91ca6d4e87967e1db34f3dc82635c32ffd513302
 
 ## Configuration Decisions
 

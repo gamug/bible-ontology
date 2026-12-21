@@ -190,10 +190,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-007`: One Passage class with ordinal bounds replaces Segment
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -221,10 +221,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-008`: IRI scheme, namespace, and book vocabulary
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -242,7 +242,7 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
   1. A project-hosted base on GitHub Pages (`https://gamug.github.io/bible-ontology/`) with `ns#` for ontology terms and `id/<kind>/<key>` for data, and the 66 books keyed by three-letter USFM codes
   2. A `w3id.org` redirect base
   3. A `urn:` scheme with no resolution
-- **Decision**: Adopt option 1 as the recommendation, and the owner confirms the base IRI when accepting this record because the documents do not state it. Ontology terms live under `<base>ns#`. Data identifiers are `<base>id/<kind>/<key>`: passages use the canonical key `GEN.1.1` for a verse, `GEN.1.1-GEN.1.3` for a range and `GEN.1` for a chapter; people, groups, places and other names use the source's own stable tag percent-encoded (TIPNR `Abraham@Gen.11.26`); Nave's topics use the normalised heading path; arcs use a hash of source, kind, subject, object and pinned version. The book vocabulary is the 66 USFM codes in canonical order, defined in the ontology with one crosswalk table per source (TIPNR, Nave's, OpenBible); an unmapped code is a reported error, never a guess.
+- **Decision**: Adopt option 1; the owner confirmed the GitHub Pages base IRI on 2026-12-21 when accepting this record. Ontology terms live under `<base>ns#`. Data identifiers are `<base>id/<kind>/<key>`: passages use the canonical key `GEN.1.1` for a verse, `GEN.1.1-GEN.1.3` for a range and `GEN.1` for a chapter; people, groups, places and other names use the source's own stable tag percent-encoded (TIPNR `Abraham@Gen.11.26`); Nave's topics use the normalised heading path; arcs use a hash of source, kind, subject, object and pinned version. The book vocabulary is the 66 USFM codes in canonical order, defined in the ontology with one crosswalk table per source (TIPNR, Nave's, OpenBible); an unmapped code is a reported error, never a guess.
 - **Consequences (Positive)**: Readable, deterministic identifiers and one place where book codes are defined; crosswalks are testable from small invented fixtures.
 - **Consequences (Trade-offs)**: GitHub Pages ties the base to the owner's account name and cannot content-negotiate; changing the base later changes every identifier.
 - **Mitigation**: Keep the base in one configuration value, consider a `w3id.org` redirect later without changing keys, and test the crosswalk for all 66 books against each source.
@@ -252,10 +252,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-009`: Turtle file layout and size limits
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -283,10 +283,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-010`: Edge representation: claim nodes with provenance, markers, and backing passages
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -315,10 +315,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-011`: Entity and topic model: classes, name forms, topics, and places
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -346,10 +346,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-012`: TIPNR-to-Nave's matching rules
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -377,10 +377,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-013`: AI-written descriptions are separate, labelled, and carry no display default
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -408,10 +408,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-014`: Publication conditions for source data: geocoding, TIPNR, Nave's patch, and topical Bible
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-21
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A

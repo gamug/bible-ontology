@@ -164,7 +164,7 @@ Tasks for the product Work Items are decomposed here when each Work Item starts 
 
 ## WI-007 — Audit the design draft against the research notes
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-017 — Record the discrepancy register
 
@@ -200,7 +200,7 @@ Tasks for the product Work Items are decomposed here when each Work Item starts 
 
 ### TASK-021 — Accept the ADRs and amend the specification
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** TASK-019, TASK-020
 - **Acceptance criteria:** AC-FR002-01
