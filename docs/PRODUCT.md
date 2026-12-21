@@ -432,3 +432,53 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 - **First approved on**: 2026-12-21
 - **Approved on**: 2026-12-21
 - **Approved content**: sha256:826677d695b45e375fc4d2d9df8b55cdd018f9dc81a4be1aed6912546f78bea1
+
+## Configuration Decisions
+
+Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no
+subsections and whose text contains the value) or `user, YYYY-MM-DD` for
+values the user decided or confirmed. Lists and maps are recorded as compact JSON; escape `|` as `\|`.
+
+| Key | Value | Source |
+| :--- | :--- | :--- |
+| `agent.destructive_history_boundary` | {"pushed_history":"never rewrite history already pushed to `master`"} | PRODUCT.md § 8 |
+| `agent.init_command_if_missing` | /init | PRODUCT.md § 8 |
+| `agent.instruction_file` | CLAUDE.md | PRODUCT.md § 8 |
+| `agent.leave_on_pr_branch` | yes | user, 2026-12-21 |
+| `agent.must_exist` | yes | user, 2026-12-21 |
+| `agent.must_reference` | [".sdd/constitution.md",".sdd/SPEC.md"] | PRODUCT.md § 8 |
+| `agent.scope_expansion_requires_approval` | ["changes to the ontology's namespace, classes, or shapes after acceptance","new sources or licences","new dependencies","any use of the Hugging Face token or any upload to Hugging Face","scope expansion"] | PRODUCT.md § 8 |
+| `agent.tracked` | yes | user, 2026-12-21 |
+| `code_git.direct_commits_to_integration_branch` | no | user, 2026-12-21 |
+| `code_git.unrelated_work_on_inflight_pr` | goes to a new branch after asking the user | PRODUCT.md § 8 |
+| `commands.ci_test` | uv run pytest -q | user, 2026-12-21 |
+| `commands.dependency_install` | uv sync --locked | user, 2026-12-21 |
+| `commands.format_check` | uv run ruff format --check . | user, 2026-12-21 |
+| `commands.lint` | uv run ruff check . | user, 2026-12-21 |
+| `commands.pre_commit` | uv run pre-commit run --all-files | user, 2026-12-21 |
+| `commands.test` | uv run pytest | user, 2026-12-21 |
+| `commands.type_check` | none (no type checker is configured) | user, 2026-12-21 |
+| `domain_sections` | [{"title":"Ontology and graph model","rules":["The ontology is RDFS and OWL 2 in Turtle with SHACL shapes that constrain every class, edge, and provenance field; no ontology or graph content is accepted unless it passes the shapes.","Passages are referenced only as book-chapter-verse Segments, with ranges stored as from-to bounds; no Bible text of any version is stored in the repository or the graph content.","Identity is never inferred: no owl:sameAs, name matches are labelled arcs, and SearchTopic is never merged with Topic.","Every arc carries its source, pinned source version, licence, and attribution."]},{"title":"Source conversion","rules":["Conversion scripts fetch pinned source versions; raw third-party files are never committed anywhere.","Re-running a conversion on the same pinned source yields byte-identical Turtle.","A source record that cannot be converted is listed in the coverage report with its reason and is never dropped silently.","Test fixtures are small invented data only."]},{"title":"Publishing and secrets","rules":["Graph content lives only in the Hugging Face dataset repository, never in Git; the ontology, shapes, scripts, fixtures, coverage reports, and release manifests live in this repository.","Only CI publishes, from a tagged release on the integration branch after the whole graph validates, using the HF_TOKEN repository secret; the release manifest pins the published dataset revision.","The .env file is ignored by Git; agents never read, print, or commit it or any secret value, and any upload to Hugging Face needs the owner's explicit approval."]},{"title":"Licensing and attribution","rules":["Scripts are MIT; the ontology and graph content are CC BY 4.0.","Attribution for STEPBible and Tyndale House, Nave's via Brady Stephenson's BibleData, and OpenBible.info (with OpenStreetMap contributors where geocoding is used) is kept in the release manifest, and accepted licence risks are recorded there."]}] | user, 2026-12-21 |
+| `governance.amendment_log_source` | .sdd/CHANGELOG.md | PRODUCT.md § 8 |
+| `governance.last_amended` | 2026-12-21 | user, 2026-12-21 |
+| `governance.ratified` | 2026-12-21 | user, 2026-12-21 |
+| `governance.version` | 1.0.0 | PRODUCT.md § 8 |
+| `known_constraints` | ["ADRs for the RDF reification pattern, IRI scheme, Turtle file layout and size, TIPNR-to-Nave's matching rules, and the AI-description default must be Accepted before ontology Turtle or graph content is written.","bible-ontology-design.md stays a draft until the design audit (FR-002) completes.","Labels are English only; there is no Spanish translation.","The Adventist lens and commentary-derived layers are out of scope until the owner supplies the bibliography and rights are checked, and they must be labelled and switchable.","The Hugging Face dataset id is set by the owner when the release Work Item starts."] | user, 2026-12-21 |
+| `naming.mappings` | {"Segment":"a book-chapter-verse passage reference","Topic":"a Nave's heading","SearchTopic":"an OpenBible search topic","Claim":"a reified arc with provenance","graph content":"the published nodes and arcs in the Hugging Face dataset repository","ontology":"the Turtle classes, properties, and shapes in this repository"} | PRODUCT.md § 8 |
+| `project.excluded_components` | ["graph database","vector store","SQLite build and index-builder","Android application","Bible text of any version","raw third-party source files","graph content in Git"] | user, 2026-12-21 |
+| `project.integration_branch` | master | PRODUCT.md § 8 |
+| `project.kind` | Ontology and graph-content tooling repository (Turtle ontology, SHACL shapes, Python conversion and publishing scripts) | user, 2026-12-21 |
+| `project.name` | bible-ontology | PRODUCT.md § Application |
+| `project.source_dir` | src | user, 2026-12-21 |
+| `project.tests_dir` | tests | PRODUCT.md § 8 |
+| `project_structure.config` | {"ruff":"pyproject.toml","pytest":"pyproject.toml"} | PRODUCT.md § 8 |
+| `project_structure.tests` | {"layout":"tests","fixtures":"small invented fixtures, never raw source data or Bible text"} | PRODUCT.md § 8 |
+| `quality.ci_file` | .github/workflows/validators.yml | PRODUCT.md § 8 |
+| `quality.ci_gate_order` | ["ruff check","ruff format --check","pytest -q","SHACL validation of the ontology, shapes, and fixtures","gitleaks"] | PRODUCT.md § 8 |
+| `quality.commit_hook` | `commitizen` through the `pre-commit` framework | PRODUCT.md § 8 |
+| `quality.secret_scanner` | gitleaks | PRODUCT.md § 8 |
+| `runtime.dependency_manifest` | pyproject.toml | PRODUCT.md § 8 |
+| `runtime.language` | Python | PRODUCT.md § 6 |
+| `runtime.lockfile` | uv.lock | PRODUCT.md § 6 |
+| `runtime.package_manager` | uv | PRODUCT.md § 6 |
+| `runtime.version` | 3.12 | PRODUCT.md § 6 |
