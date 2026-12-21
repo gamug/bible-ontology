@@ -166,6 +166,26 @@ class OntologyPassageTest(unittest.TestCase):
         self.assertEqual(list(self.graph.objects(BO.alignsTo, RDFS.domain)), [BO.Passage])
         self.assertEqual(list(self.graph.objects(BO.alignsTo, RDFS.range)), [BO.Passage])
 
+    def test_single_valued_properties_are_functional(self):
+        single = {
+            "book",
+            "usfmCode",
+            "bookOrder",
+            "fromChapter",
+            "fromVerse",
+            "toChapter",
+            "toVerse",
+            "fromOrdinal",
+            "toOrdinal",
+            "wholeChapter",
+        }
+        for name in sorted(single):
+            with self.subTest(prop=name):
+                self.assertIn((BO[name], RDF.type, OWL.FunctionalProperty), self.graph)
+        for name in ("alignsTo", "tipnrBookCode", "naveBookCode", "openbibleBookCode"):
+            with self.subTest(prop=name):
+                self.assertNotIn((BO[name], RDF.type, OWL.FunctionalProperty), self.graph)
+
     def test_no_identity_axioms(self):
         for predicate in (OWL.sameAs, OWL.equivalentClass, OWL.equivalentProperty):
             with self.subTest(predicate=predicate):

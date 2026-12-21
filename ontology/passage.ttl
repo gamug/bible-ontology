@@ -21,7 +21,7 @@ bo:AlignmentClaim a owl:Class ;
 
 # Object properties
 
-bo:book a owl:ObjectProperty ;
+bo:book a owl:ObjectProperty, owl:FunctionalProperty ;
     rdfs:label "book"@en ;
     rdfs:comment "The book that a passage belongs to."@en ;
     rdfs:domain bo:Passage ;
@@ -35,13 +35,13 @@ bo:alignsTo a owl:ObjectProperty, owl:SymmetricProperty ;
 
 # Datatype properties of a book
 
-bo:usfmCode a owl:DatatypeProperty ;
+bo:usfmCode a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "USFM code"@en ;
     rdfs:comment "The canonical three-character USFM code of a book, for example GEN."@en ;
     rdfs:domain bo:Book ;
     rdfs:range xsd:string .
 
-bo:bookOrder a owl:DatatypeProperty ;
+bo:bookOrder a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "book order"@en ;
     rdfs:comment "Position of the book in the canonical order, 1 to 66."@en ;
     rdfs:domain bo:Book ;
@@ -67,43 +67,43 @@ bo:openbibleBookCode a owl:DatatypeProperty ;
 
 # Datatype properties of a passage
 
-bo:fromChapter a owl:DatatypeProperty ;
+bo:fromChapter a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "from chapter"@en ;
     rdfs:comment "Chapter of the first verse of the passage."@en ;
     rdfs:domain bo:Passage ;
     rdfs:range xsd:integer .
 
-bo:fromVerse a owl:DatatypeProperty ;
+bo:fromVerse a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "from verse"@en ;
     rdfs:comment "First verse of the passage."@en ;
     rdfs:domain bo:Passage ;
     rdfs:range xsd:integer .
 
-bo:toChapter a owl:DatatypeProperty ;
+bo:toChapter a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "to chapter"@en ;
     rdfs:comment "Chapter of the last verse of the passage."@en ;
     rdfs:domain bo:Passage ;
     rdfs:range xsd:integer .
 
-bo:toVerse a owl:DatatypeProperty ;
+bo:toVerse a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "to verse"@en ;
     rdfs:comment "Last verse of the passage. A whole chapter uses the sentinel 999."@en ;
     rdfs:domain bo:Passage ;
     rdfs:range xsd:integer .
 
-bo:fromOrdinal a owl:DatatypeProperty ;
+bo:fromOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "from ordinal"@en ;
     rdfs:comment "Ordinal of the first verse: book order x 1000000 + chapter x 1000 + verse. Overlap and containment are comparisons of ordinals and need no chapter-length table (adr-007)."@en ;
     rdfs:domain bo:Passage ;
     rdfs:range xsd:integer .
 
-bo:toOrdinal a owl:DatatypeProperty ;
+bo:toOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "to ordinal"@en ;
     rdfs:comment "Ordinal of the last verse: book order x 1000000 + chapter x 1000 + verse. A passage contains another when its ordinals enclose the other's (adr-007)."@en ;
     rdfs:domain bo:Passage ;
     rdfs:range xsd:integer .
 
-bo:wholeChapter a owl:DatatypeProperty ;
+bo:wholeChapter a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "whole chapter"@en ;
     rdfs:comment "True for a chapter reference. Its from verse is 1 and its to verse is the sentinel 999, so it never depends on a versification."@en ;
     rdfs:domain bo:Passage ;
