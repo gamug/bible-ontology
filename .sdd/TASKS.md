@@ -231,7 +231,7 @@ The remaining tasks of this Work Item are decomposed when the owner approves the
 
 ### TASK-024 — Write core and provenance Turtle
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-008
 - **Depends on:** TASK-023
 - **Acceptance criteria:** AC-FR003-01

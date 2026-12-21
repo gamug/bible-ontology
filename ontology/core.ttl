@@ -1,0 +1,90 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://gamug.github.io/bible-ontology/ns> a owl:Ontology ;
+    rdfs:label "Bible ontology"@en ;
+    rdfs:comment "OWL 2 vocabulary for an open Bible knowledge graph. It references passages only by book, chapter and verse and stores no Bible text. Axioms are descriptive: no reasoner is run and checks are SHACL (adr-010)."@en ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    owl:versionInfo "0.1.0" .
+
+# Classes
+
+bo:Source a owl:Class ;
+    rdfs:label "Source"@en ;
+    rdfs:comment "One pinned source dataset with its licence, attribution and change note."@en .
+
+bo:Claim a owl:Class ;
+    rdfs:label "Claim"@en ;
+    rdfs:comment "The record of one arc: subject, predicate, object, source, the source's own signal, and backing passages."@en .
+
+# Claim structure
+
+bo:claimSubject a owl:ObjectProperty ;
+    rdfs:label "claim subject"@en ;
+    rdfs:comment "Subject of the arc that the claim records."@en ;
+    rdfs:domain bo:Claim .
+
+bo:claimObject a owl:ObjectProperty ;
+    rdfs:label "claim object"@en ;
+    rdfs:comment "Object of the arc that the claim records."@en ;
+    rdfs:domain bo:Claim .
+
+bo:claimPredicate a owl:ObjectProperty ;
+    rdfs:label "claim predicate"@en ;
+    rdfs:comment "The shortcut property that the claim stands for."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range rdf:Property .
+
+bo:source a owl:ObjectProperty ;
+    rdfs:label "source"@en ;
+    rdfs:comment "The pinned source that a claim, location or AI description comes from."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Claim bo:Location bo:AiDescription ) ] ;
+    rdfs:range bo:Source .
+
+bo:backedBy a owl:ObjectProperty ;
+    rdfs:label "backed by"@en ;
+    rdfs:comment "A passage that backs the claim, only where the source gives one. Verses are never invented."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range bo:Passage .
+
+# Signals the source attests, kept separate and never converted into one another
+
+bo:marker a owl:DatatypeProperty ;
+    rdfs:label "marker"@en ;
+    rdfs:comment "A family marker exactly as the source attests it: ?, d, a or f."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range xsd:string .
+
+bo:descentKind a owl:DatatypeProperty ;
+    rdfs:label "descent kind"@en ;
+    rdfs:comment "Qualifier for the markers d (group descended from the parent) and f (founder)."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range xsd:string .
+
+bo:votes a owl:DatatypeProperty ;
+    rdfs:label "votes"@en ;
+    rdfs:comment "The OpenBible vote count of a cross-reference. Popularity, not certainty."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range xsd:integer .
+
+bo:score a owl:DatatypeProperty ;
+    rdfs:label "score"@en ;
+    rdfs:comment "The OpenBible topical score of a topic and passage pair. It belongs to the arc, not to the topic."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range xsd:decimal .
+
+bo:noVerseInSource a owl:DatatypeProperty ;
+    rdfs:label "no verse in source"@en ;
+    rdfs:comment "True when the source gives no backing passage for the arc."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range xsd:boolean .
+
+bo:unresolvedTarget a owl:DatatypeProperty ;
+    rdfs:label "unresolved target"@en ;
+    rdfs:comment "The raw see-also text of a Nave's line that matches no topic."@en ;
+    rdfs:domain bo:Claim ;
+    rdfs:range xsd:string .
