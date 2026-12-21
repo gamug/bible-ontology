@@ -1,0 +1,30 @@
+name: validators
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+# Template maintenance: validates the bundled sample and runs the regression
+# tests (validators and markdown format). A fork replaces these steps with its project's quality gates.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported Python (README prerequisites) and the latest.
+        python-version: ["3.10", "3.x"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      # Run the documented commands with the matrix interpreter.
+      - run: echo "UV_PYTHON=${{ steps.python.outputs.python-path }}" >> "$GITHUB_ENV"
+      - name: Validate the bundled discovery sample
+        run: python skills/sdd-init/scripts/validate_discovery.py skills/sdd-init/examples/sample-discovery-output.md
+      - name: Run regression tests
+        run: uv run --no-project --with-requirements skills/sdd-init/scripts/requirements.txt python -m unittest discover -s tests -v
