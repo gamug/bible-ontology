@@ -435,9 +435,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 
 ## Configuration Decisions
 
-Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no
-subsections and whose text contains the value) or `user, YYYY-MM-DD` for
-values the user decided or confirmed. Lists and maps are recorded as compact JSON; escape `|` as `\|`.
+Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no subsections and whose text contains the value) or `user, YYYY-MM-DD` for values the user decided or confirmed. Lists and maps are recorded as compact JSON; escape `|` as `\|`.
 
 | Key | Value | Source |
 | :--- | :--- | :--- |
