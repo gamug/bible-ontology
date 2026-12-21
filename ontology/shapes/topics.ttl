@@ -1,0 +1,124 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix bos: <https://gamug.github.io/bible-ontology/shapes#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL shapes for ontology/topics.ttl (FR-004, adr-011). The data graph must hold the ontology
+# files with the data. An unresolved see-also is warned about in core.ttl.
+
+bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-ontology/ns#"^^xsd:anyURI ] .
+
+# Nave's topics
+
+bos:Topic a sh:NodeShape ;
+    sh:targetClass bo:Topic ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
+    sh:property bos:topicSourceTag , bos:topicLabel , bos:depth , bos:parentTopic , bos:oneParent , bos:hasSubtopic ,
+        bos:seeAlso , bos:topicPassage .
+
+bos:topicSourceTag a sh:PropertyShape ;
+    sh:path bo:sourceTag ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:topicLabel a sh:PropertyShape ;
+    sh:path bo:labelEn ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:depth a sh:PropertyShape ;
+    sh:path bo:depth ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 .
+
+bos:parentTopic a sh:PropertyShape ;
+    sh:path bo:parentTopic ; sh:class bo:Topic .
+
+# One parent, whether the data says parentTopic or its inverse hasSubtopic.
+bos:oneParent a sh:PropertyShape ;
+    sh:path [ sh:alternativePath ( bo:parentTopic [ sh:inversePath bo:hasSubtopic ] ) ] ; sh:maxCount 1 .
+
+bos:hasSubtopic a sh:PropertyShape ;
+    sh:path bo:hasSubtopic ; sh:class bo:Topic .
+
+bos:seeAlso a sh:PropertyShape ;
+    sh:path bo:seeAlso ; sh:class bo:Topic .
+
+bos:topicPassage a sh:PropertyShape ;
+    sh:path bo:topicPassage ; sh:class bo:Passage .
+
+bos:TopicTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:depth , bo:parentTopic , bo:hasSubtopic , bo:seeAlso , bo:topicPassage ;
+    sh:class bo:Topic .
+
+# A first-level line has depth 1; a nested line is one deeper than its parent.
+bos:TopicDepth a sh:NodeShape ;
+    sh:targetClass bo:Topic ;
+    sh:sparql [
+        sh:message "depth is not one more than the parent's depth, or 1 without a parent." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:depth ?depth .
+                OPTIONAL { $this (bo:parentTopic|^bo:hasSubtopic) ?parent . ?parent bo:depth ?above }
+                FILTER (?depth != COALESCE(?above + 1, 1))
+            }
+        """ ;
+    ] .
+
+# Search topics. The score of an arc sits on its claim, never on the topic.
+
+bos:SearchTopic a sh:NodeShape ;
+    sh:targetClass bo:SearchTopic ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
+    sh:property bos:searchLabel , bos:relevantTo .
+
+bos:searchLabel a sh:PropertyShape ;
+    sh:path bo:labelEn ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:relevantTo a sh:PropertyShape ;
+    sh:path bo:relevantTo ; sh:class bo:Passage .
+
+bos:SearchTopicTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:relevantTo ;
+    sh:class bo:SearchTopic .
+
+# Claims about topics
+
+bos:RelevantScored a sh:NodeShape ;
+    sh:targetClass bo:Claim ;
+    sh:sparql [
+        sh:message "A relevantTo claim needs the score of the source." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this bo:claimPredicate bo:relevantTo .
+                FILTER NOT EXISTS { $this bo:score ?score }
+            }
+        """ ;
+    ] .
+
+bos:ScoreOnlyRelevant a sh:NodeShape ;
+    sh:targetSubjectsOf bo:score ;
+    sh:sparql [
+        sh:message "score belongs only on a relevantTo claim." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:score ?score .
+                FILTER NOT EXISTS { $this bo:claimPredicate bo:relevantTo }
+            }
+        """ ;
+    ] .
+
+bos:UnresolvedSeeAlso a sh:NodeShape ;
+    sh:targetSubjectsOf bo:unresolvedTarget ;
+    sh:sparql [
+        sh:message "unresolvedTarget belongs only on a seeAlso claim of a topic." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:unresolvedTarget ?text .
+                FILTER NOT EXISTS {
+                    $this bo:claimPredicate bo:seeAlso ; bo:claimSubject ?subject .
+                    ?subject a bo:Topic .
+                }
+            }
+        """ ;
+    ] .
