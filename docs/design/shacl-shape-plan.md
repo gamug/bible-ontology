@@ -23,7 +23,7 @@ Drafted on 2026-12-21 for the owner's agreement. It follows `FR-004` and `AC-FR0
 
 - Small invented fixtures under `tests/fixtures/shapes/`, one conforming and several violating files per shapes file. A violating fixture names the one rule it breaks and the test asserts that exact rule fails.
 - A shared test helper loads the ontology files and one shapes file, then runs pySHACL (RDFS inference off, adr-010).
-- A coverage test checks that every class and every property declared in `ontology/*.ttl` is mentioned by a shape (target or `sh:path`), so a new term without a shape fails the build. This is the check for `AC-FR004-01`.
+- A coverage test checks that every class declared in `ontology/*.ttl` is a `sh:targetClass`, and every property is a target or the path of a property shape that a targeted shape uses, so a new term without a shape fails the build. A second test validates one graph that uses every class and relation against all shapes files together. This is the check for `AC-FR004-01`.
 - Each rule is first written as a failing fixture test (test first), as in WI-008.
 
 ## 4. Proposed tasks
