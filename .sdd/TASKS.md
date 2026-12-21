@@ -23,7 +23,7 @@ Owner decisions (2026-12-21):
 
 ### TASK-041 — Run the package
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-011
 - **Depends on:** TASK-040
 - **Acceptance criteria:** AC-FR006-01
