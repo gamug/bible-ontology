@@ -116,7 +116,11 @@ class ConvertTest(unittest.TestCase):
             graph.add((EX.a, BO.verseText, Literal("invented words")))
             return {"text": graph}
 
+        def own_source_kind(paths, source):
+            return {"source": Graph()}
+
         for label, converter, source, message in (
+            ("reserved kind", own_source_kind, "demo", "reserved"),
             ("unknown source", convert_families, "other", "no source"),
             ("no converter yet", None, "demo", "no converter"),
             ("converter error", broken, "demo", "line 3"),

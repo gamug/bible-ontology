@@ -57,6 +57,8 @@ def check(kinds: Mapping[str, Graph]) -> int:
 
 def run(source: Source, converter: Converter, out: Path, cache: Path = CACHE) -> tuple[list[Path], int]:
     kinds = dict(converter(fetch(source, cache), source))
+    if "source" in kinds:
+        raise ConversionError("the shard kind 'source' is reserved for the Source node")
     kinds["source"] = Graph()
     add_source(kinds["source"], source)
     warnings = check(kinds)
