@@ -12,7 +12,7 @@ Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are 
 
 - [ ] **Done** (checked only when every task below is checked)
 
-The shapes mirror the ontology files. The plan is in [`docs/design/shacl-shape-plan.md`](../docs/design/shacl-shape-plan.md) and the tasks below follow it until the owner agrees it. Owner choices so far: closed shapes, SHACL-SPARQL for cross rules, Violation for structure and Warning for source gaps.
+The shapes mirror the ontology files. The plan is in [`docs/design/shacl-shape-plan.md`](../docs/design/shacl-shape-plan.md) and the owner agreed it on 2026-12-21. Owner choices: closed shapes, SHACL-SPARQL for cross rules, Violation for structure and Warning for source gaps.
 
 ### TASK-029 — Amend the file layout for `topics.ttl`
 
