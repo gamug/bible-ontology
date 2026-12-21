@@ -1,6 +1,6 @@
 # Ontology class and property list (approved by the owner, WI-008)
 
-Drafted on 2026-12-21 from the Accepted records adr-007 to adr-014 and the research notes in `docs/research/`. Nothing here is Turtle yet. The owner approved the list on 2026-12-21; TASK-024 onward write it. This approved list is the starting point for the Turtle: a change made while writing it is noted in `.sdd/CHANGELOG.md`. Every count and field name from a source is confirmed against the real file at import (WI-012 onward), never taken from this list.
+Drafted on 2026-12-21 from the Accepted records adr-007 to adr-014 and the research notes in `docs/research/`. The owner approved the list on 2026-12-21; TASK-024 to TASK-027 wrote it as Turtle in `ontology/`. This approved list is the starting point for the Turtle: a change made while writing it is noted in `.sdd/CHANGELOG.md`. Every count and field name from a source is confirmed against the real file at import (WI-012 onward), never taken from this list.
 
 Conventions: prefix `bo:` is `https://gamug.github.io/bible-ontology/ns#` (adr-008). Terms are English `UpperCamelCase` classes and `lowerCamelCase` properties. OWL axioms are descriptive, no reasoner runs, and checks are SHACL (adr-010). No `owl:sameAs`, no identity property of any kind.
 
@@ -109,6 +109,8 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 |---|---|
 | `chainable` | Marks a relation whose chains are meaningful; consumers may follow it (adr-010) |
 | `suggestedMaxDepth` | Recommended maximum chain depth; enforcement belongs to the consumer |
+
+`chainable` is true on `parentOf`, `childOf`, `ancestorOf`, `descendantOf`, `siblingOf`, `partnerOf`, `parentTopic`, `hasSubtopic`, `seeAlso` and `crossReference`, the allow-list of adr-010. `suggestedMaxDepth` is declared but carries no value yet: no record states a depth, so none is invented.
 
 ## 6. Owner decisions (2026-12-21)
 
