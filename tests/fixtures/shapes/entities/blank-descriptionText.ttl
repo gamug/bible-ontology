@@ -1,0 +1,12 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix book: <https://gamug.github.io/bible-ontology/id/book/> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:AiDescription ;
+    bo:aiGenerated true ;
+    bo:aiField "Brief" ;
+    bo:aiModel "unknown" ;
+    bo:generatedOn "unknown" ;
+    bo:descriptionText " " ;
+    bo:describes ex:person ;
+    bo:source ex:src .

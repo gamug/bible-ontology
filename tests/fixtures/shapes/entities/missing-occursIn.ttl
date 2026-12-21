@@ -1,0 +1,9 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix book: <https://gamug.github.io/bible-ontology/id/book/> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:NameForm ;
+    bo:originalText "abc" ;
+    bo:translatedName "Abc" ;
+    bo:dStrong "H0001" ;
+    bo:formOf ex:person .

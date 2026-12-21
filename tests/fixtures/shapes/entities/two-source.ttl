@@ -1,0 +1,12 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix book: <https://gamug.github.io/bible-ontology/id/book/> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:Location ;
+    bo:latitude 31.5 ;
+    bo:longitude 35.0 ;
+    bo:confidence 500.0 ;
+    bo:wikidataId "Q2" ;
+    bo:tipnrTag "T3" ;
+    bo:source ex:src, ex:src2 .
+ex:src2 a bo:Source .
