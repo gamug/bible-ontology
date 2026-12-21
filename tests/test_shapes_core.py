@@ -31,6 +31,29 @@ CASES = {
     "untyped-claim": {("ClaimTyped", VIOLATION)},
     # A subclass of Claim is checked too: the shortcut ex:passage bo:alignsTo ex:other is missing.
     "subclass-claim": {("ClaimShortcut", VIOLATION)},
+    "two-subjects": {("claimSubject", VIOLATION)},
+    "two-predicates": {("claimPredicate", VIOLATION)},
+    "two-objects": {("claimObject", VIOLATION)},
+    "two-sources": {("source", VIOLATION)},
+    "literal-subject": {("claimSubject", VIOLATION), ("ClaimShortcut", VIOLATION)},
+    "literal-predicate": {
+        ("claimPredicate", VIOLATION),
+        ("ClaimPredicateDeclared", VIOLATION),
+        ("ClaimShortcut", VIOLATION),
+    },
+    "two-markers": {("marker", VIOLATION)},
+    "two-votes": {("votes", VIOLATION)},
+    "two-scores": {("score", VIOLATION)},
+    "bad-descent-type": {("descentKind", VIOLATION)},
+    "two-descent-kinds": {("descentKind", VIOLATION)},
+    "bad-no-verse-type": {("noVerseInSource", VIOLATION)},
+    "two-no-verse": {("noVerseInSource", VIOLATION)},
+    "bad-unresolved-type": {("unresolvedTarget", VIOLATION), ("ClaimUnresolvedTarget", WARNING)},
+    "empty-unresolved": {("unresolvedTarget", VIOLATION), ("ClaimUnresolvedTarget", WARNING)},
+    "two-unresolved": {("unresolvedTarget", VIOLATION), ("ClaimUnresolvedTarget", WARNING)},
+    "untyped-subject": {("ClaimTyped", VIOLATION)},
+    "untyped-predicate": {("ClaimTyped", VIOLATION)},
+    "untyped-object": {("ClaimTyped", VIOLATION)},
 }
 
 

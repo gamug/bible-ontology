@@ -20,6 +20,23 @@ CASES = {
     "bad-change-note-type": {("changeNote", VIOLATION)},
     "undeclared-property": {("Source", VIOLATION)},
     "untyped-source": {("SourceTyped", VIOLATION)},
+    "blank-name": {("sourceName", VIOLATION)},
+    "non-text-name": {("sourceName", VIOLATION)},
+    "two-names": {("sourceName", VIOLATION)},
+    "blank-version": {("pinnedVersion", VIOLATION)},
+    "non-text-version": {("pinnedVersion", VIOLATION)},
+    "blank-licence": {("licence", VIOLATION)},
+    "non-text-licence": {("licence", VIOLATION)},
+    "two-licences": {("licence", VIOLATION)},
+    "non-text-attribution": {("attribution", VIOLATION)},
+    "two-attributions": {("attribution", VIOLATION)},
+    "two-urls": {("sourceUrl", VIOLATION)},
+    "two-change-notes": {("changeNote", VIOLATION)},
+    "untyped-name": {("SourceTyped", VIOLATION)},
+    "untyped-licence": {("SourceTyped", VIOLATION)},
+    "untyped-attribution": {("SourceTyped", VIOLATION)},
+    "untyped-url": {("SourceTyped", VIOLATION)},
+    "untyped-change-note": {("SourceTyped", VIOLATION)},
 }
 
 

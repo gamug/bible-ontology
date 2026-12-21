@@ -1,0 +1,8 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:source a bo:Source ;
+    bo:sourceName "one", "two" ;
+    bo:pinnedVersion "abc123" ;
+    bo:licence "CC BY 4.0" ;
+    bo:attribution "Invented credit line" .
