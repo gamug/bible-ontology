@@ -31,7 +31,7 @@ Owner decisions (2026-12-21):
 
 ### TASK-042 — Source pins
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-011
 - **Depends on:** TASK-041
 - **Acceptance criteria:** AC-FR006-01
