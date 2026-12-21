@@ -53,6 +53,13 @@ class PassageTest(unittest.TestCase):
                 Passage(GEN, *endpoints)
 
 
+class BookTest(unittest.TestCase):
+    def test_a_book_outside_the_canon_is_rejected(self):
+        for usfm, order in [("XXX", 0), ("XXX", 67), ("GEN", True), ("GEN", "1"), ("gen", 1), ("Gen.1", 1), ("", 1)]:
+            with self.subTest(usfm=usfm, order=order), self.assertRaises(PassageError):
+                Book(usfm, order)
+
+
 def graph(*codes) -> Graph:
     """Invented books with invented per-source codes."""
     data = Graph()

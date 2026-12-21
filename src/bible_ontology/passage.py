@@ -1,5 +1,6 @@
 """Passages as book-chapter-verse references, never Bible text (adr-003, adr-007, adr-008)."""
 
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -21,6 +22,12 @@ class PassageError(ValueError):
 class Book:
     usfm: str
     order: int
+
+    def __post_init__(self):
+        if not re.fullmatch(r"[1-9A-Z][A-Z0-9]{2}", self.usfm):
+            raise PassageError(f"not a USFM book code: {self.usfm!r}")
+        if type(self.order) is not int or not 1 <= self.order <= 66:
+            raise PassageError(f"{self.usfm}: the book order is 1 to 66, got {self.order!r}")
 
 
 @dataclass(frozen=True)
