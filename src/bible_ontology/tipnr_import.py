@@ -37,6 +37,7 @@ def _kind(record: Record) -> tuple[str, tuple[URIRef, ...], bool | None]:
 
 
 def entity_node(record: Record) -> URIRef:
+    """The kind in the IRI follows the class, so it is stable only within one pinned version."""
     return URIRef(f"{BASE}id/{_kind(record)[0]}/{_encoded(record.tag)}")
 
 
