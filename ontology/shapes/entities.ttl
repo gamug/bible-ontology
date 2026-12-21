@@ -1,0 +1,173 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix bos: <https://gamug.github.io/bible-ontology/shapes#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL shapes for ontology/entities.ttl (FR-004, adr-011, adr-013, adr-014). The data graph must
+# hold the ontology files and the Source file together with the data.
+
+bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-ontology/ns#"^^xsd:anyURI ] .
+
+# Named entities. One closed shape for the four classes, because a record may be both a person and a
+# place (adr-011). The relation properties are ignored here and constrained in edges.ttl.
+bos:Entity a sh:NodeShape ;
+    sh:targetClass bo:Person , bo:Group , bo:Place , bo:OtherName ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>
+        bo:parentOf bo:childOf bo:ancestorOf bo:descendantOf bo:siblingOf bo:partnerOf
+        bo:memberOfTribe bo:hasLocation ) ;
+    sh:property bos:sourceTag , bos:labelEn , bos:hasForm , bos:excluded , bos:wikidataId .
+
+bos:sourceTag a sh:PropertyShape ;
+    sh:path bo:sourceTag ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:labelEn a sh:PropertyShape ;
+    sh:path bo:labelEn ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:hasForm a sh:PropertyShape ;
+    sh:path bo:hasForm ; sh:class bo:NameForm .
+
+bos:excluded a sh:PropertyShape ;
+    sh:path bo:excluded ; sh:maxCount 1 ; sh:datatype xsd:boolean .
+
+bos:wikidataId a sh:PropertyShape ;
+    sh:path bo:wikidataId ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+# Where the entity properties may be used. Topic and SearchTopic share the labels (topics.ttl).
+bos:sourceTagDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:sourceTag ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ]
+        [ sh:class bo:Topic ] ) .
+
+bos:labelDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:labelEn ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ]
+        [ sh:class bo:Topic ] [ sh:class bo:SearchTopic ] ) .
+
+bos:hasFormDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:hasForm ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ] ) .
+
+bos:excludedDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:excluded ;
+    sh:class bo:OtherName .
+
+bos:wikidataDomain a sh:NodeShape ;
+    sh:targetSubjectsOf bo:wikidataId ;
+    sh:or ( [ sh:class bo:Place ] [ sh:class bo:Location ] ) .
+
+# Name forms
+
+bos:NameForm a sh:NodeShape ;
+    sh:targetClass bo:NameForm ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
+    sh:property bos:originalText , bos:translatedName , bos:dStrong , bos:occursIn , bos:formOf .
+
+bos:originalText a sh:PropertyShape ;
+    sh:path bo:originalText ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:translatedName a sh:PropertyShape ;
+    sh:path bo:translatedName ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:dStrong a sh:PropertyShape ;
+    sh:path bo:dStrong ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:occursIn a sh:PropertyShape ;
+    sh:path bo:occursIn ; sh:minCount 1 ; sh:class bo:Passage .
+
+bos:formOf a sh:PropertyShape ;
+    sh:path bo:formOf ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ] ) .
+
+bos:NameFormTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:originalText , bo:translatedName , bo:dStrong , bo:occursIn , bo:formOf ;
+    sh:class bo:NameForm .
+
+# Locations. The confidence is kept as the source states it, so it has no upper bound; TIPNR
+# coordinates come without one, which is a source gap.
+
+bos:Location a sh:NodeShape ;
+    sh:targetClass bo:Location ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
+    sh:property bos:latitude , bos:longitude , bos:confidence , bos:confidenceGiven ,
+        bos:wikidataId , bos:wikidataGiven , bos:tipnrTag , bos:locationSource .
+
+bos:latitude a sh:PropertyShape ;
+    sh:path bo:latitude ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ;
+    sh:minInclusive -90 ; sh:maxInclusive 90 .
+
+bos:longitude a sh:PropertyShape ;
+    sh:path bo:longitude ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ;
+    sh:minInclusive -180 ; sh:maxInclusive 180 .
+
+bos:confidence a sh:PropertyShape ;
+    sh:path bo:confidence ; sh:maxCount 1 ; sh:datatype xsd:decimal ; sh:minInclusive 0 .
+
+bos:confidenceGiven a sh:PropertyShape ;
+    sh:path bo:confidence ; sh:minCount 1 ; sh:severity sh:Warning .
+
+bos:wikidataGiven a sh:PropertyShape ;
+    sh:path bo:wikidataId ; sh:minCount 1 ; sh:severity sh:Warning .
+
+bos:tipnrTag a sh:PropertyShape ;
+    sh:path bo:tipnrTag ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:locationSource a sh:PropertyShape ;
+    sh:path bo:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:class bo:Source .
+
+# OpenStreetMap-derived data is share-alike and must not enter the graph (adr-014). The importer
+# checks every value; this catches a location whose Source says it is that data.
+bos:LocationNotOsm a sh:NodeShape ;
+    sh:targetClass bo:Location ;
+    sh:sparql [
+        sh:message "The source of this location is OpenStreetMap or ODbL data." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:source ?source .
+                { ?source bo:licence ?text } UNION { ?source bo:sourceName ?text }
+                FILTER (REGEX(STR(?text), "odbl|openstreetmap|open database licen", "i"))
+            }
+        """ ;
+    ] .
+
+bos:LocationTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:latitude , bo:longitude , bo:confidence , bo:tipnrTag ;
+    sh:class bo:Location .
+
+# AI descriptions (adr-013)
+
+bos:AiDescription a sh:NodeShape ;
+    sh:targetClass bo:AiDescription ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
+    sh:property bos:aiGenerated , bos:aiField , bos:aiModel , bos:generatedOn , bos:describes ,
+        bos:descriptionText , bos:aiSource .
+
+bos:aiGenerated a sh:PropertyShape ;
+    sh:path bo:aiGenerated ; sh:maxCount 1 ; sh:hasValue true .
+
+bos:aiField a sh:PropertyShape ;
+    sh:path bo:aiField ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "Brief" "Short" "Article" "Briefest" ) .
+
+bos:aiModel a sh:PropertyShape ;
+    sh:path bo:aiModel ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:generatedOn a sh:PropertyShape ;
+    sh:path bo:generatedOn ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:describes a sh:PropertyShape ;
+    sh:path bo:describes ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ] ) .
+
+bos:descriptionText a sh:PropertyShape ;
+    sh:path bo:descriptionText ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:aiSource a sh:PropertyShape ;
+    sh:path bo:source ; sh:maxCount 1 ; sh:class bo:Source .
+
+bos:AiDescriptionTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:aiGenerated , bo:aiField , bo:aiModel , bo:generatedOn , bo:describes , bo:descriptionText ;
+    sh:class bo:AiDescription .
