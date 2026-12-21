@@ -1,0 +1,58 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Classes
+
+bo:Topic a owl:Class ;
+    rdfs:label "topic"@en ;
+    rdfs:comment "One Nave's line, either a heading or a subtopic. Every line is a node (adr-011)."@en .
+
+bo:SearchTopic a owl:Class ;
+    rdfs:label "search topic"@en ;
+    rdfs:comment "An OpenBible search topic, labelled 'what people search for'. It is separate from Topic, and its score lives on the arc, not here (adr-011)."@en .
+
+# Object properties
+
+bo:parentTopic a owl:ObjectProperty ;
+    rdfs:label "parent topic"@en ;
+    rdfs:comment "The Nave's line that this line is nested under."@en ;
+    owl:inverseOf bo:hasSubtopic ;
+    bo:chainable true ;
+    rdfs:domain bo:Topic ;
+    rdfs:range bo:Topic .
+
+bo:hasSubtopic a owl:ObjectProperty ;
+    rdfs:label "has subtopic"@en ;
+    rdfs:comment "A Nave's line nested under this line. Inverse of parentTopic."@en ;
+    bo:chainable true ;
+    rdfs:domain bo:Topic ;
+    rdfs:range bo:Topic .
+
+bo:seeAlso a owl:ObjectProperty ;
+    rdfs:label "see also"@en ;
+    rdfs:comment "A Nave's cross-reference to another topic. A target that matches no topic is kept as raw text in unresolvedTarget instead. These arcs can be cyclic."@en ;
+    bo:chainable true ;
+    rdfs:domain bo:Topic ;
+    rdfs:range bo:Topic .
+
+bo:topicPassage a owl:ObjectProperty ;
+    rdfs:label "topic passage"@en ;
+    rdfs:comment "A passage attached to a Nave's line."@en ;
+    rdfs:domain bo:Topic ;
+    rdfs:range bo:Passage .
+
+bo:relevantTo a owl:ObjectProperty ;
+    rdfs:label "relevant to"@en ;
+    rdfs:comment "An OpenBible topical arc from a search topic to a passage. The score sits on the claim."@en ;
+    rdfs:domain bo:SearchTopic ;
+    rdfs:range bo:Passage .
+
+# Datatype properties
+
+bo:depth a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "depth"@en ;
+    rdfs:comment "The measured nesting depth of a Nave's line. It is not capped at 3."@en ;
+    rdfs:domain bo:Topic ;
+    rdfs:range xsd:integer .
