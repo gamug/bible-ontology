@@ -33,6 +33,7 @@ Calls agreed with the tasks:
 - Parent links are written as `parentOf` only; sibling and partner links are written as the source lists them. The marker `(d?)` is kept as `?`.
 - An `(f)` link to a person, a group or a place and person is a family arc with its marker. A link to a place alone, the founder column, the people living in a place, the area column and the OpenBible name have no property in the ontology, so they are not imported; they are reported.
 - A stray `>` left by the spreadsheet is stripped from a tribe or nation value. Only persons get `memberOfTribe`; the value on a record of type Group is reported.
+- A reference to verse 0, the title of a psalm, is not imported and is reported: 166 in TIPNR, in 101 psalms (owner, 2026-12-21). TVTMS has 63 rows with verse 0, which WI-015 will meet.
 - A name form whose references are all in the Septuagint has no verse to occur in, so it is not imported and is reported. Combined forms keep the original text as the source writes it, including the second Strong's number.
 - Skipped items go to a report file beside the output, which WI-019 will extend.
 
@@ -54,7 +55,7 @@ Calls agreed with the tasks:
 
 ### TASK-049 — Occurrences
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-012
 - **Depends on:** TASK-048
 - **Acceptance criteria:** AC-FR007-01
