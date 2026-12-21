@@ -1,0 +1,7 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:source a bo:Source .
+ex:passage a bo:Passage .
+ex:adam a bo:Person ; bo:parentOf ex:seth .
+ex:seth a bo:Person .

@@ -24,7 +24,7 @@ The shapes mirror the ontology files. The plan is in [`docs/design/shacl-shape-p
 
 ### TASK-030 — Test helper and `core` shapes
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-009
 - **Depends on:** TASK-029
 - **Acceptance criteria:** AC-FR004-01
