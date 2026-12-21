@@ -14,12 +14,12 @@ WI-010 is in progress.
 
 - [ ] **Done** (checked only when every task below is checked)
 
-The ontology and `ontology/shapes/passage.ttl` already define and check passages. This Work Item adds the Python code that every importer will use to create them, and a guard against Bible text. Reading each source's reference syntax stays with its importer (WI-012 to WI-015). The tasks are a proposal until the owner agrees them.
+The ontology and `ontology/shapes/passage.ttl` already define and check passages. This Work Item adds the Python code that every importer will use to create them, and a guard against Bible text. Reading each source's reference syntax stays with its importer (WI-012 to WI-015). The owner agreed the tasks on 2026-12-21.
 
-Open points for the owner:
+Owner decisions (2026-12-21):
 
-1. A reference to several whole chapters has no key form in `adr-008`. Proposal: treat it as a range, such as `GEN.1.1-GEN.3.999`, with `wholeChapter` left false as the shape requires.
-2. Which check guards against Bible text. Proposal: an approved list of the text-valued properties, each with its reason; any other string literal fails. It cannot tell whether an allowed field, such as an AI description, quotes a verse.
+1. A reference to several whole chapters is keyed as a range, such as `GEN.1.1-GEN.3.999`, with `wholeChapter` false.
+2. The Bible-text guard is an approved list of the text-valued properties, each with its reason; any other string literal fails. It does not inspect what an allowed field says.
 
 ### TASK-038 — Passage values in Python
 
@@ -27,7 +27,7 @@ Open points for the owner:
 - **Work Item:** WI-010
 - **Depends on:** TASK-037
 - **Acceptance criteria:** AC-FR005-01
-- **Action:** Write `src/bible_ontology/passage.py`, test first: a passage built from a book code and its endpoints, with ordinals (`adr-007`), the `wholeChapter` flag, the canonical key and IRI (`adr-008`), and book lookup by USFM or per-source code read from `ontology/passage.ttl`. An unmapped code or an impossible range is an error, never a guess.
+- **Action:** Write `src/bible_ontology/passage.py`, test first: a passage built from a book code and its endpoints, with ordinals (`adr-007`), the `wholeChapter` flag, the canonical key and IRI (`adr-008`), and book lookup by USFM code, or by a per-source code read from `ontology/passage.ttl`. Those per-source codes are empty until a conversion verifies them, so this task adds none and tests the lookup with invented ones. An unmapped code or an impossible range is an error, never a guess.
 
 ### TASK-039 — Passage triples
 
@@ -43,4 +43,4 @@ Open points for the owner:
 - **Work Item:** WI-010
 - **Depends on:** TASK-039
 - **Acceptance criteria:** AC-FR005-01
-- **Action:** Add the check chosen under open point 2, test first, run it over the ontology and the generated triples, and close WI-010.
+- **Action:** Add the guard of decision 2, test first, run it over the ontology and the generated triples, and close WI-010.
