@@ -163,7 +163,7 @@ uv run pre-commit run --all-files             # all local gates
  
 ## Project-specific constraints
 
-- ADRs for the RDF reification pattern, IRI scheme, Turtle file layout and size, TIPNR-to-Nave's matching rules, and the AI-description default must be Accepted before ontology Turtle or graph content is written. - bible-ontology-design.md stays a draft until the design audit (FR-002) completes. - Labels are English only; there is no Spanish translation. - The Adventist lens and commentary-derived layers are out of scope until the owner supplies the bibliography and rights are checked, and they must be labelled and switchable. - The Hugging Face dataset id is set by the owner when the release Work Item starts. 
+- ADRs for the RDF reification pattern, IRI scheme, Turtle file layout and size, TIPNR-to-Nave's matching rules, and the AI-description default must be Accepted before ontology Turtle or graph content is written. - bible-ontology-design.md is historical input, superseded by the SPEC, the Accepted ADRs, and the Turtle; where they differ the ADRs govern. - Labels are English only; there is no Spanish translation. - The Adventist lens and commentary-derived layers are out of scope until the owner supplies the bibliography and rights are checked, and they must be labelled and switchable. - The Hugging Face dataset is gamug/bible-ontology-graph (created private on 2026-12-21; the owner makes it public at the first release). 
 
 ## Governance
 
