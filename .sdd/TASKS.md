@@ -192,7 +192,7 @@ Tasks for the product Work Items are decomposed here when each Work Item starts 
 
 ### TASK-020 — Draft the ADRs
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** TASK-018
 - **Acceptance criteria:** AC-FR002-01

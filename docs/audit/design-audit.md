@@ -88,14 +88,17 @@ Recorded on 2026-12-21 from the owner's answers. Each still needs to land in the
 
 ## Summary
 
-33 entries: 6 spec amendments, 1 already settled (DA-011), 1 measurement only (DA-014), 20 needing an ADR, 4 owner decisions recorded (DA-029 to DA-032) and 1 deferred (DA-033). The ADR work groups into seven records, listed with the entries each covers; DA-002 and DA-027 fold into the edge representation record.
+33 entries: 6 spec amendments, 1 already settled (DA-011), 1 measurement only (DA-014), 20 needing an ADR, 4 owner decisions recorded (DA-029 to DA-032) and 1 deferred (DA-033). The ADR work became eight records, drafted as Proposed in `adr.md` on 2026-12-21 (TASK-020): the seven planned records plus `adr-014`, which holds the four owner decisions. DA-002 and DA-027 fold into the edge representation record.
 
-| Working title | Entries | Required by the constitution |
-|---|---|---|
-| Passage model (`Segment`, ranges, versification, books) | DA-006 to DA-010 | no |
-| Entity and topic model (classes, name forms, places, join) | DA-012 to DA-020 | no |
-| Edge representation (reification, markers, backing verses, certainty, axioms, recursion) | DA-021 to DA-025, DA-027 | yes (RDF reification pattern) |
-| IRI scheme (with the book vocabulary) | DA-009 | yes |
-| Turtle file layout and size | none found in the notes; open | yes |
-| TIPNR-to-Nave's matching | DA-016, DA-026 | yes |
-| AI descriptions | DA-028 | yes |
+| Record | Title | Entries | Required by the constitution |
+|---|---|---|---|
+| `adr-007` | Passage model | DA-006 to DA-010 | no |
+| `adr-008` | IRI scheme, namespace, and book vocabulary | DA-009 | yes |
+| `adr-009` | Turtle file layout and size limits | none found in the notes; open | yes |
+| `adr-010` | Edge representation | DA-002, DA-021 to DA-025, DA-027 | yes (RDF reification pattern) |
+| `adr-011` | Entity and topic model | DA-012 to DA-020 | no |
+| `adr-012` | TIPNR-to-Nave's matching | DA-016, DA-026 | yes |
+| `adr-013` | AI descriptions | DA-028 | yes |
+| `adr-014` | Publication conditions for source data | DA-029 to DA-032 | no |
+
+Open for the owner when accepting: the base IRI in `adr-008`, the 50 MB shard cap in `adr-009` (to be confirmed on the first real conversion), and the Hugging Face dataset id.

@@ -187,3 +187,252 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Keeping all content on GitHub conflicts with the owner's decision on size; Git LFS keeps large data in the design repository and adds quota limits.
 - **Traceability**: `FR-018`, `FR-020`, `FR-021`, `UC-004`, `UC-005`
 - **External Docs**: https://huggingface.co/docs/hub/datasets
+
+### `adr-007`: One Passage class with ordinal bounds replaces Segment
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The design's `Segment` (`b`, `c`, `v_from`, `v_to`) cannot express cross-chapter ranges such as TIPNR's `Job.1.3--2.4`, Nave's whole-chapter references (about 1,040), or OpenBible ranges, and a range node and a verse node inside it do not meet by identity (audit entries DA-006, DA-007, DA-008, DA-010). adr-003 already fixes that passages are only book-chapter-verse and that ranges are stored as bounds.
+- **Decision Drivers**:
+  - **Business goal**: every source's references land on one join structure so a person, a topic, and a cross-reference to the same verse can be found together
+  - **Technical constraint**: ranges are stored as from-to bounds (adr-003), and no versification table is available to the graph beyond the TVTMS alignment
+  - **Quality attribute**: containment and overlap must be answerable from the data, not by consumer convention
+- **Considered Options**:
+  1. One `Passage` class whose `from` and `to` are verse endpoints, each with book, chapter, verse and a numeric ordinal; a single verse is a passage with equal bounds, and a whole chapter is a passage whose upper verse is the sentinel 999
+  2. Keep `Segment` and add an end-chapter field
+  3. Explode every range into verse nodes joined by identity
+- **Decision**: Adopt option 1. The ordinal is `book * 1000000 + chapter * 1000 + verse` over the 66-book Protestant canon in the order of the book vocabulary of adr-008, so containment and overlap are comparisons of ordinals and need no chapter-length table. A whole-chapter reference is a passage from verse 1 to verse 999 with a `wholeChapter` flag, so it never depends on a versification. The spine numbering is the English, KJV-style numbering the sources use; each source's verified numbering is recorded in its release metadata, other traditions are linked by TVTMS alignment arcs (adr-003), and the TVTMS version is pinned. This `Passage` is a canonical, version-neutral reference, not a `biblio:Segment`, and the design is amended to say so. The ontology states overlap and containment as a documented comparison on ordinals, not as an OWL axiom.
+- **Consequences (Positive)**: Cross-chapter ranges, whole chapters, single verses and OpenBible ranges share one shape; overlap queries work without exploding ranges; no Bible text is stored.
+- **Consequences (Trade-offs)**: A consumer must compare ordinals to join a verse with a range that covers it; the sentinel 999 is a convention that must be documented and validated by a shape.
+- **Mitigation**: Ship the ordinal rule as a SHACL constraint and as a documented query pattern; record unmapped references at import in the coverage report (`FR-014`) and measure how many fail to map under TVTMS.
+- **Rejected Options**: Adding an end-chapter field to `Segment` still leaves whole-chapter references and containment unsolved; exploding ranges contradicts adr-003 and multiplies nodes and arcs.
+- **Traceability**: `FR-005`, `FR-009`, `FR-013`, `FR-014`, `UC-002`, `UC-003`, `UC-004`; audit entries DA-006, DA-007, DA-008, DA-010
+- **External Docs**: `docs/audit/design-audit.md` section B; `docs/research/stepbible-data.md` section 2; `docs/research/naves-topical-bible.md` section 3
+
+### `adr-008`: IRI scheme, namespace, and book vocabulary
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The constitution requires an Accepted IRI-scheme ADR before Turtle is written. The sources use three book-code conventions (TIPNR `Exo`, Nave's `EXO`, OpenBible `Exod`) and Evangeliza's book numbers are not defined here (audit entry DA-009). No namespace base has been chosen.
+- **Decision Drivers**:
+  - **Business goal**: stable, readable identifiers that outside people can link to
+  - **Technical constraint**: identifiers must be deterministic so that re-running a conversion yields byte-identical Turtle (`FR-016`)
+  - **Quality attribute**: no identifier depends on a Bible version or on a database row number
+- **Considered Options**:
+  1. A project-hosted base on GitHub Pages (`https://gamug.github.io/bible-ontology/`) with `ns#` for ontology terms and `id/<kind>/<key>` for data, and the 66 books keyed by three-letter USFM codes
+  2. A `w3id.org` redirect base
+  3. A `urn:` scheme with no resolution
+- **Decision**: Adopt option 1 as the recommendation, and the owner confirms the base IRI when accepting this record because the documents do not state it. Ontology terms live under `<base>ns#`. Data identifiers are `<base>id/<kind>/<key>`: passages use the canonical key `GEN.1.1` for a verse, `GEN.1.1-GEN.1.3` for a range and `GEN.1` for a chapter; people, groups, places and other names use the source's own stable tag percent-encoded (TIPNR `Abraham@Gen.11.26`); Nave's topics use the normalised heading path; arcs use a hash of source, kind, subject, object and pinned version. The book vocabulary is the 66 USFM codes in canonical order, defined in the ontology with one crosswalk table per source (TIPNR, Nave's, OpenBible); an unmapped code is a reported error, never a guess.
+- **Consequences (Positive)**: Readable, deterministic identifiers and one place where book codes are defined; crosswalks are testable from small invented fixtures.
+- **Consequences (Trade-offs)**: GitHub Pages ties the base to the owner's account name and cannot content-negotiate; changing the base later changes every identifier.
+- **Mitigation**: Keep the base in one configuration value, consider a `w3id.org` redirect later without changing keys, and test the crosswalk for all 66 books against each source.
+- **Rejected Options**: A `w3id.org` base needs a registration the owner has not requested; a `urn:` base is not dereferenceable and does not help people who study the data.
+- **Traceability**: `FR-003`, `FR-006`, `FR-016`, `UC-002`, `UC-003`; audit entry DA-009
+- **External Docs**: `docs/research/README.md` section 4; https://www.w3.org/TR/cooluris/
+
+### `adr-009`: Turtle file layout and size limits
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The constitution requires an Accepted file-layout ADR. The research notes give no size guidance (audit summary: no entry found). The ontology and shapes are small and live in the repository; the graph content is large and lives in a Hugging Face dataset (adr-006).
+- **Decision Drivers**:
+  - **Business goal**: files a person can open, diff and review
+  - **Technical constraint**: byte-identical output on re-run (`FR-016`), `rdflib` serialises in memory, and Hugging Face datasets favour sharded files
+  - **Quality attribute**: a pull request shows readable diffs for the ontology and shapes
+- **Considered Options**:
+  1. Ontology and shapes as a few modular files under `ontology/` and `ontology/shapes/`, one per concern; graph content as sorted Turtle shards per source and per kind in the dataset, each at most 50 MB uncompressed
+  2. One Turtle file for everything
+  3. N-Triples or N-Quads for graph content
+- **Decision**: Adopt option 1. Ontology files: `core.ttl`, `passage.ttl`, `entities.ttl`, `edges.ttl`, `provenance.ttl` and one shapes file per ontology file, each well under 100 KB. Graph shards are named `<source>/<kind>-<NNNN>.ttl`, written in sorted subject order with one fixed prefix block, so a re-run is byte-identical. The 50 MB shard cap is a starting value that is to be confirmed against the first real conversion in WI-009 and amended by a new record if it is wrong. Fixtures are small invented files under `tests/fixtures/`.
+- **Consequences (Positive)**: Reviewable ontology diffs, bounded memory for conversion and validation, and a layout that matches the dataset repository.
+- **Consequences (Trade-offs)**: Sharding adds a manifest to keep consistent and a join across shards when validating the whole graph.
+- **Mitigation**: The release manifest lists every shard with its hash (`FR-018`), and validation reads the shards as one graph before upload (`FR-020`).
+- **Rejected Options**: One file cannot be reviewed or loaded comfortably at this size; N-Triples is less readable for the small ontology files and gives no benefit that sharded Turtle lacks.
+- **Traceability**: `FR-003`, `FR-004`, `FR-015`, `FR-016`, `FR-018`, `FR-020`, `UC-002`, `UC-004`
+- **External Docs**: https://huggingface.co/docs/hub/datasets-adding
+
+### `adr-010`: Edge representation: claim nodes with provenance, markers, and backing passages
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The design uses one `Claim` or `Tie` class but does not say whether an arc is a direct triple, a reified resource, or both, and the constitution requires an Accepted reification ADR. Several design claims also fail against the sources: markers `?`, `d`, `a`, `f` change the relation (an `a` marker means an ancestor, not a parent), most family, subtopic, see-also and geocoding arcs have no backing verse, and the sources hold no certainty scale (audit entries DA-002, DA-021 to DA-025, DA-027).
+- **Decision Drivers**:
+  - **Business goal**: every arc carries its source, pinned version, licence and attribution (`FR-006`) and is traceable to a passage where the source gives one
+  - **Technical constraint**: `rdflib` and pySHACL (adr-002) validate plain RDF and SHACL; RDF-star is not part of OWL 2
+  - **Quality attribute**: the graph states what each source says and never more; no inference and no `owl:sameAs`
+- **Considered Options**:
+  1. A `Claim` node per arc (subject, predicate, object, source, pinned version, licence, attribution, signal, backing passages), plus a direct shortcut triple for the relations a consumer traverses, with a shape that every shortcut has a claim
+  2. `rdf:Statement` reification
+  3. RDF-star or named graphs per arc
+  4. Direct triples only, provenance at file level
+- **Decision**: Adopt option 1. A `Claim` node is the record of an arc; the shortcut triple is a convenience generated from it and is validated against it. Markers and signals are stored as separate typed properties and never converted into one another: the family marker (`?`, `d`, `a`, `f`), the OpenBible vote count, and the topical score stay as the source gives them. Marker `a` maps to a distinct `ancestorOf` relation rather than `parentOf`, and `d` and `f` are claim qualifiers (`descentKind`); markers attach only where the source attests them. Backing: a claim lists `backedBy` passages (adr-007) where the source gives them and carries `noVerseInSource true` otherwise; verses are never synthesised. `Tie` is dropped. OWL axioms (inverse, symmetric) are descriptive, no reasoner runs, and checks are closed-world SHACL; reciprocity of parent and offspring lists is measured and unreciprocated pairs are reported, not repaired. The recursion allow-list of the design is recorded as an annotation on each property (`chainable`, `suggestedMaxDepth`); enforcement belongs to the consumer, and the relational schema and Spanish verse rendering are removed from the design as consumer concerns.
+- **Consequences (Positive)**: Uniform provenance, honest handling of markers and missing verses, and plain RDF that the chosen tools validate.
+- **Consequences (Trade-offs)**: More triples (a claim and a shortcut per arc) and a rule that keeps them consistent.
+- **Mitigation**: A shape enforces shortcut-claim consistency, the conversion writes both from one record, and the shortcut can be dropped from the published shards if size becomes a problem (a new record then).
+- **Rejected Options**: `rdf:Statement` costs the same triples with weaker typing; RDF-star is not supported by the chosen validation stack; direct triples alone cannot carry per-arc provenance, and file-level provenance fails `FR-006`.
+- **Traceability**: `FR-006`, `FR-007`, `FR-008`, `FR-009`, `FR-011`, `FR-012`, `FR-014`, `UC-003`; audit entries DA-002, DA-021 to DA-025, DA-027
+- **External Docs**: `docs/audit/design-audit.md` section D; `docs/research/stepbible-data.md` section 3; https://www.w3.org/TR/rdf11-mt/
+
+### `adr-011`: Entity and topic model: classes, name forms, topics, and places
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The design's classes and counts do not match the sources: `Group` is a value of TIPNR `Type`, ten `PLACE+PERSON` hybrids and eleven `EXCLUDED OTHER` records have no rule, Nave's has 29,006 lines (not 5,319 headings) with verses attached to lines, 1,327 `see` targets do not resolve, and TIPNR places and geocoding places do not join one to one (audit entries DA-012 to DA-020).
+- **Decision Drivers**:
+  - **Business goal**: every source record is represented or reported (`FR-014`)
+  - **Technical constraint**: counts in the notes disagree and are not normative; the real files are measured at import
+  - **Quality attribute**: the model fits the sources instead of forcing them into the design's classes
+- **Considered Options**:
+  1. Classes `Person`, `Group`, `Place` and `OtherName` with no disjointness between `Person` and `Place`; each Nave's line is a `Topic` node with a `parentTopic` arc; a `NameForm` node per original-language form; a `Location` node per place coordinate
+  2. The design's classes as written
+  3. One generic `Entity` class with a type property
+- **Decision**: Adopt option 1. TIPNR categories map to classes from the real file, with `Group` defined by the measured `Type` value and tribe or nation kept as a relation of a person. `PLACE+PERSON` hybrids are typed as both classes, which is why no disjointness axiom is declared. `EXCLUDED OTHER` records are imported with an `excluded` flag and are never dropped silently. Every Nave's line is a `Topic` node with its depth measured and recorded, verses attach to the line that carries them, and `see` arcs target topic nodes with an explicit `unresolved` state for the targets that match nothing (rule in adr-012). OpenBible search topics are a separate `SearchTopic` class labelled "what people search for", with `score` only on the arc, and all topics are imported with no filter (owner decision, 2026-12-21). A name form is a node holding its original-language text, translated name and dStrong, and its occurrences hang from it. TIPNR `Description` is imported under adr-013, the template `#` summary sentence is not imported because it is derived from structured fields. A `Location` is its own node with a confidence, a place may have several, and no precedence between geocoding and TIPNR coordinates is asserted: both are kept with their source. The TIPNR-to-geocoding join is a lookup on the TIPNR tag with an unmatched state on both sides and a join-coverage figure in the report.
+- **Consequences (Positive)**: Nothing in the sources is dropped for not fitting a class; the model can be checked against measured counts.
+- **Consequences (Trade-offs)**: More nodes than the design (topics per line, name forms, locations) and a consumer that wants one coordinate must choose a precedence.
+- **Mitigation**: The coverage report lists measured counts per class and every excluded, unresolved and unmatched record, and the measured counts replace the design's figures.
+- **Rejected Options**: The design's classes fail on hybrids, topic lines and the join; a single generic class loses the shapes that constrain each kind (`FR-004`).
+- **Traceability**: `FR-004`, `FR-007`, `FR-008`, `FR-010`, `FR-011`, `FR-014`, `UC-003`; audit entries DA-012 to DA-020
+- **External Docs**: `docs/audit/design-audit.md` section C; `docs/research/stepbible-data.md`; `docs/research/naves-topical-bible.md`; `docs/research/openbible-info.md`
+
+### `adr-012`: TIPNR-to-Nave's matching rules
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The design links Nave's headings to TIPNR by normalised name matching without an edge for it. Several TIPNR individuals share one English name, Nave's uses aliases ("Also called ABRAM"), and the Bible Ontology forbids treating a match as identity. The constitution requires an Accepted matching ADR (audit entries DA-016, DA-026).
+- **Decision Drivers**:
+  - **Business goal**: a student can move from a topic to the people it names without false identity claims
+  - **Technical constraint**: `FR-012` forbids `owl:sameAs` and requires a labelled name-match arc
+  - **Quality attribute**: matching is deterministic and every non-match is reported
+- **Considered Options**:
+  1. Deterministic normalised exact match on the English label (case-folded, diacritics removed, leading article removed), plus Nave's aliases, with one `NameMatch` claim per candidate and an `ambiguous` state
+  2. Fuzzy or phonetic matching
+  3. Manual curation of every match
+- **Decision**: Adopt option 1. A match is a `NameMatch` claim (adr-010) between a Nave's `Topic` and a TIPNR `Person`, `Group`, `Place` or `OtherName`, with `method` (`exact-normalised` or `alias`) and `candidateCount`. One candidate gives a claim with `ambiguous false`; several give one claim per candidate, each with `ambiguous true`; none gives no arc and a line in the report. Only topics at the first level of Nave's are matched. Verse overlap between a topic and a candidate may be recorded as supporting evidence but is never used to choose. The same normalisation resolves `see` targets (adr-011). No `owl:sameAs`, `skos:exactMatch` or any identity property is ever written.
+- **Consequences (Positive)**: Predictable, auditable matching and no false identity; ambiguity is visible instead of hidden.
+- **Consequences (Trade-offs)**: Lower recall than fuzzy matching and some real identities stay unlinked.
+- **Mitigation**: The report lists unmatched and ambiguous names with counts; a later record can add a reviewed override table without changing this rule.
+- **Rejected Options**: Fuzzy matching creates unreviewable false links; manual curation of thousands of names is outside the repository's scope.
+- **Traceability**: `FR-008`, `FR-012`, `FR-014`, `UC-004`; audit entries DA-016, DA-026
+- **External Docs**: `docs/research/README.md` section 5; `docs/research/bible-ontology.md` section 8
+
+### `adr-013`: AI-written descriptions are separate, labelled, and carry no display default
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: TIPNR descriptions are AI-written text that the owner keeps, labelled (Decision 2 in `docs/research/README.md`). The design leaves "enabled by default or opt-in" open, and the constitution requires an Accepted AI-description ADR. A default display is a presentation choice of the consumer (audit entry DA-028).
+- **Decision Drivers**:
+  - **Business goal**: readers and consumers can tell AI text from curated data and can remove it
+  - **Technical constraint**: removing the descriptions must not change any arc (`FR-017`)
+  - **Quality attribute**: provenance names the model and the date
+- **Considered Options**:
+  1. A separate `AiDescription` node per description in its own shard, marked `aiGenerated true` with model and date, linked to the entity by one property that no other arc depends on; no display default in the ontology
+  2. Keep descriptions as a plain property of the entity
+  3. Do not import descriptions
+- **Decision**: Adopt option 1. The AI descriptions are published in their own shard so they can be removed without touching any arc, and every description records its model and generation date (taken from the TIPNR header when the source states them, otherwise marked `unknown`). The ontology sets no default for displaying them: the release metadata recommends that a consumer show them only when labelled, and the choice belongs to the consumer.
+- **Consequences (Positive)**: Clean separation, clear labelling and one-step removal.
+- **Consequences (Trade-offs)**: One more class and shard, and a consumer that ignores the label can still present the text as curated.
+- **Mitigation**: A shape requires `aiGenerated`, model and date on every description, and the release manifest lists the shard as AI-written.
+- **Rejected Options**: A plain property mixes AI text with curated data; dropping the descriptions discards content the owner decided to keep.
+- **Traceability**: `FR-017`, `UC-003`; audit entry DA-028
+- **External Docs**: `docs/research/README.md` section 3 (Decision 2); `docs/research/stepbible-data.md` section 5
+
+### `adr-014`: Publication conditions for source data: geocoding, TIPNR, Nave's patch, and topical Bible
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-21
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Four owner decisions of 2026-12-21 (audit entries DA-029 to DA-032) change how data is imported and published. They follow evidence from the STEPBible README and the TIPNR header (CC BY 4.0, credit and change record, a request not to post copies of the raw file) and from the geocoding readme (CC BY 4.0 data with OpenStreetMap-derived parts under ODbL 1.0). This record is not legal advice.
+- **Decision Drivers**:
+  - **Business goal**: publish a public dataset that respects each source's terms
+  - **Technical constraint**: adr-005 licenses the ontology and graph content under CC BY 4.0, which cannot absorb share-alike data
+  - **Quality attribute**: every arc is attributable and every accepted risk is recorded
+- **Considered Options**:
+  1. Import only licence-compatible fields, attribute every arc, keep raw files out, keep a references-only Nave's patch, and import the topical Bible unfiltered and labelled
+  2. Amend adr-005 to ODbL for the geocoding part
+  3. Exclude geocoding, the patch and the topical Bible
+- **Decision**: Adopt option 1 as the owner decided. (1) Geocoding: import only place coordinates, confidence, Wikidata and TIPNR identifiers, no geometry or images; the importer inspects each value's source and refuses any value marked OpenStreetMap, so adr-005 stands. (2) TIPNR: published as transformed graph content with every arc carrying credit to STEP Bible (www.STEPBible.org), a link to the source repository, the pinned commit and a change note; the raw file is never posted; the header's request is recorded as an accepted risk under `RSK-002`. (3) The Nave's patch holds references only, no prose, is committed as a small data file, and is treated as a correction to the source rather than a raw source file. (4) The topical Bible is imported in full, labelled "what people search for", with no filter; the public dataset therefore carries the source's unmoderated topics.
+- **Consequences (Positive)**: A public graph that follows each source's published terms, a stable licence, and decisions recorded in one place.
+- **Consequences (Trade-offs)**: Less geographic detail than the source holds; a public dataset that contains unmoderated search topics; a reading of the terms that the sources' authors have not confirmed.
+- **Mitigation**: Record each accepted risk in the release manifest (`FR-018`), keep the importer's OSM check under test with invented fixtures, and ask the authors for written confirmation if the situation changes (`RSK-002`).
+- **Rejected Options**: Amending adr-005 would make the whole dataset share-alike for one slice; excluding the slices discards content the owner wants.
+- **Traceability**: `FR-006`, `FR-008`, `FR-010`, `FR-011`, `FR-018`, `FR-020`, `UC-003`, `UC-004`, `RSK-002`; audit entries DA-029 to DA-032
+- **External Docs**: https://github.com/STEPBible/STEPBible-Data; https://github.com/openbibleinfo/Bible-Geocoding-Data; `docs/audit/design-audit.md` section E
