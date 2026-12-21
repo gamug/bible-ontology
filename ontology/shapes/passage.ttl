@@ -161,3 +161,19 @@ bos:alignmentPredicate a sh:PropertyShape ;
 bos:AlignmentClaim a sh:NodeShape ;
     sh:targetClass bo:AlignmentClaim ;
     sh:property bos:alignmentSubject , bos:alignmentObject , bos:alignmentPredicate .
+
+# One book per code and per order, or two books would share ordinals.
+
+bos:BookCodeUnique a sh:NodeShape ;
+    sh:targetObjectsOf bo:usfmCode ;
+    sh:property bos:oneBookPerCode .
+
+bos:oneBookPerCode a sh:PropertyShape ;
+    sh:path [ sh:inversePath bo:usfmCode ] ; sh:maxCount 1 .
+
+bos:BookOrderUnique a sh:NodeShape ;
+    sh:targetObjectsOf bo:bookOrder ;
+    sh:property bos:oneBookPerOrder .
+
+bos:oneBookPerOrder a sh:PropertyShape ;
+    sh:path [ sh:inversePath bo:bookOrder ] ; sh:maxCount 1 .

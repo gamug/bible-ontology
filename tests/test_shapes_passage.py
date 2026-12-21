@@ -7,7 +7,8 @@ from shacl_helper import findings
 VIOLATION = "Violation"
 
 # Each fixture breaks one rule; the value is exactly what must be reported. A fixture with two
-# values or a text value also breaks the rules that compare them.
+# values or a text value also breaks the rules that compare them, and an extra book
+# necessarily repeats a code or an order.
 CASES = {
     "conforming": set(),
     "missing-book": {("book", VIOLATION)},
@@ -52,17 +53,17 @@ CASES = {
     "alignment-subject-not-passage": {("alignmentSubject", VIOLATION)},
     "alignment-object-not-passage": {("alignmentObject", VIOLATION)},
     "alignment-wrong-predicate": {("alignmentPredicate", VIOLATION)},
-    "bad-code": {("usfmCode", VIOLATION)},
-    "missing-code": {("usfmCode", VIOLATION)},
-    "two-codes": {("usfmCode", VIOLATION)},
-    "missing-order": {("bookOrder", VIOLATION)},
-    "two-orders": {("bookOrder", VIOLATION)},
-    "order-zero": {("bookOrder", VIOLATION)},
-    "order-67": {("bookOrder", VIOLATION)},
-    "text-order": {("bookOrder", VIOLATION)},
+    "bad-code": {("oneBookPerOrder", VIOLATION), ("usfmCode", VIOLATION)},
+    "missing-code": {("oneBookPerOrder", VIOLATION), ("usfmCode", VIOLATION)},
+    "two-codes": {("oneBookPerCode", VIOLATION), ("oneBookPerOrder", VIOLATION), ("usfmCode", VIOLATION)},
+    "missing-order": {("bookOrder", VIOLATION), ("oneBookPerCode", VIOLATION)},
+    "two-orders": {("bookOrder", VIOLATION), ("oneBookPerCode", VIOLATION), ("oneBookPerOrder", VIOLATION)},
+    "order-zero": {("bookOrder", VIOLATION), ("oneBookPerCode", VIOLATION)},
+    "order-67": {("bookOrder", VIOLATION), ("oneBookPerCode", VIOLATION)},
+    "text-order": {("bookOrder", VIOLATION), ("oneBookPerCode", VIOLATION)},
     "undeclared-book-property": {("Book", VIOLATION)},
-    "untyped-book": {("BookTyped", VIOLATION)},
-    "untyped-bookOrder": {("BookTyped", VIOLATION)},
+    "untyped-book": {("BookTyped", VIOLATION), ("oneBookPerCode", VIOLATION)},
+    "untyped-bookOrder": {("BookTyped", VIOLATION), ("oneBookPerOrder", VIOLATION)},
     "untyped-tipnrBookCode": {("BookTyped", VIOLATION)},
     "untyped-naveBookCode": {("BookTyped", VIOLATION)},
     "untyped-openbibleBookCode": {("BookTyped", VIOLATION)},
@@ -77,7 +78,9 @@ CASES = {
     "decimal-fromVerse": {("fromVerse", VIOLATION)},
     "decimal-toChapter": {("toChapter", VIOLATION)},
     "decimal-toVerse": {("toVerse", VIOLATION)},
-    "decimal-order": {("bookOrder", VIOLATION)},
+    "decimal-order": {("bookOrder", VIOLATION), ("oneBookPerCode", VIOLATION)},
+    "duplicate-code": {("oneBookPerCode", VIOLATION), ("bookOrder", VIOLATION)},
+    "duplicate-order": {("oneBookPerOrder", VIOLATION), ("usfmCode", VIOLATION)},
 }
 
 
