@@ -79,7 +79,10 @@ class OccurrenceTest(unittest.TestCase):
     def test_a_psalm_title_at_verse_zero_is_reported_and_not_written(self):
         """Owner decision, 2026-12-21: verse 0 is skipped and reported (adr-007 allows verses 1 to 999)."""
         _, kinds, problems = build(with_refs("Psa.3.0; Psa.3.1"))
-        self.assertEqual([p.text for p in problems], ["Psa.3.0"])
+        self.assertEqual(
+            [(p.text, p.reason) for p in problems],
+            [("Psa.3.0", "verse 0 (a psalm title) is outside the passage model")],
+        )
         found = set(kinds["occurrence"].objects(None, BO.occursIn))
         self.assertEqual(found, {verse("PSA.3.1")})
 

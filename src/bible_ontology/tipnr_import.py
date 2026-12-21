@@ -112,6 +112,10 @@ def add_occurrences(parsed: Parsed, source: Source, kinds: MutableMapping[str, G
     books, problems = ontology_books(), []
     for record, form, form_iri in _importable(parsed)[0]:
         for ref in form.refs:
+            if ref.verse == 0:
+                reason = "verse 0 (a psalm title) is outside the passage model"
+                problems.append(Problem(form.line, record.tag, reason, f"{ref.book}.{ref.chapter}.0"))
+                continue
             try:
                 verse = Passage(books.by_source("tipnr", ref.book), ref.chapter, ref.verse, ref.chapter, ref.verse)
             except PassageError as error:
