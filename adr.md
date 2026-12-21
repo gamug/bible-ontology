@@ -468,3 +468,33 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Editing an Accepted record in place hides the change; folding the topic classes into `entities.ttl` would undo a layout the owner approved.
 - **Traceability**: `FR-003`, `FR-004`, `UC-002`; amends `adr-009`
 - **External Docs**: `docs/design/ontology-terms.md`
+
+### `adr-016`: Build `bible_ontology` as a package with `uv_build`
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-21
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `bible_ontology` could be imported only under `pytest`, which put `src/` on its path, so no conversion script could be run. `adr-001` fixes Python 3.12 with `uv` on the host.
+- **Decision Drivers**:
+  - **Business goal**: a maintainer can run a conversion with one command
+  - **Technical constraint**: `uv` manages the project and its lockfile (`adr-001`)
+  - **Quality attribute**: every entry point imports the code the same way
+- **Considered Options**:
+  1. Make the project an installable package built by `uv_build`, run with `uv run`
+  2. A launcher script that adds `src/` to the path
+- **Decision**: Adopt option 1, as the owner chose on 2026-12-21. `uv sync` installs the package in editable mode.
+- **Consequences (Positive)**: Scripts and tests import the same installed package, with no path setting.
+- **Consequences (Trade-offs)**: A new build dependency. The code reads `ontology/` from the checkout, so it runs from an editable install and not from a built wheel; no wheel is published.
+- **Mitigation**: Bound the `uv_build` version in `pyproject.toml`, and keep a test that imports the package in a fresh interpreter.
+- **Rejected Options**: A launcher script avoids the dependency but every entry point would have to go through it.
+- **Traceability**: `FR-006`, `UC-003`; TASK-041
+- **External Docs**: https://docs.astral.sh/uv/concepts/build-backend/
