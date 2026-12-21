@@ -31,7 +31,7 @@ Owner decisions (2026-12-21):
 
 ### TASK-039 — Passage triples
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-010
 - **Depends on:** TASK-038
 - **Acceptance criteria:** AC-FR005-01
