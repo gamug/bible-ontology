@@ -93,7 +93,7 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Mitigation**: TVTMS alignment ships as graph content; testing against a consumer's Bible files stays the consumer's gate.
 - **Rejected Options**: Embedding text adds licence and size problems; a Spanish normalisation is lossy and needs files this repository does not hold.
 - **Traceability**: `FR-005`, `FR-013`, `UC-005`
-- **External Docs**: `bible-ontology-design.md` section 4.2 and `ontology/stepbible-data.md`
+- **External Docs**: `bible-ontology-design.md` section 4.2 and `docs/research/stepbible-data.md`
 
 ### `adr-004`: Conversion scripts live here and raw sources are fetched at pinned versions
 
@@ -124,7 +124,7 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Mitigation**: Pin commits or file hashes and fail without output when a pin is unavailable (`UC-003-EX2`).
 - **Rejected Options**: External scripts split the evidence from the content; hand authoring cannot scale to tens of thousands of arcs.
 - **Traceability**: `FR-006`, `FR-014`, `FR-016`, `UC-003`
-- **External Docs**: `ontology/README.md` section 4
+- **External Docs**: `docs/research/README.md` section 4
 
 ### `adr-005`: Scripts under MIT, ontology and graph content under CC BY 4.0
 
@@ -140,7 +140,7 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Deprecation reason**: N/A
 - **Supersedes**: N/A
 - **Superseded By**: N/A
-- **Context**: The repository is public. The graph is derived from sources declared CC BY 4.0 or CC BY, and the owner accepted their declared licences (Decision 8 in `ontology/README.md`).
+- **Context**: The repository is public. The graph is derived from sources declared CC BY 4.0 or CC BY, and the owner accepted their declared licences (Decision 8 in `docs/research/README.md`).
 - **Decision Drivers**:
   - **Business goal**: open and reusable knowledge
   - **Technical constraint**: attribution duties of the sources
@@ -155,7 +155,7 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Mitigation**: Record the accepted risks in the `meta` records and revisit them before any commercial use.
 - **Rejected Options**: MIT for data does not carry the attribution duties; CC BY for code is unusual for software.
 - **Traceability**: `FR-018`, `UC-004`, `UC-005`
-- **External Docs**: `ontology/README.md` section 2, decision 8
+- **External Docs**: `docs/research/README.md` section 2, decision 8
 
 ### `adr-006`: Graph content lives in a Hugging Face dataset repository, published from CI
 

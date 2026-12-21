@@ -184,7 +184,7 @@ Tasks for the product Work Items are decomposed here when each Work Item starts 
 
 ### TASK-019 — Move the research notes and re-approve PRODUCT.md
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** TASK-018
 - **Acceptance criteria:** AC-FR002-01

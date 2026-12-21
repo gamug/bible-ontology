@@ -94,7 +94,7 @@ Each product requirement from `docs/PRODUCT.md` has one Work Item, ordered verti
 
 First task of this Work Item: move the research notes from `ontology/` to `docs/research/` (owner decision, 2026-12-21; `ontology/` becomes the home of the Turtle ontology), update every reference to them including `docs/PRODUCT.md`, and have the owner re-approve `docs/PRODUCT.md`, which keeps `First approved on`.
 
-Implement FR-002: WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `ontology/` notes with its resolution as an accepted ADR or an amended specification.
+Implement FR-002: WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `docs/research/` notes with its resolution as an accepted ADR or an amended specification.
 
 **Exit criteria:** AC-FR002-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
 

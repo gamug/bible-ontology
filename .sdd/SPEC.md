@@ -17,7 +17,7 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 ### FR-002 — Design audit
 
 - **EARS pattern:** Event-Driven
-- **Statement:** WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `ontology/` notes with its resolution as an accepted ADR or an amended specification.
+- **Statement:** WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `docs/research/` notes with its resolution as an accepted ADR or an amended specification.
 - **Priority:** Must Have
 - **Traceability:** UC-001 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR002-01
@@ -266,7 +266,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
   SCENARIO: Design audit
     GIVEN the repository state this requirement applies to
     WHEN the Work Item WI-007 is complete
-    THEN wHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `ontology/` notes with its resolution as an accepted ADR or an amended specification.
+    THEN wHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `docs/research/` notes with its resolution as an accepted ADR or an amended specification.
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
