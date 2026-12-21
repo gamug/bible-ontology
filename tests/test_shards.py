@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from rdflib import RDF, BNode, Graph, Literal, Namespace, URIRef
 
@@ -100,6 +101,20 @@ class ShardTest(unittest.TestCase):
                 write_shards(self.out, "demo", kinds, limit=limit)
             self.assertEqual(self.files(), before)
             self.assertNotIn("invented words", str(raised.exception))
+
+    def test_a_failed_swap_keeps_the_old_output(self):
+        write_shards(self.out, "demo", {"person": people(3)})
+        before = self.files()
+        rename = Path.rename
+
+        def fail_for_the_new_folder(path, target):
+            if path.name == "demo.partial":
+                raise OSError("locked")
+            return rename(path, target)
+
+        with patch.object(Path, "rename", fail_for_the_new_folder), self.assertRaises(OSError):
+            write_shards(self.out, "demo", {"person": people(1)})
+        self.assertEqual({name: c for name, c in self.files().items() if name.startswith("demo/")}, before)
 
     def test_a_folder_holding_anything_else_is_left_alone(self):
         (self.out / "demo").mkdir()

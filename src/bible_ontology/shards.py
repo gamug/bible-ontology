@@ -87,7 +87,15 @@ def write_shards(out: Path, source: str, kinds: Mapping[str, Graph], limit: int 
     partial.mkdir(parents=True)
     for name, content in files.items():
         (partial / name).write_bytes(content)
+    previous = out / f"{source}.previous"
+    shutil.rmtree(previous, ignore_errors=True)
     if target.exists():
-        shutil.rmtree(target)
-    partial.rename(target)
+        target.rename(previous)
+    try:
+        partial.rename(target)
+    except OSError:
+        if previous.exists():
+            previous.rename(target)
+        raise
+    shutil.rmtree(previous, ignore_errors=True)
     return [target / name for name in files]
