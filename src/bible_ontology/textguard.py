@@ -4,9 +4,9 @@ The guard limits where text can be, not what an approved field says. It reads tr
 comments are outside it.
 """
 
-from rdflib import OWL, RDF, RDFS, XSD, Graph, Literal, URIRef
+from rdflib import OWL, RDFS, XSD, Graph, Literal, URIRef
 
-from bible_ontology.passage import BASE, BO
+from bible_ontology.passage import BO
 
 APPROVED: dict[URIRef, str] = {
     BO[name]: reason
@@ -39,26 +39,23 @@ APPROVED: dict[URIRef, str] = {
     }.items()
 }
 
-# The vocabulary describes itself: its terms and ontology headers, and the book names.
+# How the ontology files describe their terms and books. Graph content never needs these.
 _DESCRIBING = {RDFS.label, RDFS.comment, OWL.versionInfo}
 _TYPED = {XSD.integer, XSD.decimal, XSD.boolean, XSD.date}
 
 
-def _describes_vocabulary(graph: Graph, subject, predicate) -> bool:
-    if predicate == RDFS.label and str(subject).startswith(f"{BASE}id/book/"):
-        return True
-    return predicate in _DESCRIBING and (str(subject).startswith(str(BO)) or (subject, RDF.type, OWL.Ontology) in graph)
+def unapproved_text(graph: Graph, vocabulary: bool = False) -> list[tuple]:
+    """Return (subject, predicate) for every string outside the approved places, never the string.
 
-
-def unapproved_text(graph: Graph) -> list[tuple]:
-    """Return (subject, predicate) for every string outside the approved places, never the string."""
+    Pass `vocabulary=True` only for the ontology files, which also label and comment their terms.
+    """
+    allowed = set(APPROVED) | (_DESCRIBING if vocabulary else set())
     return sorted(
         {
             (subject, predicate)
             for subject, predicate, value in graph
             if isinstance(value, Literal)
             and (value.datatype not in _TYPED or value.ill_typed)
-            and predicate not in APPROVED
-            and not _describes_vocabulary(graph, subject, predicate)
+            and predicate not in allowed
         }
     )
