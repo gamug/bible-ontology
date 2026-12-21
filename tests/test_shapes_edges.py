@@ -76,6 +76,11 @@ CASES = {
     "ambiguous-on-plain-claim": {("NameMatchTyped", VIOLATION)},
     "candidateCount-on-plain-claim": {("NameMatchTyped", VIOLATION)},
     "nameMatchTarget-on-plain-claim": {("NameMatchTyped", VIOLATION)},
+    "chainable-not-boolean": {("chainable", VIOLATION)},
+    "two-chainable": {("chainable", VIOLATION)},
+    "two-depth-limits": {("suggestedMaxDepth", VIOLATION)},
+    "depth-limit-zero": {("suggestedMaxDepth", VIOLATION)},
+    "depth-limit-not-integer": {("suggestedMaxDepth", VIOLATION)},
 }
 
 

@@ -1,0 +1,50 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix book: <https://gamug.github.io/bible-ontology/id/book/> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:src a bo:Source ; bo:sourceName "Invented" ; bo:pinnedVersion "1" ; bo:licence "CC BY 4.0" ; bo:attribution "Invented" .
+ex:p1 a bo:Passage ; bo:book book:GEN ; bo:fromChapter 1 ; bo:fromVerse 1 ; bo:toChapter 1 ; bo:toVerse 2 ; bo:fromOrdinal 1001001 ; bo:toOrdinal 1001002 .
+ex:p2 a bo:Passage ; bo:book book:GEN ; bo:fromChapter 2 ; bo:fromVerse 1 ; bo:toChapter 2 ; bo:toVerse 2 ; bo:fromOrdinal 1002001 ; bo:toOrdinal 1002002 .
+ex:adam a bo:Person ; bo:sourceTag "T0" ; bo:labelEn "adam" .
+ex:seth a bo:Person ; bo:sourceTag "T1" ; bo:labelEn "seth" .
+ex:tribe a bo:Group ; bo:sourceTag "T2" ; bo:labelEn "tribe" .
+ex:eden a bo:Place ; bo:sourceTag "T3" ; bo:labelEn "eden" .
+ex:thing a bo:OtherName ; bo:sourceTag "T4" ; bo:labelEn "thing" .
+ex:adam bo:hasForm ex:form .
+ex:form a bo:NameForm ; bo:originalText "x" ; bo:occursIn ex:p1 ; bo:formOf ex:adam .
+ex:loc a bo:Location ; bo:latitude 1.0 ; bo:longitude 2.0 ; bo:confidence 500.0 ; bo:wikidataId "Q1" ; bo:source ex:src .
+ex:ai a bo:AiDescription ; bo:aiGenerated true ; bo:aiField "Brief" ; bo:aiModel "unknown" ; bo:generatedOn "unknown" ; bo:descriptionText "Invented." ; bo:describes ex:adam .
+ex:head a bo:Topic ; bo:sourceTag "N1" ; bo:labelEn "Head" ; bo:depth 1 .
+ex:sub a bo:Topic ; bo:sourceTag "N2" ; bo:labelEn "Sub" ; bo:depth 2 .
+ex:search a bo:SearchTopic ; bo:labelEn "search" .
+ex:adam bo:parentOf ex:seth .
+ex:c1 a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:parentOf ; bo:claimObject ex:seth ; bo:source ex:src ; bo:noVerseInSource true ; bo:marker "?" .
+ex:seth bo:childOf ex:adam .
+ex:c2 a bo:Claim ; bo:claimSubject ex:seth ; bo:claimPredicate bo:childOf ; bo:claimObject ex:adam ; bo:source ex:src ; bo:noVerseInSource true .
+ex:adam bo:siblingOf ex:seth .
+ex:c3 a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:siblingOf ; bo:claimObject ex:seth ; bo:source ex:src ; bo:noVerseInSource true .
+ex:adam bo:partnerOf ex:seth .
+ex:c4 a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:partnerOf ; bo:claimObject ex:seth ; bo:source ex:src ; bo:noVerseInSource true .
+ex:adam bo:ancestorOf ex:seth .
+ex:c5 a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:ancestorOf ; bo:claimObject ex:seth ; bo:source ex:src ; bo:noVerseInSource true .
+ex:seth bo:descendantOf ex:adam .
+ex:c6 a bo:Claim ; bo:claimSubject ex:seth ; bo:claimPredicate bo:descendantOf ; bo:claimObject ex:adam ; bo:source ex:src ; bo:noVerseInSource true .
+ex:adam bo:memberOfTribe ex:tribe .
+ex:c7 a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:memberOfTribe ; bo:claimObject ex:tribe ; bo:source ex:src ; bo:noVerseInSource true .
+ex:eden bo:hasLocation ex:loc .
+ex:c8 a bo:Claim ; bo:claimSubject ex:eden ; bo:claimPredicate bo:hasLocation ; bo:claimObject ex:loc ; bo:source ex:src ; bo:noVerseInSource true .
+ex:p1 bo:crossReference ex:p2 .
+ex:c9 a bo:Claim ; bo:claimSubject ex:p1 ; bo:claimPredicate bo:crossReference ; bo:claimObject ex:p2 ; bo:source ex:src ; bo:noVerseInSource true ; bo:votes 10 .
+ex:p1 bo:alignsTo ex:p2 .
+ex:c10 a bo:AlignmentClaim ; bo:claimSubject ex:p1 ; bo:claimPredicate bo:alignsTo ; bo:claimObject ex:p2 ; bo:source ex:src ; bo:noVerseInSource true .
+ex:sub bo:parentTopic ex:head .
+ex:c11 a bo:Claim ; bo:claimSubject ex:sub ; bo:claimPredicate bo:parentTopic ; bo:claimObject ex:head ; bo:source ex:src ; bo:noVerseInSource true .
+ex:head bo:hasSubtopic ex:sub .
+ex:c12 a bo:Claim ; bo:claimSubject ex:head ; bo:claimPredicate bo:hasSubtopic ; bo:claimObject ex:sub ; bo:source ex:src ; bo:noVerseInSource true .
+ex:sub bo:seeAlso ex:head .
+ex:c13 a bo:Claim ; bo:claimSubject ex:sub ; bo:claimPredicate bo:seeAlso ; bo:claimObject ex:head ; bo:source ex:src ; bo:noVerseInSource true .
+ex:head bo:topicPassage ex:p1 .
+ex:c14 a bo:Claim ; bo:claimSubject ex:head ; bo:claimPredicate bo:topicPassage ; bo:claimObject ex:p1 ; bo:source ex:src ; bo:noVerseInSource true .
+ex:search bo:relevantTo ex:p1 .
+ex:c15 a bo:Claim ; bo:claimSubject ex:search ; bo:claimPredicate bo:relevantTo ; bo:claimObject ex:p1 ; bo:source ex:src ; bo:noVerseInSource true ; bo:score 1.5 .
+ex:match a bo:NameMatch ; bo:claimSubject ex:head ; bo:method "alias" ; bo:ambiguous false ; bo:candidateCount 1 ; bo:nameMatchTarget ex:adam ; bo:source ex:src ; bo:noVerseInSource true .
