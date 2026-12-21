@@ -12,6 +12,8 @@ ex:eden a bo:Place ; bo:sourceTag "T3" ; bo:labelEn "eden" .
 ex:thing a bo:OtherName ; bo:sourceTag "T4" ; bo:labelEn "thing" .
 ex:adam bo:hasForm ex:form .
 ex:form a bo:NameForm ; bo:originalText "x" ; bo:occursIn ex:p1 ; bo:formOf ex:adam .
+ex:c16 a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:hasForm ; bo:claimObject ex:form ; bo:source ex:src ; bo:noVerseInSource true .
+ex:c17 a bo:Claim ; bo:claimSubject ex:form ; bo:claimPredicate bo:occursIn ; bo:claimObject ex:p1 ; bo:source ex:src ; bo:backedBy ex:p1 .
 ex:loc a bo:Location ; bo:latitude 1.0 ; bo:longitude 2.0 ; bo:confidence 500.0 ; bo:wikidataId "Q1" ; bo:source ex:src .
 ex:ai a bo:AiDescription ; bo:aiGenerated true ; bo:aiField "Brief" ; bo:aiModel "unknown" ; bo:generatedOn "unknown" ; bo:descriptionText "Invented." ; bo:describes ex:adam .
 ex:head a bo:Topic ; bo:sourceTag "N1" ; bo:labelEn "Head" ; bo:depth 1 .

@@ -84,16 +84,17 @@ bos:crossReferenceRange a sh:NodeShape ;
     sh:class bo:Passage .
 
 # Every arc has a claim that carries its source, the reverse of the core rule. A claim also covers
-# the inverse triple, and the reverse triple of a symmetric relation.
+# the inverse triple, and the reverse triple of a symmetric relation. bo:describes needs none:
+# AI text is kept apart from every arc (adr-013).
 bos:ShortcutClaimed a sh:NodeShape ;
-    sh:targetSubjectsOf bo:parentOf , bo:childOf , bo:siblingOf , bo:partnerOf , bo:ancestorOf , bo:descendantOf , bo:memberOfTribe , bo:hasLocation , bo:crossReference , bo:alignsTo , bo:parentTopic , bo:hasSubtopic , bo:seeAlso , bo:topicPassage , bo:relevantTo ;
+    sh:targetSubjectsOf bo:parentOf , bo:childOf , bo:siblingOf , bo:partnerOf , bo:ancestorOf , bo:descendantOf , bo:memberOfTribe , bo:hasLocation , bo:crossReference , bo:alignsTo , bo:parentTopic , bo:hasSubtopic , bo:seeAlso , bo:topicPassage , bo:relevantTo , bo:hasForm , bo:formOf , bo:occursIn ;
     sh:sparql [
         sh:message "This relation triple has no claim." ;
         sh:prefixes bos: ;
         sh:select """
             SELECT DISTINCT $this WHERE {
                 $this ?p ?o .
-                FILTER (?p IN (bo:parentOf, bo:childOf, bo:siblingOf, bo:partnerOf, bo:ancestorOf, bo:descendantOf, bo:memberOfTribe, bo:hasLocation, bo:crossReference, bo:alignsTo, bo:parentTopic, bo:hasSubtopic, bo:seeAlso, bo:topicPassage, bo:relevantTo))
+                FILTER (?p IN (bo:parentOf, bo:childOf, bo:siblingOf, bo:partnerOf, bo:ancestorOf, bo:descendantOf, bo:memberOfTribe, bo:hasLocation, bo:crossReference, bo:alignsTo, bo:parentTopic, bo:hasSubtopic, bo:seeAlso, bo:topicPassage, bo:relevantTo, bo:hasForm, bo:formOf, bo:occursIn))
                 FILTER NOT EXISTS { ?claim bo:claimSubject $this ; bo:claimPredicate ?p ; bo:claimObject ?o }
                 FILTER NOT EXISTS {
                     ?back bo:claimSubject ?o ; bo:claimPredicate ?q ; bo:claimObject $this .
