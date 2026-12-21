@@ -106,7 +106,8 @@ bos:ShortcutClaimed a sh:NodeShape ;
     ] .
 
 # The same rule for occurrences, kept apart: bo:occursIn has no inverse and is by far the most
-# frequent of these arcs, and the narrower query is much cheaper.
+# frequent of these arcs, and the narrower query is much cheaper. Keep ?p a variable: with the
+# predicate written in the pattern, rdflib scans every occurrence claim for each node.
 bos:OccurrenceClaimed a sh:NodeShape ;
     sh:targetSubjectsOf bo:occursIn ;
     sh:sparql [
@@ -115,7 +116,7 @@ bos:OccurrenceClaimed a sh:NodeShape ;
         sh:select """
             SELECT DISTINCT $this WHERE {
                 $this bo:occursIn ?o .
-                FILTER NOT EXISTS { ?claim bo:claimSubject $this ; bo:claimPredicate bo:occursIn ; bo:claimObject ?o }
+                FILTER NOT EXISTS { ?claim bo:claimSubject $this ; bo:claimPredicate ?p ; bo:claimObject ?o . FILTER (?p = bo:occursIn) }
             }
         """ ;
     ] .
