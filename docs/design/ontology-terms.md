@@ -1,0 +1,126 @@
+# Ontology class and property list (draft for owner approval, WI-008)
+
+Drafted on 2026-12-21 from the Accepted records adr-007 to adr-014 and the research notes in `docs/research/`. Nothing here is Turtle yet. When the owner approves the list, TASK-024 onward write it. Names, domains and ranges are proposals; every count and field name from a source is confirmed against the real file at import (WI-012 onward), never taken from this list.
+
+Conventions: prefix `bo:` is `https://gamug.github.io/bible-ontology/ns#` (adr-008). Terms are English `UpperCamelCase` classes and `lowerCamelCase` properties. OWL axioms are descriptive, no reasoner runs, and checks are SHACL (adr-010). No `owl:sameAs`, no identity property of any kind.
+
+## 1. Files (adr-009)
+
+| File | Holds |
+|---|---|
+| `ontology/core.ttl` | ontology header, `Source`, `Claim` and the claim properties |
+| `ontology/passage.ttl` | `Book`, `Passage`, alignment |
+| `ontology/entities.ttl` | `Person`, `Group`, `Place`, `OtherName`, `NameForm`, `Location`, `AiDescription` |
+| `ontology/topics.ttl` | `Topic`, `SearchTopic` and their arcs |
+| `ontology/edges.ttl` | relation properties (family, cross-reference, match, location) |
+| `ontology/provenance.ttl` | provenance properties |
+| `ontology/shapes/*.ttl` | one SHACL file per ontology file (WI-009) |
+
+## 2. Classes
+
+| Class | Subclass of | Meaning | Record |
+|---|---|---|---|
+| `Source` | none | One pinned source (TIPNR, TVTMS, Nave's, an OpenBible dataset) with licence and attribution | adr-014 |
+| `Claim` | none | The record of one arc: subject, predicate, object, source, signal, backing passages | adr-010 |
+| `AlignmentClaim` | `Claim` | A TVTMS arc between passages of two numbering traditions | adr-007 |
+| `NameMatch` | `Claim` | A labelled match between a Nave's topic and a TIPNR name; never identity | adr-012 |
+| `Book` | none | One of the 66 books of the Protestant canon, keyed by USFM code | adr-008 |
+| `Passage` | none | A verse, range, or whole chapter with ordinal bounds | adr-007 |
+| `Person` | none | A TIPNR individual | adr-011 |
+| `Group` | none | A TIPNR group, defined by the measured `Type` value | adr-011 |
+| `Place` | none | A TIPNR place | adr-011 |
+| `OtherName` | none | Any other TIPNR proper noun, including records flagged `excluded` | adr-011 |
+| `NameForm` | none | One original-language form of a name with its occurrences | adr-011 |
+| `Location` | none | One coordinate candidate for a place, with confidence and source | adr-011 |
+| `AiDescription` | none | An AI-written TIPNR description, in its own shard | adr-013 |
+| `Topic` | none | One Nave's line (heading or subtopic) | adr-011 |
+| `SearchTopic` | none | An OpenBible search topic, labelled "what people search for" | adr-011 |
+
+No disjointness is declared between `Person`, `Group` and `Place`, because ten TIPNR records are both person and place (adr-011). A shared parent class `NamedEntity` is not proposed: the shapes constrain each class on its own.
+
+## 3. Object properties
+
+| Property | Domain | Range | Inverse | Notes |
+|---|---|---|---|---|
+| `claimSubject` | `Claim` | any | none | Subject of the arc the claim records |
+| `claimObject` | `Claim` | any | none | Object of the arc |
+| `claimPredicate` | `Claim` | property | none | The shortcut property the claim stands for |
+| `source` | `Claim`, `Location`, `AiDescription` | `Source` | none | Where the data comes from |
+| `backedBy` | `Claim` | `Passage` | none | Backing passages where the source gives them (adr-010) |
+| `book` | `Passage` | `Book` | none | Book of the passage |
+| `alignsTo` | `Passage` | `Passage` | symmetric | Shortcut for `AlignmentClaim` |
+| `parentOf` | `Person` | `Person` | `childOf` | Direct parent only; marker `a` never lands here |
+| `ancestorOf` | `Person`, `Group` | `Person`, `Group` | `descendantOf` | Marker `a` ancestry; `d` and `f` carried as claim qualifiers |
+| `siblingOf` | `Person` | `Person` | symmetric | Only where the source attests it |
+| `partnerOf` | `Person` | `Person` | symmetric | Only where the source attests it |
+| `memberOfTribe` | `Person` | `Group` | none | Tribe or nation as a relation, not a class (adr-011) |
+| `hasForm` | `Person`, `Group`, `Place`, `OtherName` | `NameForm` | `formOf` | One name form, modelled once |
+| `occursIn` | `NameForm` | `Passage` | none | Occurrence of a form; carries no repeated form text |
+| `hasLocation` | `Place` | `Location` | none | Several allowed; no precedence asserted |
+| `describes` | `AiDescription` | entity | none | The only link from an AI description to the graph |
+| `parentTopic` | `Topic` | `Topic` | `hasSubtopic` | Nave's nesting, depth measured |
+| `seeAlso` | `Topic` | `Topic` | none | Nave's cross-reference; unresolved targets carry the raw text instead |
+| `topicPassage` | `Topic` | `Passage` | none | The verses attached to a Nave's line |
+| `nameMatchTarget` | `NameMatch` | entity | none | The TIPNR side of a match; the Nave's side is `claimSubject` |
+| `crossReference` | `Passage` | `Passage` | none | OpenBible arc with 10 or more votes, target as from-to bounds |
+| `relevantTo` | `SearchTopic` | `Passage` | none | OpenBible topical passage arc |
+
+## 4. Datatype properties
+
+| Property | Domain | Range | Notes |
+|---|---|---|---|
+| `usfmCode` | `Book` | string | Canonical key, for example `GEN` |
+| `bookOrder` | `Book` | integer | 1 to 66, canonical order |
+| `tipnrBookCode`, `naveBookCode`, `openbibleBookCode` | `Book` | string | One crosswalk property per source (adr-008) |
+| `fromChapter`, `fromVerse`, `toChapter`, `toVerse` | `Passage` | integer | Endpoints; whole chapter uses verse 1 to 999 |
+| `fromOrdinal`, `toOrdinal` | `Passage` | integer | book x 1000000 + chapter x 1000 + verse (adr-007) |
+| `wholeChapter` | `Passage` | boolean | True for a chapter reference |
+| `sourceTag` | entities, `Topic` | string | The source's own stable key (adr-008) |
+| `labelEn` | entities, `Topic`, `SearchTopic` | string | English label |
+| `excluded` | `OtherName` | boolean | TIPNR `EXCLUDED OTHER` records, imported flagged |
+| `originalText` | `NameForm` | string | Hebrew or Greek form |
+| `translatedName` | `NameForm` | string | Form's translated name |
+| `dStrong` | `NameForm` | string | Disambiguated Strong's number |
+| `latitude`, `longitude` | `Location` | decimal | Coordinates only; no geometry or images (adr-014) |
+| `confidence` | `Location` | decimal | Identification confidence from the source |
+| `wikidataId` | `Place`, `Location` | string | Identifier only |
+| `tipnrTag` | `Location` | string | Join key to TIPNR; the join has unmatched states (adr-011) |
+| `depth` | `Topic` | integer | Measured nesting depth, not capped at 3 |
+| `unresolvedTarget` | `Claim` | string | Raw `see` text that matches no topic |
+| `marker` | `Claim` | string | Family marker `?`, `d`, `a`, `f`, exactly as attested |
+| `descentKind` | `Claim` | string | Qualifier for `d` and `f` |
+| `votes` | `Claim` | integer | OpenBible cross-reference votes |
+| `score` | `Claim` | decimal | OpenBible topical score; on the arc only |
+| `noVerseInSource` | `Claim` | boolean | True when the source gives no backing passage; verses are never invented |
+| `method` | `NameMatch` | string | `exact-normalised` or `alias` |
+| `ambiguous` | `NameMatch` | boolean | True when several candidates exist |
+| `candidateCount` | `NameMatch` | integer | Number of TIPNR candidates |
+| `sourceName`, `pinnedVersion`, `licence`, `attribution`, `sourceUrl`, `changeNote` | `Source` | string | Provenance fields every arc inherits through `source` (`FR-006`, adr-014) |
+| `aiGenerated` | `AiDescription` | boolean | Always true |
+| `aiField` | `AiDescription` | string | `Brief`, `Short`, `Article`, or `Briefest` |
+| `aiModel`, `generatedOn` | `AiDescription` | string, date | Stated by the TIPNR header; `unknown` otherwise (adr-013) |
+| `descriptionText` | `AiDescription` | string | The AI-written text, kept apart from all arcs |
+
+## 5. Annotation properties
+
+| Property | Meaning |
+|---|---|
+| `chainable` | Marks a relation whose chains are meaningful; consumers may follow it (adr-010) |
+| `suggestedMaxDepth` | Recommended maximum chain depth; enforcement belongs to the consumer |
+
+## 6. Points for the owner to confirm
+
+1. **Shortcut triples.** adr-010 emits a claim and a shortcut per arc. For `crossReference` (about 46,000 arcs) and `topicPassage` this doubles the triples. The list keeps both everywhere, as the ADR says; say so if a relation should get the claim only.
+2. **Where the provenance fields live.** The list puts them on `Source` and links each claim to it, so an arc carries credit through one resource. If you want the fields repeated on every claim for self-contained shards, say so.
+3. **Names.** The `bo:` prefix and English camel-case names are my proposal; the documents do not state them.
+4. **Deferred terms.** Nothing for the Adventist lens (DA-033), TIPNR `Description` fields beyond the AI ones, Bible Ontology bridges, or Nave's `Person` and `Event` CSVs. They need their own records first.
+
+## 7. Proposed tasks after approval
+
+| Task | Output |
+|---|---|
+| TASK-024 | `core.ttl` and `provenance.ttl`, parsed by a test with `rdflib` |
+| TASK-025 | `passage.ttl` with `Book`, `Passage`, and the ordinal rule documented |
+| TASK-026 | `entities.ttl` |
+| TASK-027 | `topics.ttl` and `edges.ttl` |
+| TASK-028 | Tests: every term is declared once, has a label and a comment, and no `owl:sameAs` appears; WI-008 checked |

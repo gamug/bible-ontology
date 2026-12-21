@@ -220,3 +220,11 @@ The remaining tasks of this Work Item are decomposed when the owner approves the
 - **Depends on:** TASK-021
 - **Acceptance criteria:** none (housekeeping before the ontology is written)
 - **Action:** Record the Hugging Face dataset `gamug/bible-ontology-graph` (created private by the owner's request on 2026-12-21, nothing uploaded) in `config.yaml` and `docs/PRODUCT.md` Configuration Decisions, replace the stale design-draft constraint, and re-render `.sdd/constitution.md`.
+
+### TASK-023 — Draft the class and property list
+
+- [x] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-022
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Draft `docs/design/ontology-terms.md` from `adr-007` to `adr-014` for the owner's approval. The Turtle tasks TASK-024 to TASK-028 listed in that document are added here once the owner approves the list.
