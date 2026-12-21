@@ -436,3 +436,35 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Amending adr-005 would make the whole dataset share-alike for one slice; excluding the slices discards content the owner wants.
 - **Traceability**: `FR-006`, `FR-008`, `FR-010`, `FR-011`, `FR-018`, `FR-020`, `UC-003`, `UC-004`, `RSK-002`; audit entries DA-029 to DA-032
 - **External Docs**: https://github.com/STEPBible/STEPBible-Data; https://github.com/openbibleinfo/Bible-Geocoding-Data; `docs/audit/design-audit.md` section E
+
+
+### `adr-015`: Ontology file layout amendment: add `topics.ttl`
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-21
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `adr-009` lists the ontology files `core.ttl`, `passage.ttl`, `entities.ttl`, `edges.ttl` and `provenance.ttl`, each with one shapes file. When the owner approved the class and property list on 2026-12-21 (`docs/design/ontology-terms.md`, section 1), that list added `topics.ttl` for `Topic`, `SearchTopic` and their arcs, and WI-008 wrote it. The Accepted `adr-009` was not edited, so it and the repository now disagree. Found while closing WI-008 (TASK-028).
+- **Decision Drivers**:
+  - **Business goal**: one place that states the file layout, so a reader can trust it
+  - **Technical constraint**: an Accepted record is not edited in place; a change is a new record
+  - **Quality attribute**: shapes mirror the ontology files, so a new ontology file needs its own shapes file
+- **Considered Options**:
+  1. A new record that amends `adr-009` by adding `topics.ttl`, leaving `adr-009` untouched
+  2. Edit `adr-009` in place
+  3. Fold `Topic` and `SearchTopic` into `entities.ttl` and drop `topics.ttl`
+- **Decision**: Adopt option 1. The ontology files are `core.ttl`, `passage.ttl`, `entities.ttl`, `topics.ttl`, `edges.ttl` and `provenance.ttl` under `ontology/`, with one shapes file per ontology file under `ontology/shapes/`, so there is a `topics` shapes file too. Everything else in `adr-009` stands: the shard naming, sorted output, the 50 MB cap to be confirmed, and the fixtures. Where `adr-009` and this record differ on the file list, this record governs.
+- **Consequences (Positive)**: The layout is stated once and matches the repository; the test of the file set in `tests/test_ontology_terms.py` follows an Accepted record.
+- **Consequences (Trade-offs)**: A reader must read two records to see the whole layout.
+- **Mitigation**: `adr-009` is not rewritten, but the design audit register and the changelog point to this record.
+- **Rejected Options**: Editing an Accepted record in place hides the change; folding the topic classes into `entities.ttl` would undo a layout the owner approved.
+- **Traceability**: `FR-003`, `FR-004`, `UC-002`; amends `adr-009`
+- **External Docs**: `docs/design/ontology-terms.md`
