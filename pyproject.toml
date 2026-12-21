@@ -6,16 +6,16 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "rdflib",
-    "pyshacl",
+    "rdflib>=7.6",
+    "pyshacl>=0.40",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest",
-    "ruff",
-    "pre-commit",
-    "commitizen",
+    "pytest>=9.2",
+    "ruff>=0.17",
+    "pre-commit>=4.7",
+    "commitizen>=4.20",
 ]
 
 [tool.pytest.ini_options]

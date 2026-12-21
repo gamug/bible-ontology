@@ -30,16 +30,16 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pyshacl" },
-    { name = "rdflib" },
+    { name = "pyshacl", specifier = ">=0.40" },
+    { name = "rdflib", specifier = ">=7.6" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "commitizen" },
-    { name = "pre-commit" },
-    { name = "pytest" },
-    { name = "ruff" },
+    { name = "commitizen", specifier = ">=4.20" },
+    { name = "pre-commit", specifier = ">=4.7" },
+    { name = "pytest", specifier = ">=9.2" },
+    { name = "ruff", specifier = ">=0.17" },
 ]
 
 [[package]]
