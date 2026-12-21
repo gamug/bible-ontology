@@ -84,7 +84,12 @@ class OntologyTermsTest(unittest.TestCase):
             for term in self.graph.subjects(RDF.type, kind)
             if str(term).startswith(str(BO))
         }
-        self.assertEqual(declared, term_list_names() | {"childOf", "descendantOf", "formOf", "hasSubtopic"})
+        # Inverses are listed in the approved list's Inverse column, so they are found from the graph.
+        inverses = {str(o).removeprefix(str(BO)) for o in self.graph.objects(None, OWL.inverseOf)}
+        inverses |= {str(s).removeprefix(str(BO)) for s in self.graph.subjects(OWL.inverseOf, None)}
+        listed_inverses = {"childOf", "descendantOf", "formOf", "hasSubtopic"}
+        self.assertEqual(declared - term_list_names(), listed_inverses)
+        self.assertTrue(listed_inverses <= inverses)
 
     def test_no_identity_axiom_in_any_file(self):
         for name in sorted(FILES):
