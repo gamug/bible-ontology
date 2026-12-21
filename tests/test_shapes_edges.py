@@ -45,7 +45,7 @@ CASES = {
     "relevantTo-unclaimed": {("ShortcutClaimed", VIOLATION)},
     "hasForm-unclaimed": {("ShortcutClaimed", VIOLATION)},
     "formOf-unclaimed": {("ShortcutClaimed", VIOLATION)},
-    "occursIn-unclaimed": {("ShortcutClaimed", VIOLATION)},
+    "occursIn-unclaimed": {("OccurrenceClaimed", VIOLATION)},
     "name-links-claimed": set(),
     "describes-unclaimed": set(),
     "claimed-another-object": {("ShortcutClaimed", VIOLATION)},
