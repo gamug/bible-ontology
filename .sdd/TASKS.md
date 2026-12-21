@@ -14,12 +14,12 @@ WI-011 is in progress.
 
 - [ ] **Done** (checked only when every task below is checked)
 
-This Work Item builds what every conversion shares: pinned fetching, provenance, claims, output files and a way to run them. Parsing each source stays with WI-012 to WI-017, the coverage report with WI-019 and the re-run check with WI-021. Tests use invented data and never reach the network. The tasks are a proposal until the owner agrees them.
+This Work Item builds what every conversion shares: pinned fetching, provenance, claims, output files and a way to run them. Parsing each source stays with WI-012 to WI-017, the coverage report with WI-019 and the re-run check with WI-021. Tests use invented data and never reach the network. The owner agreed the tasks on 2026-12-21.
 
-Open points for the owner:
+Owner decisions (2026-12-21):
 
-1. How the scripts are run. `bible_ontology` is importable only under `pytest`. Proposal: make it an installable package with the `uv_build` backend, recorded in a new ADR, and run it with `uv run`.
-2. How to pin the OpenBible downloads, which are replaced in place and carry only a header date. Proposal: record each file's SHA-256, keep a local copy outside Git, and stop without output when the file differs. A changed file can then be converted only after a deliberate new pin.
+1. `bible_ontology` becomes an installable package built with the `uv_build` backend and is run with `uv run`; a new ADR records it.
+2. A download that is replaced in place is pinned by its SHA-256, with a local copy kept outside Git. A file that differs stops the run. CI or a new machine cannot rebuild an old version without that copy.
 
 ### TASK-041 — Run the package
 
@@ -27,7 +27,7 @@ Open points for the owner:
 - **Work Item:** WI-011
 - **Depends on:** TASK-040
 - **Acceptance criteria:** AC-FR006-01
-- **Action:** Record the decision of open point 1 in `adr.md` and, once accepted, make `bible_ontology` runnable outside the tests, with a test that imports it in a fresh process.
+- **Action:** Record decision 1 in `adr.md` and make `bible_ontology` runnable outside the tests, with a test that imports it in a fresh process.
 
 ### TASK-042 — Source pins
 
@@ -35,7 +35,7 @@ Open points for the owner:
 - **Work Item:** WI-011
 - **Depends on:** TASK-041
 - **Acceptance criteria:** AC-FR006-01
-- **Action:** Add a committed pin file, read with the standard library, and its loader, test first: for each input file its source name, address, pinned commit or header date, SHA-256, licence, attribution, repository link and change note (`adr-014`). Inputs: TIPNR, TVTMS, the Nave's CSV and patch, and the OpenBible cross-references, topic scores and geocoding. Hashes come from real downloads kept outside Git; the owner approves the licence and attribution wording in the pull request.
+- **Action:** Add a committed pin file, read with the standard library, and its loader, test first: for each input file its source name, address, pinned commit or header date (decision 2), SHA-256, licence, attribution, repository link and change note (`adr-014`). Inputs: TIPNR, TVTMS, the Nave's CSV and patch, and the OpenBible cross-references, topic scores and geocoding. Hashes come from real downloads kept outside Git; the owner approves the licence and attribution wording in the pull request.
 
 ### TASK-043 — Pinned fetch
 
