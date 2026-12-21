@@ -1,0 +1,40 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix bos: <https://gamug.github.io/bible-ontology/shapes#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL shapes for ontology/provenance.ttl (FR-004, FR-006): every Source states its name, pinned
+# version, licence and attribution, which claims inherit through bo:source.
+
+# Closed: a property the ontology does not declare is a violation.
+bos:Source a sh:NodeShape ;
+    sh:targetClass bo:Source ;
+    sh:closed true ;
+    sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
+    sh:property bos:sourceName , bos:pinnedVersion , bos:licence , bos:attribution ,
+        bos:sourceUrl , bos:changeNote .
+
+# Required text must hold something other than spaces.
+bos:sourceName a sh:PropertyShape ;
+    sh:path bo:sourceName ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:pinnedVersion a sh:PropertyShape ;
+    sh:path bo:pinnedVersion ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:licence a sh:PropertyShape ;
+    sh:path bo:licence ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:attribution a sh:PropertyShape ;
+    sh:path bo:attribution ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:sourceUrl a sh:PropertyShape ;
+    sh:path bo:sourceUrl ; sh:maxCount 1 ; sh:datatype xsd:string .
+
+bos:changeNote a sh:PropertyShape ;
+    sh:path bo:changeNote ; sh:maxCount 1 ; sh:datatype xsd:string .
+
+# A node with a provenance field must be typed, or the shape above would not look at it.
+bos:SourceTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:sourceName , bo:pinnedVersion , bo:licence , bo:attribution ,
+        bo:sourceUrl , bo:changeNote ;
+    sh:class bo:Source .
