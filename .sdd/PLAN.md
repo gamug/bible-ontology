@@ -1,0 +1,293 @@
+# Implementation Plan
+
+> Derived from the approved `docs/PRODUCT.md` (approved 2026-12-21).
+
+## FR-001 — Discover and initialize the project
+
+FR-001 is the only functional requirement. It is fulfilled by completing WI-001 through WI-006 in order. The project remains intentionally undefined until discovery produces `docs/PRODUCT.md`.
+
+### Acceptance criteria
+
+The acceptance criteria `AC-FR001-01` through `AC-FR001-06` are defined in [`SPEC.md`](./SPEC.md#acceptance-criteria). Each Work Item below names the criterion it satisfies.
+
+## Work items
+
+### WI-001 — Run the discovery skill and create PRODUCT.md
+
+**Parent:** FR-001  
+**Depends on:** none  
+**Acceptance criteria:** AC-FR001-01
+
+Run [`SKILL.md`](../skills/sdd-init/SKILL.md) through all six phases. Collect the user's problem definition, actors, workflows, requirements, user stories, stack evaluation, ADRs, environment and governance decisions, risks, and roadmap in `docs/PRODUCT.md`, built from the skill's `templates/product-template.md`, and seed the root `adr.md` from its ADRs. Discovery runs first: no other FR-001 work starts before it, and `validate_config.py` refuses to run until `docs/PRODUCT.md` is approved; it does not check `adr.md`, so the acceptance of the seeded ADRs is a manual exit criterion below.
+
+The skill must ask focused questions interactively. It must not guess missing inputs. When an answer is required, the question must state what decision is needed, why it affects the project, and what concrete options or examples the user should consider.
+
+**Exit criteria:** Every `UNRESOLVED:` decision has been resolved with the user, `docs/PRODUCT.md` records the user's approval and the hash of the approved content in its `## Approval` section, `validate_discovery.py docs/PRODUCT.md` passes without `--draft`, and every seeded ADR in `adr.md` is `Accepted` with `Approved by` and `Approved on` filled from the approver and first approval date recorded in `docs/PRODUCT.md`.
+
+### WI-002 — Create config.yaml
+
+**Parent:** FR-001  
+**Depends on:** WI-001 (approved `docs/PRODUCT.md` and accepted seeded ADRs)  
+**Acceptance criteria:** AC-FR001-02
+
+Build root `config.yaml` from scratch with `validate_config.py scaffold`, which lists every key required by the generic `$SKILL_DIR/memory/constitution.md` template and the PRODUCT.md section each one usually comes from.
+
+1. Fill values that `docs/PRODUCT.md` states explicitly, with source `PRODUCT.md § <section>`. The cited section must have no subsections and contain each value (every item, for lists and maps) as a whole token.
+2. Define the project's domain sections (`domain_sections`) from the use cases, requirements, ADRs, and risks, and confirm them with the user. The template carries no domain rules of its own. Their source is always `user, YYYY-MM-DD`.
+3. Ask the user for every other value. A value PRODUCT.md only implies is proposed and confirmed, never written silently. Record answers with source `user, YYYY-MM-DD`.
+
+Every value and its source is recorded in the `Configuration Decisions` table of `docs/PRODUCT.md`. `validate_config.py check` must pass.
+
+**Exit criteria:** `check` passes: every key is defined and has a recorded source matching its value.
+
+### WI-003 — Render constitution.md and synchronize SDD objects
+
+**Parent:** FR-001  
+**Depends on:** WI-002  
+**Acceptance criteria:** AC-FR001-03
+
+Render `.sdd/constitution.md` from root `config.yaml` and the immutable `$SKILL_DIR/memory/constitution.md` template with `validate_config.py render`. Rendering re-runs `check` and fails on any missing value or leftover placeholder; no questions are asked in this WI. The rendered file is never edited by hand: any later `config.yaml` change updates its `Configuration Decisions` row and re-runs `render`.
+
+Then create or update all SDD objects under `.sdd/`—`SPEC.md`, `PLAN.md`, `TASKS.md`, and `CHANGELOG.md`—to match the approved `docs/PRODUCT.md` definition while preserving the `FR > WI > Task` hierarchy and traceability. `FR-001` stays the initialization requirement; product requirements are numbered from `FR-002`. Task and Work Item progress starts being tracked in `.sdd/TASKS.md` here, with the tasks completed so far, and the Work Items they complete, checked.
+
+**Exit criteria:** `validate_config.py render --verify` passes, and all SDD objects agree with `docs/PRODUCT.md`.
+
+### WI-004 — Create folders and non-programmatic dependencies
+
+**Parent:** FR-001  
+**Depends on:** WI-003  
+**Acceptance criteria:** AC-FR001-04
+
+Create the directories, configuration locations, documentation locations, environment templates, container metadata, and other non-programmatic dependencies selected in `docs/PRODUCT.md`. Do not implement application source code in this WI.
+
+**Exit criteria:** Required non-programmatic project structure exists and matches the approved constitution and PRODUCT definition.
+
+### WI-005 — Set up the system environment
+
+**Parent:** FR-001  
+**Depends on:** WI-004  
+**Acceptance criteria:** AC-FR001-05
+
+Set up the development environment using the approach selected in `docs/PRODUCT.md`: devcontainer, Docker, host tooling, or an explicitly approved no-container setup. Configure runtimes, package managers, services, environment variables, quality tools, and CI prerequisites as applicable.
+
+**Exit criteria:** The selected environment can be created and the documented baseline checks can run without committed secrets.
+
+### WI-006 — Automate environment reproduction
+
+**Parent:** FR-001  
+**Depends on:** WI-005  
+**Acceptance criteria:** AC-FR001-06
+
+Create the automation needed to reproduce the environment setup from a clean checkout. Prefer `scripts/init.sh` when compatible with the approved environment; otherwise use the project-appropriate equivalent and document why. Configure the fork's pre-commit hook and `.github/workflows/validators.yml` with the project's own quality gates. The discovery and configuration validators serve initialization only and are not part of them.
+
+**Exit criteria:** Re-running the initialization automation produces the documented environment or reports actionable errors, the procedure is documented for contributors, and the pre-commit hook and CI run the project's quality gates.
+
+## Product Work Items
+
+Each product requirement from `docs/PRODUCT.md` has one Work Item, ordered vertically by source: the audit and the ontology first, then one source at a time, then bridges, the manifest, and publishing. The Work Items' tasks are decomposed in `.sdd/TASKS.md` when each Work Item starts, never before its dependencies are done. No ontology Turtle or graph content is written until the ADRs named in the constitution's project constraints are Accepted (exit criterion of WI-007).
+
+### WI-007 — Design audit
+
+**Parent:** FR-002  
+**Depends on:** WI-006  
+**Acceptance criteria:** AC-FR002-01
+
+Implement FR-002: WHEN the design audit is run, the repository shall record each discrepancy between `bible-ontology-design.md` and the `ontology/` notes with its resolution as an accepted ADR or an amended specification.
+
+**Exit criteria:** AC-FR002-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-008 — Ontology classes and properties in Turtle
+
+**Parent:** FR-003  
+**Depends on:** WI-007  
+**Acceptance criteria:** AC-FR003-01
+
+Implement FR-003: The repository shall define the ontology as RDFS and OWL 2 classes and properties in Turtle files.
+
+**Exit criteria:** AC-FR003-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-009 — SHACL shapes
+
+**Parent:** FR-004  
+**Depends on:** WI-008  
+**Acceptance criteria:** AC-FR004-01
+
+Implement FR-004: The repository shall define SHACL shapes that constrain every ontology class, edge, and provenance field.
+
+**Exit criteria:** AC-FR004-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-010 — Passages as b-c-v Segments, no Bible text
+
+**Parent:** FR-005  
+**Depends on:** WI-008, WI-009  
+**Acceptance criteria:** AC-FR005-01
+
+Implement FR-005: The graph shall contain no Bible text of any version and shall reference passages only by book, chapter, and verse (`b-c-v`) segments.
+
+**Exit criteria:** AC-FR005-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-011 — Pinned conversion with provenance
+
+**Parent:** FR-006  
+**Depends on:** WI-009  
+**Acceptance criteria:** AC-FR006-01
+
+Implement FR-006: WHEN a source is converted, the conversion script shall fetch the pinned source version and write Turtle nodes and arcs that each carry source, pinned version, licence, and attribution.
+
+**Exit criteria:** AC-FR006-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-012 — TIPNR content
+
+**Parent:** FR-007  
+**Depends on:** WI-010, WI-011  
+**Acceptance criteria:** AC-FR007-01
+
+Implement FR-007: The graph shall hold TIPNR-derived people, groups, places, other proper nouns, family arcs, and name occurrences.
+
+**Exit criteria:** AC-FR007-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-013 — Nave's content
+
+**Parent:** FR-008  
+**Depends on:** WI-010, WI-011  
+**Acceptance criteria:** AC-FR008-01
+
+Implement FR-008: The graph shall hold Nave's headings, subtopic arcs, see-also arcs, and verse-range index arcs.
+
+**Exit criteria:** AC-FR008-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-014 — OpenBible cross-references
+
+**Parent:** FR-009  
+**Depends on:** WI-010, WI-011  
+**Acceptance criteria:** AC-FR009-01
+
+Implement FR-009: The graph shall hold OpenBible cross-reference arcs with 10 or more votes, storing target verse ranges as from-to bounds.
+
+**Exit criteria:** AC-FR009-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-015 — OpenBible search topics
+
+**Parent:** FR-010  
+**Depends on:** WI-013  
+**Acceptance criteria:** AC-FR010-01
+
+Implement FR-010: The graph shall hold OpenBible search topics in classes and arcs separate from Nave's topics and labelled as search-derived.
+
+**Exit criteria:** AC-FR010-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-016 — OpenBible geocoding
+
+**Parent:** FR-011  
+**Depends on:** WI-012  
+**Acceptance criteria:** AC-FR011-01
+
+Implement FR-011: The graph shall hold OpenBible geocoding places with coordinates and identification confidence.
+
+**Exit criteria:** AC-FR011-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-017 — TIPNR to Nave's name-match bridge
+
+**Parent:** FR-012  
+**Depends on:** WI-012, WI-013  
+**Acceptance criteria:** AC-FR012-01
+
+Implement FR-012: WHEN names in TIPNR and Nave's match, the conversion script shall write a labelled name-match arc and shall never assert identity with `owl:sameAs`.
+
+**Exit criteria:** AC-FR012-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-018 — TVTMS versification alignment
+
+**Parent:** FR-013  
+**Depends on:** WI-010  
+**Acceptance criteria:** AC-FR013-01
+
+Implement FR-013: The graph shall hold the TVTMS versification alignment between numbering schemes as arcs between segments.
+
+**Exit criteria:** AC-FR013-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-019 — Conversion coverage report
+
+**Parent:** FR-014  
+**Depends on:** WI-011  
+**Acceptance criteria:** AC-FR014-01
+
+Implement FR-014: IF a source record cannot be converted, THEN the conversion script shall list it in a report with its reason and shall not drop it silently.
+
+**Exit criteria:** AC-FR014-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-020 — CI shape validation
+
+**Parent:** FR-015  
+**Depends on:** WI-009  
+**Acceptance criteria:** AC-FR015-01
+
+Implement FR-015: WHEN a pull request changes Turtle files, continuous integration shall validate every changed ontology, shape, and fixture file against the SHACL shapes.
+
+**Exit criteria:** AC-FR015-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-021 — Deterministic conversion
+
+**Parent:** FR-016  
+**Depends on:** WI-011  
+**Acceptance criteria:** AC-FR016-01
+
+Implement FR-016: WHEN a conversion is re-run from the same pinned source version, the script shall produce byte-identical Turtle.
+
+**Exit criteria:** AC-FR016-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-022 — AI-labelled TIPNR descriptions
+
+**Parent:** FR-017  
+**Depends on:** WI-012  
+**Acceptance criteria:** AC-FR017-01
+
+Implement FR-017: The graph shall keep AI-written TIPNR descriptions in a separate property marked as AI-written so they can be removed without affecting any arc.
+
+**Exit criteria:** AC-FR017-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-023 — Release manifest
+
+**Parent:** FR-018  
+**Depends on:** WI-014, WI-015, WI-016, WI-017, WI-018  
+**Acceptance criteria:** AC-FR018-01
+
+Implement FR-018: WHEN a release is tagged, the repository shall include a manifest with attribution and licence records for every source, the pinned source versions, and the published dataset revision.
+
+**Exit criteria:** AC-FR018-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-024 — Single command per step
+
+**Parent:** FR-019  
+**Depends on:** WI-011  
+**Acceptance criteria:** AC-FR019-01
+
+Implement FR-019: WHERE a conversion or validation step is run locally, the repository shall run it through a single documented command per step.
+
+**Exit criteria:** AC-FR019-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-025 — CI publishing to Hugging Face
+
+**Parent:** FR-020  
+**Depends on:** WI-020, WI-023  
+**Acceptance criteria:** AC-FR020-01
+
+Implement FR-020: WHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository using a token held only in the CI secret store.
+
+**Exit criteria:** AC-FR020-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-026 — No secrets in the repository
+
+**Parent:** FR-021  
+**Depends on:** WI-006  
+**Acceptance criteria:** AC-FR021-01
+
+Implement FR-021: The repository shall contain no secret value: the Hugging Face token lives only in the ignored local `.env` file and in the CI secret store, and the repository shall provide a `.env.example` with a placeholder.
+
+**Exit criteria:** AC-FR021-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+## Planning rules
+
+- `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.
+- Work Items and tasks must be completed in dependency order.
+- Material ambiguity is a question for the user, not an implementation guess.
