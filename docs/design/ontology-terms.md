@@ -67,7 +67,7 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 
 ## 4. Datatype properties
 
-Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`: `book`, `usfmCode`, `bookOrder`, the endpoint and ordinal properties, and `wholeChapter`). The declaration is descriptive; no reasoner is run (adr-010). The three per-source book-code properties are not functional until a conversion verifies them.
+Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`: `book`, `usfmCode`, `bookOrder`, the endpoint and ordinal properties, and `wholeChapter`). The declaration is descriptive; no reasoner is run (adr-010). The three per-source book-code properties are not functional until a conversion verifies them. In `entities.ttl` the functional ones are `sourceTag`, `labelEn`, `excluded`, `originalText`, `translatedName`, `dStrong`, `latitude`, `longitude`, `confidence` and the five AI description fields; `wikidataId` and `tipnrTag` are not, because a record may carry several or an unmatched state.
 
 | Property | Domain | Range | Notes |
 |---|---|---|---|

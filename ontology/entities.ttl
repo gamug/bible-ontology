@@ -1,0 +1,159 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Classes. No disjointness is declared between Person, Group and Place: ten TIPNR records are both person and place (adr-011).
+
+bo:Person a owl:Class ;
+    rdfs:label "Person"@en ;
+    rdfs:comment "A TIPNR individual."@en .
+
+bo:Group a owl:Class ;
+    rdfs:label "Group"@en ;
+    rdfs:comment "A TIPNR group, defined by the measured Type value of the source. A tribe or nation is a relation to a group, not a class (adr-011)."@en .
+
+bo:Place a owl:Class ;
+    rdfs:label "Place"@en ;
+    rdfs:comment "A TIPNR place. It may also be a person: the classes are not disjoint (adr-011)."@en .
+
+bo:OtherName a owl:Class ;
+    rdfs:label "other name"@en ;
+    rdfs:comment "Any other TIPNR proper noun, including records the source marks as excluded, which are imported and flagged (adr-011)."@en .
+
+bo:NameForm a owl:Class ;
+    rdfs:label "name form"@en ;
+    rdfs:comment "One original-language form of a name, with its occurrences. Modelled once and linked from the named entity (adr-011)."@en .
+
+bo:Location a owl:Class ;
+    rdfs:label "location"@en ;
+    rdfs:comment "One coordinate candidate for a place, with confidence and source. Several may exist and no precedence is asserted (adr-011, adr-014)."@en .
+
+bo:AiDescription a owl:Class ;
+    rdfs:label "AI description"@en ;
+    rdfs:comment "A description written by an AI model in the source, kept in its own shard and linked to the graph only by describes (adr-013)."@en .
+
+# Object properties
+
+bo:hasForm a owl:ObjectProperty ;
+    rdfs:label "has form"@en ;
+    rdfs:comment "A name form of a named entity."@en ;
+    owl:inverseOf bo:formOf ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName ) ] ;
+    rdfs:range bo:NameForm .
+
+bo:formOf a owl:ObjectProperty ;
+    rdfs:label "form of"@en ;
+    rdfs:comment "The named entity that a name form belongs to."@en ;
+    rdfs:domain bo:NameForm ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName ) ] .
+
+bo:occursIn a owl:ObjectProperty ;
+    rdfs:label "occurs in"@en ;
+    rdfs:comment "A passage where a name form occurs. It carries no repeated form text."@en ;
+    rdfs:domain bo:NameForm ;
+    rdfs:range bo:Passage .
+
+bo:describes a owl:ObjectProperty ;
+    rdfs:label "describes"@en ;
+    rdfs:comment "The named entity that an AI description is about. It is the only link from an AI description to the graph (adr-013)."@en ;
+    rdfs:domain bo:AiDescription ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName ) ] .
+
+# Datatype properties
+
+bo:sourceTag a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "source tag"@en ;
+    rdfs:comment "The source's own stable key for the record (adr-008). Its domain names Topic, which topics.ttl declares."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName bo:Topic ) ] ;
+    rdfs:range xsd:string .
+
+bo:labelEn a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "English label"@en ;
+    rdfs:comment "The English label of the record. Translation is left to consumers. Its domain names Topic and SearchTopic, which topics.ttl declares."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName bo:Topic bo:SearchTopic ) ] ;
+    rdfs:range xsd:string .
+
+bo:excluded a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "excluded"@en ;
+    rdfs:comment "True when the source marks the record as excluded. The record is imported and flagged, never dropped (adr-011)."@en ;
+    rdfs:domain bo:OtherName ;
+    rdfs:range xsd:boolean .
+
+bo:originalText a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "original text"@en ;
+    rdfs:comment "The Hebrew or Greek form of the name."@en ;
+    rdfs:domain bo:NameForm ;
+    rdfs:range xsd:string .
+
+bo:translatedName a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "translated name"@en ;
+    rdfs:comment "The translated name of the form."@en ;
+    rdfs:domain bo:NameForm ;
+    rdfs:range xsd:string .
+
+bo:dStrong a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "disambiguated Strong's number"@en ;
+    rdfs:comment "The disambiguated Strong's number of the form."@en ;
+    rdfs:domain bo:NameForm ;
+    rdfs:range xsd:string .
+
+bo:latitude a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "latitude"@en ;
+    rdfs:comment "Latitude in decimal degrees. Only coordinates are imported, with no geometry or images (adr-014)."@en ;
+    rdfs:domain bo:Location ;
+    rdfs:range xsd:decimal .
+
+bo:longitude a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "longitude"@en ;
+    rdfs:comment "Longitude in decimal degrees. Only coordinates are imported, with no geometry or images (adr-014)."@en ;
+    rdfs:domain bo:Location ;
+    rdfs:range xsd:decimal .
+
+bo:confidence a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "confidence"@en ;
+    rdfs:comment "The identification confidence given by the source, kept as stated."@en ;
+    rdfs:domain bo:Location ;
+    rdfs:range xsd:decimal .
+
+bo:wikidataId a owl:DatatypeProperty ;
+    rdfs:label "Wikidata identifier"@en ;
+    rdfs:comment "A Wikidata identifier only, so consumers can find labels in other languages."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Place bo:Location ) ] ;
+    rdfs:range xsd:string .
+
+bo:tipnrTag a owl:DatatypeProperty ;
+    rdfs:label "TIPNR tag"@en ;
+    rdfs:comment "The join key to TIPNR. The join has unmatched states, so a location may lack a match (adr-011)."@en ;
+    rdfs:domain bo:Location ;
+    rdfs:range xsd:string .
+
+bo:aiGenerated a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "AI generated"@en ;
+    rdfs:comment "Always true. Marks the description as written by an AI model (adr-013)."@en ;
+    rdfs:domain bo:AiDescription ;
+    rdfs:range xsd:boolean .
+
+bo:aiField a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "AI field"@en ;
+    rdfs:comment "The source field the text came from: Brief, Short, Article, or Briefest. Briefest is non-standard (adr-013)."@en ;
+    rdfs:domain bo:AiDescription ;
+    rdfs:range xsd:string .
+
+bo:aiModel a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "AI model"@en ;
+    rdfs:comment "The model named by the source header, or unknown when the source does not say (adr-013)."@en ;
+    rdfs:domain bo:AiDescription ;
+    rdfs:range xsd:string .
+
+bo:generatedOn a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "generated on"@en ;
+    rdfs:comment "The generation date named by the source header, kept as text, or unknown when the source does not say (adr-013)."@en ;
+    rdfs:domain bo:AiDescription ;
+    rdfs:range xsd:string .
+
+bo:descriptionText a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "description text"@en ;
+    rdfs:comment "The AI-written text. It is kept apart from every arc (adr-013)."@en ;
+    rdfs:domain bo:AiDescription ;
+    rdfs:range xsd:string .
