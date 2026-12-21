@@ -64,13 +64,13 @@ bo:describes a owl:ObjectProperty ;
 
 bo:sourceTag a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "source tag"@en ;
-    rdfs:comment "The source's own stable key for the record (adr-008)."@en ;
+    rdfs:comment "The source's own stable key for the record (adr-008). Its domain names Topic, which topics.ttl declares."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName bo:Topic ) ] ;
     rdfs:range xsd:string .
 
 bo:labelEn a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "English label"@en ;
-    rdfs:comment "The English label of the record. Translation is left to consumers."@en ;
+    rdfs:comment "The English label of the record. Translation is left to consumers. Its domain names Topic and SearchTopic, which topics.ttl declares."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName bo:Topic bo:SearchTopic ) ] ;
     rdfs:range xsd:string .
 

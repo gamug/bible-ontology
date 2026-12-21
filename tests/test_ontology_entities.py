@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from fixtures import ROOT
-from rdflib import OWL, RDF, RDFS, Graph, Namespace, URIRef
+from rdflib import OWL, RDF, RDFS, BNode, Graph, Namespace, URIRef
 from rdflib.collection import Collection
 
 BO = Namespace("https://gamug.github.io/bible-ontology/ns#")
@@ -85,6 +85,20 @@ class OntologyEntitiesTest(unittest.TestCase):
                 self.assertEqual(classes_of(self.graph, self.graph.value(BO[term], RDFS.domain)), domain)
                 self.assertEqual(self.graph.value(BO[term], RDFS.range), rng)
                 self.assertEqual((BO[term], RDF.type, OWL.FunctionalProperty) in self.graph, functional)
+
+    def test_only_topic_classes_are_forward_references(self):
+        """Topic and SearchTopic are declared in topics.ttl (TASK-027); nothing else may dangle."""
+        declared_classes = set(self.graph.subjects(RDF.type, OWL.Class))
+        used = set()
+        for prop in (RDFS.domain, RDFS.range):
+            for node in self.graph.objects(None, prop):
+                if isinstance(node, BNode):
+                    used |= set(Collection(self.graph, self.graph.value(node, OWL.unionOf)))
+                elif str(node).startswith(str(BO)):
+                    used.add(node)
+        self.assertEqual(used - declared_classes, {BO.Topic, BO.SearchTopic})
+        for term in ("sourceTag", "labelEn"):
+            self.assertIn("topics.ttl", str(self.graph.value(BO[term], RDFS.comment)))
 
     def test_form_links(self):
         self.assertEqual(classes_of(self.graph, self.graph.value(BO.hasForm, RDFS.domain)), ENTITY)
