@@ -1,6 +1,6 @@
 # Ontology class and property list (approved by the owner, WI-008)
 
-Drafted on 2026-12-21 from the Accepted records adr-007 to adr-014 and the research notes in `docs/research/`. Nothing here is Turtle yet. The owner approved the list on 2026-12-21; TASK-024 onward write it. Names, domains and ranges are proposals; every count and field name from a source is confirmed against the real file at import (WI-012 onward), never taken from this list.
+Drafted on 2026-12-21 from the Accepted records adr-007 to adr-014 and the research notes in `docs/research/`. Nothing here is Turtle yet. The owner approved the list on 2026-12-21; TASK-024 onward write it. This approved list is the starting point for the Turtle: a change made while writing it is noted in `.sdd/CHANGELOG.md`. Every count and field name from a source is confirmed against the real file at import (WI-012 onward), never taken from this list.
 
 Conventions: prefix `bo:` is `https://gamug.github.io/bible-ontology/ns#` (adr-008). Terms are English `UpperCamelCase` classes and `lowerCamelCase` properties. OWL axioms are descriptive, no reasoner runs, and checks are SHACL (adr-010). No `owl:sameAs`, no identity property of any kind.
 
@@ -116,7 +116,7 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 4. **Languages:** English only for now. Translation is left to consumers through USFM codes and Wikidata identifiers; labels may be language-tagged later without a structural change.
 5. **Deferred terms:** nothing for the Adventist lens (DA-033), TIPNR descriptions beyond the AI ones, Bible Ontology bridges, or Nave's `Person` and `Event` CSVs. They need their own records first. The owner was not asked about this point separately; it follows the audit and is open to change.
 
-## 7. Proposed tasks after approval
+## 7. Tasks (in `.sdd/TASKS.md`)
 
 | Task | Output |
 |---|---|
