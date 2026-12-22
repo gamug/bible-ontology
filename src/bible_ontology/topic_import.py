@@ -5,8 +5,10 @@ with a Nave's topic. Its `relevantTo` arcs carry the source's score on their cla
 backed by the passage itself.
 """
 
-from collections.abc import MutableMapping
+from collections import defaultdict
+from collections.abc import Mapping, MutableMapping
 from decimal import Decimal
+from pathlib import Path
 from urllib.parse import quote
 
 from rdflib import RDF, Graph, Literal, URIRef
@@ -14,7 +16,8 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.claims import add_arc
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
-from bible_ontology.topic_scores import Parsed
+from bible_ontology.report import Converted
+from bible_ontology.topic_scores import Parsed, parse, read
 from bible_ontology.triples import add_passage
 
 
@@ -32,3 +35,11 @@ def add_search_topics(parsed: Parsed, source: Source, kinds: MutableMapping[str,
         topics.add((node, BO.labelEn, Literal(row.topic)))
         there = add_passage(passages, row.passage)
         add_arc(arcs, source, node, BO.relevantTo, there, backed_by=[there], score=Decimal(row.score))
+
+
+def convert(paths: Mapping[str, Path], source: Source) -> Converted:
+    """Read the pinned zip and return the shard kinds with what was fixed or left out."""
+    parsed = parse(read(paths["topic-scores.zip"]))
+    kinds: dict[str, Graph] = defaultdict(Graph)
+    add_search_topics(parsed, source, kinds)
+    return Converted(dict(kinds), parsed.problems)
