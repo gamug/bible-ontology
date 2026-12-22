@@ -122,7 +122,7 @@ def parse(text: str) -> Parsed:
         _, subject, entry = columns
         heading = _clean(subject, number, subject, fixes)
         lines.append(Line(heading, 0, 0, None, heading, (), None, number))
-        open_levels: list[tuple[int, int]] = [(-1, 0)]  # (indent, index) of the lines above, nearest last
+        open_levels: list[tuple[int, int, int]] = [(-1, 0, 0)]  # (indent, index, depth) of the lines above
         for index, raw in enumerate(entry.split("\n"), start=1):
             indent = len(raw) - len(raw.lstrip(" "))
             body = raw.strip()
@@ -131,9 +131,8 @@ def parse(text: str) -> Parsed:
                 continue
             while open_levels[-1][0] >= indent:
                 open_levels.pop()
-            parent = open_levels[-1][1]
-            open_levels.append((indent, index))
-            depth = lines_depth(lines, parent)
+            parent, depth = open_levels[-1][1], open_levels[-1][2] + 1
+            open_levels.append((indent, index, depth))
             body = _clean(body[1:], number, heading, fixes)
             see = _SEE.fullmatch(body)
             if see:
@@ -147,14 +146,3 @@ def parse(text: str) -> Parsed:
                     problems.append(Problem(number, heading, "reference not read", unread))
             lines.append(Line(heading, index, depth, parent, label, tuple(refs), None, number))
     return Parsed(tuple(lines), tuple(problems), tuple(fixes))
-
-
-def lines_depth(lines: list[Line], parent: int) -> int:
-    """The depth of a new line under `parent` (an index in the heading being read, the last one)."""
-    heading = lines[-1].heading
-    for line in reversed(lines):
-        if line.heading != heading:
-            break
-        if line.index == parent:
-            return line.depth + 1
-    raise NaveError(f"{heading}: no line {parent} above")
