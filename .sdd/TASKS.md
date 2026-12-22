@@ -62,10 +62,34 @@ Calls agreed with the tasks (the owner decided the first two on 2026-12-22; all 
 - **Acceptance criteria:** AC-FR014-01
 - **Action:** The same for `name-match` and `tvtms`, test first.
 
+### TASK-086 — Record `adr-026` and the task list
+
+- [x] **Done**
+- **Work Item:** WI-019
+- **Depends on:** TASK-084
+- **Acceptance criteria:** AC-FR014-01
+- **Action:** Add `adr-026` to `adr.md` (Accepted by the owner on 2026-12-22) and TASK-087 to TASK-089 to this file.
+
+### TASK-087 — A bar in every stage
+
+- [ ] **Done**
+- **Work Item:** WI-019
+- **Depends on:** TASK-086
+- **Acceptance criteria:** AC-FR014-01
+- **Action:** Add `tqdm` with `uv add`, add `src/bible_ontology/progress.py` (`track`, `enable`), test first that `track` returns the iterable untouched when bars are off and counts every item when on. Use it in the main loops of the parsers, the `add_*` steps, the shape check (replacing the text line) and the shard writer, and test that the written files are the same with bars on and off.
+
+### TASK-088 — One command for all sources
+
+- [ ] **Done**
+- **Work Item:** WI-019
+- **Depends on:** TASK-087
+- **Acceptance criteria:** AC-FR014-01
+- **Action:** Add `src/bible_ontology/run_all.py`, test first with invented sources: it converts the sources in a fixed order, shows one bar over the sources, copies each report to `reports/`, stops at the first failure with the source named, and a second run gives the same bytes.
+
 ### TASK-085 — Commit the reports
 
 - [ ] **Done**
 - **Work Item:** WI-019
-- **Depends on:** TASK-084
+- **Depends on:** TASK-088
 - **Acceptance criteria:** AC-FR014-01
 - **Action:** Add the command that refreshes `reports/<source>.report.tsv` from a conversion, test first that two runs give the same bytes; run it for the seven sources on the pinned files, commit the reports, record the counts in `.sdd/CHANGELOG.md` and close the Work Item. Nothing is uploaded to Hugging Face.
