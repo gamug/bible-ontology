@@ -152,7 +152,7 @@ class ConvertTest(unittest.TestCase):
         self.assertIn("SHA-256", err)
 
     def test_the_registered_converters_are_the_ones_that_exist(self):
-        self.assertEqual(set(CONVERTERS), {"tipnr", "nave", "cross-references", "topic-scores"})
+        self.assertEqual(set(CONVERTERS), {"tipnr", "nave", "cross-references", "topic-scores", "geocoding"})
 
     def test_what_a_converter_skips_is_written_to_a_report_beside_the_shards(self):
         def skipping(paths, source):

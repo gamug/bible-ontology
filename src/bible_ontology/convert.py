@@ -23,6 +23,7 @@ from rdflib import Graph, Namespace
 from bible_ontology.checking import CHUNK, Progress, WorkerError, check_graph
 from bible_ontology.claims import add_source
 from bible_ontology.fetch import CACHE, FetchError, fetch
+from bible_ontology.geocoding_import import convert as convert_geocoding
 from bible_ontology.nave_import import convert as convert_nave
 from bible_ontology.openbible_import import convert as convert_openbible
 from bible_ontology.pins import Source, load_pins
@@ -40,6 +41,7 @@ CONVERTERS: dict[str, Converter] = {
     "nave": convert_nave,
     "cross-references": convert_openbible,
     "topic-scores": convert_topics,
+    "geocoding": convert_geocoding,
 }
 
 

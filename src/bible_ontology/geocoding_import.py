@@ -6,17 +6,21 @@ precedence is set between candidates. A coordinate whose modern place takes it f
 is share-alike data and is refused and reported, and none of its values is written (adr-014).
 """
 
-from collections.abc import MutableMapping
+from collections import defaultdict
+from collections.abc import Mapping, MutableMapping
 from decimal import Decimal
+from pathlib import Path
 from urllib.parse import quote
 
 from rdflib import RDF, Graph, Literal, URIRef
 
 from bible_ontology.claims import source_iri
-from bible_ontology.geocoding import Parsed
+from bible_ontology.fetch import CACHE, fetch
+from bible_ontology.geocoding import FILES, Parsed, parse
 from bible_ontology.openbible import Problem
 from bible_ontology.passage import BASE, BO
-from bible_ontology.pins import Source
+from bible_ontology.pins import Source, load_pins
+from bible_ontology.report import Converted
 from bible_ontology.tipnr import parse as parse_tipnr
 
 REFUSED = "location refused: its coordinate comes from OpenStreetMap (ODbL, adr-014)"
@@ -72,3 +76,17 @@ def report_join(parsed: Parsed, tipnr: set[str]) -> list[Problem]:
             out.append(Problem(None, place, "join: the geocoded place has no TIPNR place", tag))
     out.extend(Problem(None, tag, "join: the TIPNR place has no geocoded place", "") for tag in sorted(tipnr - matched))
     return out
+
+
+def pinned_tipnr() -> str:
+    """The text of the pinned TIPNR file, for the join."""
+    return fetch(load_pins()["tipnr"], CACHE)["tipnr.txt"].read_text(encoding="utf-8")
+
+
+def convert(paths: Mapping[str, Path], source: Source) -> Converted:
+    """Read the pinned files and return the locations with what was refused, left out or unmatched."""
+    parsed = parse(*(paths[name].read_text(encoding="utf-8") for name in FILES))
+    kinds: dict[str, Graph] = defaultdict(Graph)
+    skipped = [*parsed.problems, *add_locations(parsed, source, kinds)]
+    skipped += report_join(parsed, tipnr_places(pinned_tipnr()))
+    return Converted(dict(kinds), skipped)
