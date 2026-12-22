@@ -749,3 +749,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 breaks `adr-007` and splits every source's links to the same verse.
 - **Traceability**: `FR-013`, `FR-018`, `UC-004`; amends the claim vocabulary of `adr-010`; WI-018
 - **External Docs**: `docs/research/stepbible-data.md` section 4
+
+### `adr-025`: Committed coverage reports and a read-written-listed check
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Every converter already returns what it left out and `convert.py` writes it to `<out>/<source>.report.tsv`, but `UC-003` says the report is committed through a pull request, `build/` is git-ignored, and nothing proves that a record is never lost: a converter could drop a record and report nothing. Measured on the seven real reports (2026-12-22): 0.6 MB in total, the largest 240 KB (`name-match`).
+- **Decision Drivers**:
+  - **Business goal**: the maintainer reviews, in a pull request, exactly what each conversion left out and why
+  - **Technical constraint**: `FR-014`, `FR-016` (the reports must be byte-identical for the same pinned source) and `adr-004` (no raw source file is committed)
+  - **Quality attribute**: a record is never lost without a line in the report
+- **Considered Options**:
+  1. Commit the full reports in `reports/`, and give every converter count lines that a test reconciles
+  2. Commit one summary per source and keep the records only on the maintainer's machine
+  3. Commit both
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-22 (full reports in `reports/`; a counts line per source). Each converter states, as count lines with no line number, the unit it reads (for example a TIPNR record or a TVTMS cell), how many it read, how many it wrote and how many it left out, and the unit left out is the difference. A unit left out is either listed on its own line or counted in a named line, as `cross-references` counts the rows under ten votes. A test per converter on invented data fails when read is not written plus left out, or when a unit left out has no line and no count. `reports/<source>.report.tsv` is the converter's report as written, refreshed by one command, and a test fails when two runs give different bytes. The reports hold references, tags and reasons only, never source text beyond a name or tag the source gives.
+- **Consequences (Positive)**: A reviewer reads every omission in a pull request; a converter that drops a record fails its test.
+- **Consequences (Trade-offs)**: The reports add about 0.6 MB to the repository and change whenever a source pin changes; each converter needs a unit and a count that its author has to define.
+- **Mitigation**: The reports are reproduced from the pins by one command, and a pin change already goes through a pull request.
+- **Rejected Options**: Option 2 hides the records the owner wants to review; option 3 keeps the same size as option 1 and adds a second file to maintain.
+- **Traceability**: `FR-014`, `FR-016`, `UC-003`; WI-019
+- **External Docs**: `docs/research/README.md` section 5
