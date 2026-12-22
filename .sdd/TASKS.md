@@ -52,7 +52,7 @@ Calls agreed with the tasks (the owner decided the first four on 2026-12-22; all
 
 ### TASK-077 — Read the TVTMS rows
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-018
 - **Depends on:** TASK-076
 - **Acceptance criteria:** AC-FR013-01
