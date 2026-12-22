@@ -10,12 +10,16 @@ of rules, and reports each fix and each thing it cannot read, so that nothing is
 
 import csv
 import io
+import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 from bible_ontology.passage import ontology_books
 
 COLUMNS = ["section", "subject", "entry"]
+PATCH_FILE = Path(__file__).parents[2] / "data" / "nave-patch.json"
 CODE_FIXES = {"1JHN": "1JN", "Isa": "ISA"}  # the only misspelt book codes in the pinned file
 _BRACKET = re.compile(r"\[\d+\]")
 _ZERO = re.compile(r"(?<![0-9A-Za-z])0(?=[A-Z])")
@@ -63,6 +67,29 @@ class Problem:
 
 
 @dataclass(frozen=True)
+class Patch:
+    """A replacement entry for one heading, with where it came from (adr-014, adr-021).
+
+    `entry` is in the CSV's own layout. `unread` lists what its source printed but did not make clear,
+    so that the conversion can report it.
+    """
+
+    heading: str
+    entry: str
+    unread: tuple[str, ...]
+    source_url: str
+    fetched: str
+
+
+def read_patch(path: Path = PATCH_FILE) -> Patch:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return Patch(data["heading"], data["entry"], tuple(data["unread"]), data["source_url"], data["fetched"])
+    except (KeyError, TypeError, json.JSONDecodeError) as error:
+        raise NaveError(f"{path} is not a Nave's patch file: {error!r}") from None
+
+
+@dataclass(frozen=True)
 class Parsed:
     lines: tuple[Line, ...]
     problems: tuple[Problem, ...]
@@ -104,7 +131,7 @@ def _refs(rest: str, codes: frozenset[str], row: int, heading: str, fixes: list[
     return refs, "; ".join(unread)
 
 
-def parse(text: str) -> Parsed:
+def parse(text: str, patches: Iterable[Patch] = ()) -> Parsed:
     csv.field_size_limit(2**31 - 1)
     rows = csv.reader(io.StringIO(text.removeprefix("\ufeff"), newline=""))
     if next(rows, None) != COLUMNS:
@@ -115,6 +142,7 @@ def parse(text: str) -> Parsed:
     lines: list[Line] = []
     problems: list[Problem] = []
     fixes: list[Problem] = []
+    waiting = {patch.heading: patch for patch in patches}
     for number, columns in enumerate(rows, start=1):
         if len(columns) != len(COLUMNS):
             problems.append(Problem(number, None, "row not read: it does not have three columns", ",".join(columns)))
@@ -122,6 +150,17 @@ def parse(text: str) -> Parsed:
         _, subject, entry = columns
         heading = _clean(subject, number, subject, fixes)
         lines.append(Line(heading, 0, 0, None, heading, (), None, number))
+        patch = waiting.pop(heading, None)
+        if patch is not None:
+            entry = patch.entry
+            fixes.append(
+                Problem(
+                    number, heading, "fixed: entry replaced by a patch", f"{patch.source_url}, fetched {patch.fetched}"
+                )
+            )
+            for unread in patch.unread:
+                reason = "reference not read: the patch's source does not say what it means"
+                problems.append(Problem(number, heading, reason, unread))
         open_levels: list[tuple[int, int, int]] = [(-1, 0, 0)]  # (indent, index, depth) of the lines above
         for index, raw in enumerate(entry.split("\n"), start=1):
             indent = len(raw) - len(raw.lstrip(" "))
@@ -145,4 +184,6 @@ def parse(text: str) -> Parsed:
                 if unread:
                     problems.append(Problem(number, heading, "reference not read", unread))
             lines.append(Line(heading, index, depth, parent, label, tuple(refs), None, number))
+    if waiting:
+        raise NaveError(f"a patch names a heading the file lacks: {sorted(waiting)}")
     return Parsed(tuple(lines), tuple(problems), tuple(fixes))

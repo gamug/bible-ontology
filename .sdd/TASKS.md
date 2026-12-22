@@ -65,7 +65,7 @@ Calls agreed with the tasks:
 
 ### TASK-056 — Patch for the cut-off entry
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-013
 - **Depends on:** TASK-052
 - **Acceptance criteria:** AC-FR008-01
