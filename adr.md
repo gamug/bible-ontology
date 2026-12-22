@@ -598,3 +598,32 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: One check with a progress line leaves the cost and the loss on interruption; replacing pySHACL changes `adr-002` and every shape's semantics, so it is a fallback only if chunking still exceeds the budget.
 - **Traceability**: `FR-007`, `UC-003`, `RSK-001`; amends `adr-002`; TASK-051
 - **External Docs**: none
+
+### `adr-020`: A name form without a verse is a warning
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-21
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The first full TIPNR run found 13 name forms (Miktam, Gittith, Shiggaion, Al-taschith, Mahalath, Muth-labben and others) whose only verse references are psalm titles. The owner decided that verse 0 is skipped and reported, so these forms have no `occursIn`, but the `NameForm` shape required at least one.
+- **Decision Drivers**:
+  - **Business goal**: the graph holds what the source states (`FR-007`)
+  - **Quality attribute**: no record is dropped for not fitting a shape, as in `adr-017`
+- **Considered Options**:
+  1. Make a missing `occursIn` a warning, as `originalText` is
+  2. Do not import forms that have no verse
+- **Decision**: Adopt option 1, as the owner chose on 2026-12-21. The `NameForm` shape keeps its class check on `occursIn` as a violation and reports a form with no `occursIn` as a warning. The skipped verse-0 references stay in the conversion report.
+- **Consequences (Positive)**: Every name form in the source is kept, and the report lists what was left out.
+- **Consequences (Trade-offs)**: A form can exist with no passage, so a consumer that joins forms to verses must allow for it.
+- **Mitigation**: The warning is counted in the run summary and the report names the skipped references.
+- **Rejected Options**: Dropping the forms loses names the source states and any family or place link that points to them.
+- **Traceability**: `FR-007`, `UC-003`; amends `adr-017`; TASK-051
+- **External Docs**: none

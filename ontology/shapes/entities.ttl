@@ -69,7 +69,7 @@ bos:NameForm a sh:NodeShape ;
     sh:targetClass bo:NameForm ;
     sh:closed true ;
     sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ) ;
-    sh:property bos:originalText , bos:originalTextGiven , bos:translatedName , bos:dStrong , bos:occursIn , bos:formOf .
+    sh:property bos:originalText , bos:originalTextGiven , bos:translatedName , bos:dStrong , bos:occursIn , bos:occursInGiven , bos:formOf .
 
 # Original text is optional: some TIPNR entries have verses but no Hebrew or Greek (adr-017). Its
 # absence is a source gap, so a warning.
@@ -85,8 +85,13 @@ bos:translatedName a sh:PropertyShape ;
 bos:dStrong a sh:PropertyShape ;
     sh:path bo:dStrong ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
+# A form that occurs only in psalm titles has no verse, because verse 0 is not imported (adr-020). Its
+# absence is a source gap, so a warning.
 bos:occursIn a sh:PropertyShape ;
-    sh:path bo:occursIn ; sh:minCount 1 ; sh:class bo:Passage .
+    sh:path bo:occursIn ; sh:class bo:Passage .
+
+bos:occursInGiven a sh:PropertyShape ;
+    sh:path bo:occursIn ; sh:minCount 1 ; sh:severity sh:Warning .
 
 bos:formOf a sh:PropertyShape ;
     sh:path bo:formOf ;

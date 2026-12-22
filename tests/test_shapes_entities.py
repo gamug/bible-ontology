@@ -40,7 +40,7 @@ CASES = {
     "number-translatedName": {("translatedName", VIOLATION)},
     "two-dStrong": {("dStrong", VIOLATION)},
     "number-dStrong": {("dStrong", VIOLATION)},
-    "missing-occursIn": {("occursIn", VIOLATION)},
+    "missing-occursIn": {("occursInGiven", WARNING)},
     "occursIn-not-passage": {("occursIn", VIOLATION)},
     "formOf-not-entity": {("formOf", VIOLATION)},
     "undeclared-form": {("NameForm", VIOLATION)},
