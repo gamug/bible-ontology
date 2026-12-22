@@ -101,7 +101,8 @@ bos:NameFormTyped a sh:NodeShape ;
     sh:targetSubjectsOf bo:originalText , bo:translatedName , bo:dStrong , bo:occursIn , bo:formOf ;
     sh:class bo:NameForm .
 
-# Locations. The confidence is kept as the source states it, so it has no upper bound; TIPNR
+# Locations. The confidence is kept as the source states it, so it has no bound (a negative value is a
+# rejected identification, adr-022); TIPNR
 # coordinates come without one, which is a source gap.
 
 bos:Location a sh:NodeShape ;
@@ -120,7 +121,7 @@ bos:longitude a sh:PropertyShape ;
     sh:minInclusive -180 ; sh:maxInclusive 180 .
 
 bos:confidence a sh:PropertyShape ;
-    sh:path bo:confidence ; sh:maxCount 1 ; sh:datatype xsd:decimal ; sh:minInclusive 0 .
+    sh:path bo:confidence ; sh:maxCount 1 ; sh:datatype xsd:decimal .
 
 bos:confidenceGiven a sh:PropertyShape ;
     sh:path bo:confidence ; sh:minCount 1 ; sh:severity sh:Warning .

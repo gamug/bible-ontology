@@ -33,7 +33,7 @@ Calls agreed with the tasks:
 
 ### TASK-064 — Relax the confidence shape
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-016
 - **Depends on:** TASK-063
 - **Acceptance criteria:** AC-FR011-01
