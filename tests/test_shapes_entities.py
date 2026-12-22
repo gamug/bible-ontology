@@ -54,7 +54,7 @@ CASES = {
     "high-longitude": {("longitude", VIOLATION)},
     "two-longitude": {("longitude", VIOLATION)},
     "integer-longitude": {("longitude", VIOLATION)},
-    "negative-confidence": {("confidence", VIOLATION)},
+    "negative-confidence": set(),  # a rejected identification is information the source gives (adr-022)
     "two-confidence": {("confidence", VIOLATION)},
     "integer-confidence": {("confidence", VIOLATION)},
     "missing-confidence": {("confidenceGiven", WARNING)},
