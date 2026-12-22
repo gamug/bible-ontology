@@ -10,6 +10,8 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
 
+MATCH_METHODS = ("exact-normalised", "alias")  # how a name match was found (adr-012)
+
 
 class ClaimError(ValueError):
     """An arc that cannot be recorded as given; it is reported, never merged or guessed."""
@@ -118,6 +120,40 @@ def add_unresolved(graph: Graph, source: Source, subject: URIRef, predicate: URI
     recorded = set(graph.triples((claim, None, None)))
     if recorded and recorded != triples:
         raise ClaimError(f"the source states {subject} {predicate} {text!r} twice, differently")
+    for triple in triples:
+        graph.add(triple)
+    return claim
+
+
+def add_name_match(
+    graph: Graph, source: Source, topic: URIRef, target: URIRef, *, method: str, candidate_count: int
+) -> URIRef:
+    """Add a `NameMatch` claim from a Nave's topic to a TIPNR name and return its IRI (adr-012, adr-023).
+
+    A match is no shortcut and no identity: there is no triple between the two nodes, only the claim.
+    `ambiguous` is true when there are several candidates. The source gives no verse for it.
+    """
+    for term in (topic, target):
+        if not isinstance(term, URIRef):
+            raise ClaimError(f"a name match links two IRIs, got {term!r}")
+    if method not in MATCH_METHODS:
+        raise ClaimError(f"a name match is found by one of {MATCH_METHODS}, got {method!r}")
+    if type(candidate_count) is not int or candidate_count < 1:
+        raise ClaimError(f"a match has 1 or more candidates, got {candidate_count!r}")
+    claim = _claim_iri(source, BO.nameMatchTarget, topic, str(target))
+    triples = {
+        (claim, RDF.type, BO.NameMatch),
+        (claim, BO.claimSubject, topic),
+        (claim, BO.nameMatchTarget, target),
+        (claim, BO.source, source_iri(source)),
+        (claim, BO.method, Literal(method)),
+        (claim, BO.ambiguous, Literal(candidate_count > 1)),
+        (claim, BO.candidateCount, Literal(candidate_count)),
+        (claim, BO.noVerseInSource, Literal(True)),
+    }
+    recorded = set(graph.triples((claim, None, None)))
+    if recorded and recorded != triples:
+        raise ClaimError(f"the match of {topic} to {target} is stated twice, differently")
     for triple in triples:
         graph.add(triple)
     return claim
