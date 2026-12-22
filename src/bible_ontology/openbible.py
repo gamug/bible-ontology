@@ -34,8 +34,8 @@ class Row:
 
 @dataclass(frozen=True)
 class Problem:
-    line: int
-    tag: str
+    line: int | None
+    tag: str | None
     reason: str
     text: str
 
