@@ -153,10 +153,16 @@ class OntologyPassageTest(unittest.TestCase):
                 self.assertEqual(list(self.graph.objects(BOOK[usfm], BO.tipnrBookCode)), [Literal(code)])
         self.assertEqual(len(list(self.graph.triples((None, BO.tipnrBookCode, None)))), 66)
 
-    def test_the_other_source_code_crosswalks_are_not_guessed(self):
-        for prop in ("naveBookCode", "openbibleBookCode"):
-            with self.subTest(prop=prop):
-                self.assertEqual(list(self.graph.triples((None, BO[prop], None))), [])
+    def test_nave_book_codes_are_the_ones_found_in_the_real_file(self):
+        """Read from the pinned file in TASK-052: the USFM code, except Song of Solomon (So) and Jude (Jude)."""
+        for usfm in ORDER:
+            code = {"SNG": "So", "JUD": "Jude"}.get(usfm, usfm)
+            with self.subTest(usfm=usfm):
+                self.assertEqual(list(self.graph.objects(BOOK[usfm], BO.naveBookCode)), [Literal(code)])
+        self.assertEqual(len(list(self.graph.triples((None, BO.naveBookCode, None)))), 66)
+
+    def test_the_openbible_code_crosswalk_is_not_guessed(self):
+        self.assertEqual(list(self.graph.triples((None, BO.openbibleBookCode, None))), [])
 
     def test_passage_endpoints_and_ordinals(self):
         for prop in ("fromChapter", "fromVerse", "toChapter", "toVerse", "fromOrdinal", "toOrdinal"):

@@ -101,6 +101,10 @@ class Books:
     def __len__(self) -> int:
         return len(self._usfm)
 
+    def codes(self, source: str) -> frozenset[str]:
+        """Every code the given source uses for a book."""
+        return frozenset(code for name, code in self._codes if name == source)
+
     def by_usfm(self, code: str) -> Book:
         try:
             return self._usfm[code]
