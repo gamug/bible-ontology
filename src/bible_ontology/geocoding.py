@@ -14,6 +14,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from bible_ontology.openbible import Problem
+from bible_ontology.progress import track
 
 TIPNR_NAME = "Translators Individualised Proper Names"
 WIKIDATA_NAME = "Wikidata"
@@ -91,7 +92,7 @@ def parse(ancient: str, modern: str, sources: str) -> Parsed:
     candidates: list[Candidate] = []
     problems: list[Problem] = []
     places: dict[str, str | None] = {}
-    for number, line in _rows(ancient):
+    for number, line in track(list(_rows(ancient)), "[1/4] geocoding: read places"):
         try:
             row = json.loads(line)
             ident, name = row["id"], row.get("friendly_id") or row["id"]

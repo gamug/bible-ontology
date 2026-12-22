@@ -15,6 +15,7 @@ from bible_ontology.claims import add_arc
 from bible_ontology.openbible import MINIMUM_VOTES, Parsed, Problem, parse, read
 from bible_ontology.passage import BO
 from bible_ontology.pins import Source
+from bible_ontology.progress import track
 from bible_ontology.report import Converted, reconcile
 from bible_ontology.triples import add_passage
 
@@ -22,7 +23,7 @@ from bible_ontology.triples import add_passage
 def add_cross_references(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> None:
     """Add a `crossReference` arc for each row (kind `reference`) and its passages (kind `passage`)."""
     arcs, passages = (kinds.setdefault(name, Graph()) for name in ("reference", "passage"))
-    for row in parsed.rows:
+    for row in track(parsed.rows, "[1/4] OpenBible: write cross-references"):
         here, there = add_passage(passages, row.source), add_passage(passages, row.target)
         add_arc(arcs, source, here, BO.crossReference, there, backed_by=[here], votes=row.votes)
 

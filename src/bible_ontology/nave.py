@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bible_ontology.passage import ontology_books
+from bible_ontology.progress import track
 
 COLUMNS = ["section", "subject", "entry"]
 PATCH_FILE = Path(__file__).parents[2] / "data" / "nave-patch.json"
@@ -143,7 +144,7 @@ def parse(text: str, patches: Iterable[Patch] = ()) -> Parsed:
     problems: list[Problem] = []
     fixes: list[Problem] = []
     waiting = {patch.heading: patch for patch in patches}
-    for number, columns in enumerate(rows, start=1):
+    for number, columns in track(enumerate(rows, start=1), "[1/4] Nave: read rows"):
         if len(columns) != len(COLUMNS):
             problems.append(Problem(number, None, "row not read: it does not have three columns", ",".join(columns)))
             continue

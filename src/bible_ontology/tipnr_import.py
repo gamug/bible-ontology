@@ -17,6 +17,7 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.claims import add_arc, source_iri
 from bible_ontology.passage import BASE, BO, Passage, PassageError, ontology_books
 from bible_ontology.pins import Source
+from bible_ontology.progress import track
 from bible_ontology.report import Converted, Count, reconcile
 from bible_ontology.tipnr import Form, Parsed, Problem, Record, parse
 from bible_ontology.triples import add_passage
@@ -87,7 +88,7 @@ def _importable(parsed: Parsed) -> tuple[list[tuple[Record, Form, URIRef]], list
 def add_names(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> list[Problem]:
     """Add entities (kind `entity`), forms (`form`) and locations (`location`) to `kinds`."""
     entities, forms, locations = (kinds.setdefault(name, Graph()) for name in ("entity", "form", "location"))
-    for record in parsed.records:
+    for record in track(parsed.records, "[1/4] TIPNR: write names", "record"):
         _, classes, excluded = _kind(record)
         node = entity_node(record)
         for cls in classes:
@@ -107,7 +108,7 @@ def add_names(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph])
             add_arc(locations, source, node, BO.hasLocation, where, backed_by=[])
 
     importable, problems = _importable(parsed)
-    for record, form, form_iri in importable:
+    for record, form, form_iri in track(importable, "[1/4] TIPNR: write name forms", "form"):
         forms.add((form_iri, RDF.type, BO.NameForm))
         for name, value in (
             ("originalText", form.original),
@@ -124,7 +125,7 @@ def add_occurrences(parsed: Parsed, source: Source, kinds: MutableMapping[str, G
     """Add one `occursIn` arc per form and verse (kind `occurrence`) and the passages (kind `passage`)."""
     arcs, passages = (kinds.setdefault(name, Graph()) for name in ("occurrence", "passage"))
     books, problems = ontology_books(), []
-    for record, form, form_iri in _importable(parsed)[0]:
+    for record, form, form_iri in track(_importable(parsed)[0], "[1/4] TIPNR: write occurrences", "form"):
         for ref in form.refs:
             if ref.verse == 0:
                 reason = "verse 0 (a psalm title) is outside the passage model"
@@ -234,7 +235,7 @@ def add_tribes(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
     """Add a group for each tribe or nation value and a `memberOfTribe` arc for each person (kind `tribe`)."""
     graph = kinds.setdefault("tribe", Graph())
     problems: list[Problem] = []
-    for record in parsed.records:
+    for record in track(parsed.records, "[1/4] TIPNR: write tribes", "record"):
         if record.tribe is None:
             continue
         value, marker = record.tribe, None

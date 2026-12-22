@@ -16,6 +16,7 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.claims import add_arc
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
+from bible_ontology.progress import track
 from bible_ontology.report import Converted, reconcile
 from bible_ontology.topic_scores import Parsed, parse, read
 from bible_ontology.triples import add_passage
@@ -29,7 +30,7 @@ def search_topic_node(label: str) -> URIRef:
 def add_search_topics(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> None:
     """Add the topics (kind `searchtopic`), a `relevantTo` arc for each row (kind `reference`) and the passages."""
     topics, arcs, passages = (kinds.setdefault(name, Graph()) for name in ("searchtopic", "reference", "passage"))
-    for row in parsed.rows:
+    for row in track(parsed.rows, "[1/4] topic scores: write rows"):
         node = search_topic_node(row.topic)
         topics.add((node, RDF.type, BO.SearchTopic))
         topics.add((node, BO.labelEn, Literal(row.topic)))

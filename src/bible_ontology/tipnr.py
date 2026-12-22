@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
+from bible_ontology.progress import track
+
 DASH = "\u2013"  # every sub-record line starts with an en dash
 SECTIONS = ("PERSON(s)", "PLACE", "PLACE+PERSON", "OTHER", "EXCLUDED OTHER")
 PLACE_SECTIONS = ("PLACE", "PLACE+PERSON")  # these two have the place column layout
@@ -245,7 +247,8 @@ def parse(text: str) -> Parsed:
     reader = _Reader()
     section = None
     mode = "preamble"  # preamble, head, record, skip or end
-    for number, line in enumerate(text.removeprefix("\ufeff").split("\n"), start=1):
+    lines = list(enumerate(text.removeprefix("\ufeff").split("\n"), start=1))
+    for number, line in track(lines, "[1/4] TIPNR: read lines", "line"):
         line = line.rstrip("\r")
         if mode == "end":
             if line.strip():

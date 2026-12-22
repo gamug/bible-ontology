@@ -15,11 +15,13 @@ import argparse
 import os
 import shutil
 import sys
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from rdflib import Graph, Namespace
 
+from bible_ontology import progress as bars
 from bible_ontology.checking import CHUNK, Progress, WorkerError, check_graph
 from bible_ontology.claims import add_source
 from bible_ontology.fetch import CACHE, FetchError, fetch
@@ -54,20 +56,25 @@ class ConversionError(RuntimeError):
 
 
 def _load(folder: Path, into: Graph) -> Graph:
-    for path in sorted(folder.glob("*.ttl")):
+    for path in bars.track(sorted(folder.glob("*.ttl")), f"[2/4] load {folder.name}", "file"):
         into.parse(path, format="turtle")
     return into
+
+
+def _stage(number: int, text: str) -> None:
+    """Say which of the four stages starts, on stderr, so a long silent step is never mistaken for a hang."""
+    print(f"[{number}/4] {text}", file=sys.stderr, flush=True)
 
 
 def check(kinds: Mapping[str, Graph], jobs: int = 1, work: Path | None = None, progress=None) -> int:
     """Validate the whole output against the shapes; return the warnings, raise on a violation."""
     data = _load(ONTOLOGY, Graph())
-    for graph in kinds.values():
+    for graph in bars.track(list(kinds.values()), "[2/4] merge graphs", "graph"):
         data += graph
+    shapes = _load(ONTOLOGY / "shapes", Graph())
+    _stage(3, "checking the graph against the shapes in chunks (finished chunks are kept to resume)")
     try:
-        found = check_graph(
-            data, _load(ONTOLOGY / "shapes", Graph()), work=work, jobs=jobs, chunk=CHUNK, progress=progress
-        )
+        found = check_graph(data, shapes, work=work, jobs=jobs, chunk=CHUNK, progress=progress)
     except WorkerError as error:
         raise ConversionError(
             f"{error}. Run the same command again to resume, with fewer --jobs if memory ran out"
@@ -111,6 +118,8 @@ def run(
     source: Source, converter: Converter, out: Path, cache: Path = CACHE, jobs: int = 1
 ) -> tuple[list[Path], int, int]:
     """Convert, check, then write the shards and the report; return the files, warnings and skipped count."""
+    started = time.monotonic()
+    _stage(1, f"{source.id}: reading the pinned input and building the graph")
     made = converter(fetch(source, cache), source)
     if not isinstance(made, Converted):
         made = Converted(made)
@@ -119,9 +128,22 @@ def run(
         raise ConversionError("the shard kind 'source' is reserved for the Source node")
     kinds["source"] = Graph()
     add_source(kinds["source"], source)
+    triples = sum(len(graph) for graph in kinds.values())
+    print(
+        f"      converted in {_clock(time.monotonic() - started)}: {triples} triples, {len(made.skipped)} skipped",
+        file=sys.stderr,
+        flush=True,
+    )
     work = out / f"{source.id}.work"
     _SHOWN[0] = float("-inf")
-    warnings = check(kinds, jobs, work, _progress_line)
+    _stage(2, "loading the ontology, the shapes and the graph")
+    bar = bars.ChunkBar() if bars.enabled() else None
+    try:
+        warnings = check(kinds, jobs, work, bar or _progress_line)
+    finally:
+        if bar:
+            bar.close()
+    _stage(4, "writing the shards and the report")
     paths = write_shards(out, source.id, kinds)
     shutil.rmtree(work, ignore_errors=True)
     report = out / f"{source.id}.report.tsv"
@@ -141,14 +163,29 @@ def _positive(text: str) -> int:
 
 
 def main(argv=None, pins=None, converters=None) -> int:
+    try:
+        return _main(argv, pins, converters)
+    finally:
+        bars.enable(False)  # the bars are on for this command only
+
+
+def _main(argv, pins, converters) -> int:
     parser = argparse.ArgumentParser(prog="bible_ontology.convert", description="Convert one pinned source.")
     parser.add_argument("source", help="source id in sources.toml")
     parser.add_argument("--out", type=Path, default=Path("build"), help="output folder (default: build)")
     parser.add_argument("--cache", type=Path, default=CACHE, help="kept copies of the inputs")
+    parser.add_argument("--reports", type=Path, default=None, help="also copy the report here, to commit it (adr-025)")
+    parser.add_argument(
+        "--bars",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="progress bars on stderr (default: on when stderr is a terminal, plain lines otherwise)",
+    )
     parser.add_argument(
         "--jobs", type=_positive, default=default_jobs(), help="worker processes (default: %(default)s)"
     )
     args = parser.parse_args(argv)
+    bars.enable(sys.stderr.isatty() if args.bars is None else args.bars)
     pins = load_pins() if pins is None else pins
     converters = CONVERTERS if converters is None else converters
     try:
@@ -163,6 +200,9 @@ def main(argv=None, pins=None, converters=None) -> int:
     except KeyboardInterrupt:
         print("stopped; run the same command again to resume from the chunks already checked", file=sys.stderr)
         return 130
+    if args.reports is not None:
+        args.reports.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(paths[-1], args.reports / paths[-1].name)
     for path in paths:
         print(path)
     print(f"{len(paths)} file(s), {warnings} warning(s), {skipped} skipped (see {paths[-1].name})")

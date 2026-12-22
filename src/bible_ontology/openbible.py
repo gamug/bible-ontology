@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bible_ontology.passage import Passage, PassageError, ontology_books
+from bible_ontology.progress import track
 
 MEMBER = "cross_references.txt"
 MINIMUM_VOTES = 10
@@ -82,7 +83,7 @@ def parse(text: str, minimum: int = MINIMUM_VOTES) -> Parsed:
     rows: list[Row] = []
     problems: list[Problem] = []
     below = 0
-    for number, line in enumerate(lines[1:], start=2):
+    for number, line in track(list(enumerate(lines[1:], start=2)), "[1/4] OpenBible: read rows"):
         cells = line.split("\t")
         tag = cells[0]
         if len(cells) != 3:
