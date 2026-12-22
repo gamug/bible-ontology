@@ -1,0 +1,119 @@
+"""Link a Nave's heading to the TIPNR names that match it (FR-012, adr-012, adr-023).
+
+The match is a deterministic comparison of normalised names and never identity. A heading with several
+candidates keeps all of them, each marked ambiguous, and every heading that is ambiguous or has no
+candidate is listed in the report. Only a heading is matched, never the text of a line, and verse overlap
+is neither used nor recorded.
+"""
+
+import re
+import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass
+
+from bible_ontology.nave import Parsed as NaveParsed
+from bible_ontology.tipnr import Parsed as TipnrParsed
+from bible_ontology.tipnr import Record
+
+EXACT, ALIAS = "exact-normalised", "alias"
+_ARTICLE = re.compile(r"(?:the|a|an)\s+(?=\S)")
+_ALIAS_LINE = re.compile(r"(\d+\.\s*)?Also called\s+(.*)", re.DOTALL | re.IGNORECASE)
+_SEPARATOR = re.compile(r",|\s+and\s+|\s+or\s+")
+_CAPITALS = re.compile(r"[A-Z][A-Z'\-. ]*")
+_NOT_CAPITALS = "alias not used: it is not written in capitals"
+_NOT_HEADING = "alias not used: it belongs to a numbered sense or a line, not to the heading"
+_AMBIGUOUS = "ambiguous: several TIPNR names match"
+_UNMATCHED = "not matched: no TIPNR name matches"
+
+
+def normalise(name: str) -> str:
+    """Case-folded, diacritics removed, one leading article removed, `_` read as a space (adr-012)."""
+    decomposed = unicodedata.normalize("NFKD", name)
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    spaced = " ".join(plain.casefold().replace("_", " ").split())
+    return _ARTICLE.sub("", spaced, count=1)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    record: Record
+    method: str
+
+
+@dataclass(frozen=True)
+class Match:
+    """A heading and every TIPNR name it may be, ordered by tag."""
+
+    heading: str
+    candidates: tuple[Candidate, ...]
+
+
+@dataclass(frozen=True)
+class Item:
+    """Something for the report: a heading with its row, or a count with no line and no heading."""
+
+    line: int | None
+    tag: str | None
+    reason: str
+    text: str
+
+
+def _aliases(nave: NaveParsed, first: dict[str, int]) -> tuple[dict[str, list[str]], list[Item]]:
+    """The alias names directly under each heading, and the alias text that is not used."""
+    found: dict[str, list[str]] = defaultdict(list)
+    items: list[Item] = []
+    for line in nave.lines:
+        alias = _ALIAS_LINE.fullmatch(line.text)
+        if alias is None or first[line.heading] != line.row:
+            continue
+        if alias.group(1) or line.parent != 0:
+            items.append(Item(line.row, line.heading, _NOT_HEADING, line.text))
+            continue
+        for piece in (p.strip() for p in _SEPARATOR.split(alias.group(2))):
+            if _CAPITALS.fullmatch(piece):
+                found[line.heading].append(piece)
+            elif piece:
+                items.append(Item(line.row, line.heading, _NOT_CAPITALS, piece))
+    return found, items
+
+
+def find_matches(nave: NaveParsed, tipnr: TipnrParsed) -> tuple[list[Match], list[Item]]:
+    """The matches in the order of the file, and the report items (counts, ambiguous and unmatched headings)."""
+    names: dict[str, dict[str, Record]] = defaultdict(dict)
+    excluded = 0
+    for record in tipnr.records:
+        if record.section == "EXCLUDED OTHER":
+            excluded += 1
+        else:
+            names[normalise(record.tag.split("@")[0])][record.tag] = record
+    first: dict[str, int] = {}
+    for line in nave.lines:
+        first.setdefault(line.heading, line.row)
+    aliases, items = _aliases(nave, first)
+
+    matches: list[Match] = []
+    counts = {"one": 0, "several": 0, "none": 0}
+    for heading, row in first.items():
+        found = {tag: Candidate(r, EXACT) for tag, r in names.get(normalise(heading), {}).items()}
+        for alias in aliases.get(heading, []):
+            for tag, record in names.get(normalise(alias), {}).items():
+                found.setdefault(tag, Candidate(record, ALIAS))
+        if not found:
+            counts["none"] += 1
+            items.append(Item(row, heading, _UNMATCHED, ""))
+            continue
+        ordered = tuple(found[tag] for tag in sorted(found))
+        matches.append(Match(heading, ordered))
+        if len(ordered) == 1:
+            counts["one"] += 1
+        else:
+            counts["several"] += 1
+            items.append(Item(row, heading, _AMBIGUOUS, "; ".join(c.record.tag for c in ordered)))
+    for reason, count in (
+        ("headings with one candidate", counts["one"]),
+        ("headings with several candidates", counts["several"]),
+        ("headings with no candidate", counts["none"]),
+        ("TIPNR names left out: excluded", excluded),
+    ):
+        items.append(Item(None, None, reason, str(count)))
+    return matches, items
