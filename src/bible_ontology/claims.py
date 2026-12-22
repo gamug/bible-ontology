@@ -11,6 +11,7 @@ from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
 
 MATCH_METHODS = ("exact-normalised", "alias")  # how a name match was found (adr-012)
+NUMBERINGS = ("hebrew", "latin", "greek")  # the traditions an English-numbered passage is aligned to (adr-024)
 
 
 class ClaimError(ValueError):
@@ -61,6 +62,8 @@ def add_arc(
     """
     if isinstance(backed_by, str):
         raise ClaimError(f"backed_by is a list of passages, got {backed_by!r}")
+    if predicate == BO.alignsTo:
+        raise ClaimError("an alignment names its numbering, so it is written by add_alignment")
     passages = set(backed_by)
     for term in (subject, predicate, obj, *passages):
         if not isinstance(term, URIRef):
@@ -73,7 +76,7 @@ def add_arc(
     )
     claim = _claim_iri(source, predicate, subject, obj)
     triples = {
-        (claim, RDF.type, BO.AlignmentClaim if predicate == BO.alignsTo else BO.Claim),
+        (claim, RDF.type, BO.Claim),
         (claim, BO.claimSubject, subject),
         (claim, BO.claimPredicate, predicate),
         (claim, BO.claimObject, obj),
@@ -156,4 +159,33 @@ def add_name_match(
         raise ClaimError(f"the match of {topic} to {target} is stated twice, differently")
     for triple in triples:
         graph.add(triple)
+    return claim
+
+
+def add_alignment(graph: Graph, source: Source, english: URIRef, other: URIRef, *, object_numbering: str) -> URIRef:
+    """Add the claim that `other`, numbered in a tradition, is the text of the English-numbered `english` (adr-024).
+
+    The claim is backed by both passages and the shortcut `alignsTo` is written with it. The numbering
+    is part of the claim's IRI, so the same two passages in two traditions are two claims.
+    """
+    for term in (english, other):
+        if not isinstance(term, URIRef):
+            raise ClaimError(f"an alignment links two passage IRIs, got {term!r}")
+    if object_numbering not in NUMBERINGS:
+        raise ClaimError(f"the other end is numbered in one of {NUMBERINGS}, got {object_numbering!r}")
+    claim = _claim_iri(source, BO.alignsTo, english, f"{object_numbering}:{other}")
+    triples = {
+        (claim, RDF.type, BO.AlignmentClaim),
+        (claim, BO.claimSubject, english),
+        (claim, BO.claimPredicate, BO.alignsTo),
+        (claim, BO.claimObject, other),
+        (claim, BO.source, source_iri(source)),
+        (claim, BO.subjectNumbering, Literal("english")),
+        (claim, BO.objectNumbering, Literal(object_numbering)),
+        (claim, BO.backedBy, english),
+        (claim, BO.backedBy, other),
+    }
+    for triple in triples:
+        graph.add(triple)
+    graph.add((english, BO.alignsTo, other))
     return claim

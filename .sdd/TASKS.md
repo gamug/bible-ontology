@@ -44,7 +44,7 @@ Calls agreed with the tasks (the owner decided the first four on 2026-12-22; all
 
 ### TASK-076 — Write an alignment claim
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-018
 - **Depends on:** TASK-075
 - **Acceptance criteria:** AC-FR013-01
