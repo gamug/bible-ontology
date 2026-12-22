@@ -6,48 +6,9 @@ Task register for the hierarchy `FR-001 > WI > Task` defined in [`PLAN.md`](./PL
 
 Every Work Item and task carries a checkbox: `[ ]` is open and `[x]` means done. A Work Item is checked only when every task under it is checked, in the same change as its last task. Work Items added here carry the same boxes and follow the same rule.
 
-Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-014 (FR-001 to FR-009) are complete and recorded there; their task text stays in the git history.
+Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-015 (FR-001 to FR-010) are complete and recorded there; their task text stays in the git history.
 
-WI-015 and WI-016 are in progress. WI-017 onwards have no tasks yet.
-
-## WI-015 — OpenBible search topics
-
-- [ ] **Done** (checked only when every task below is checked)
-
-This Work Item converts the pinned `topic-scores.zip` into `SearchTopic` nodes and `relevantTo` arcs to passages (FR-010). Tests use invented data; the real file is read only when the converter is run.
-
-Measured on the pinned file (2026-12-22): 71,427 rows of `Topic`, `OSIS` and `Quality Score`; 6,714 topics; scores from 2 to 100; every reference is a verse or a range inside one book, with the book codes of the cross-references; no repeated topic and passage; 69 topic labels end with a space (534 rows) and none of them collides with another label once trimmed.
-
-Calls agreed with the tasks (from `adr-008`, `adr-011` and `adr-014`; none needs a new ADR):
-
-- A search topic is a `SearchTopic` node whose key is its label, trimmed; the label is kept as `labelEn`. A trailing space is a scan artefact: it is removed and each label that had one is reported once. A search topic is never merged with a Nave's topic, whatever the label.
-- The source's score stays on the claim of the arc as the integer the source gives (`bo:score`), and a node carries no score. The claim is backed by the passage itself.
-- The row's passage is a verse or a from-to range, written with the passage model and the OpenBible book codes of `adr-008`; a row that cannot be read is reported with its line, never dropped.
-- Nothing is filtered (`adr-014`): all 71,427 rows are imported.
-
-### TASK-061 — Read the topic score rows
-
-- [x] **Done**
-- **Work Item:** WI-015
-- **Depends on:** TASK-060
-- **Acceptance criteria:** AC-FR010-01
-- **Action:** Write `src/bible_ontology/topic_scores.py` that reads `topic-scores.txt` from the zip into rows with the topic label, the passage and the score, reusing the reference reader of `openbible.py` (made public for it), trims a trailing space and reports each label so fixed, and reports a row it cannot read, test first on an invented file in the same layout.
-
-### TASK-062 — Search topics and relevance arcs
-
-- [x] **Done**
-- **Work Item:** WI-015
-- **Depends on:** TASK-061
-- **Acceptance criteria:** AC-FR010-01
-- **Action:** Write a `SearchTopic` with its label for each topic and a `relevantTo` arc with its claim and `score` for each row, the passages in their own shard kind, test first (`adr-008`, `adr-011`); the same input gives the same bytes.
-
-### TASK-063 — Run on the real file
-
-- [ ] **Done**
-- **Work Item:** WI-015
-- **Depends on:** TASK-062
-- **Acceptance criteria:** AC-FR010-01
-- **Action:** Register the `topic-scores` converter, run it on the pinned file with `--jobs`, fix what the shapes reject, record the measured counts, the validation time and memory (`RSK-001`) and the shard sizes (`adr-009`), and close WI-015.
+WI-016 is in progress. WI-017 onwards have no tasks yet.
 
 ## WI-016 — OpenBible geocoding
 

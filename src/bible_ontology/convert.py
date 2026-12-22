@@ -29,6 +29,7 @@ from bible_ontology.pins import Source, load_pins
 from bible_ontology.report import Converted, report_text
 from bible_ontology.shards import write_shards
 from bible_ontology.tipnr_import import convert as convert_tipnr
+from bible_ontology.topic_import import convert as convert_topics
 
 ONTOLOGY = Path(__file__).parents[2] / "ontology"
 SH = Namespace("http://www.w3.org/ns/shacl#")
@@ -38,6 +39,7 @@ CONVERTERS: dict[str, Converter] = {
     "tipnr": convert_tipnr,
     "nave": convert_nave,
     "cross-references": convert_openbible,
+    "topic-scores": convert_topics,
 }
 
 
