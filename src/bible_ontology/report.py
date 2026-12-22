@@ -22,6 +22,32 @@ class Skipped(Protocol):
 
 
 @dataclass(frozen=True)
+class Count:
+    """A count line of the report: no source line and no record, only what was counted."""
+
+    reason: str
+    text: str
+    line: int | None = None
+    tag: str | None = None
+
+
+def reconcile(unit: str, *, read: int, written: int, left_out: int) -> list[Count]:
+    """The lines that say how many of a unit were read, written and left out; read is written plus left out.
+
+    A unit left out is listed on its own line or counted in a named line; this only proves the arithmetic.
+    """
+    for name, value in (("read", read), ("written", written), ("left out", left_out)):
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{unit} {name} is a count of 0 or more, got {value!r}")
+    if read != written + left_out:
+        raise ValueError(f"{unit}: {read} read is not {written} written plus {left_out} left out")
+    return [
+        Count(f"{unit} {name}", str(value))
+        for name, value in (("read", read), ("written", written), ("left out", left_out))
+    ]
+
+
+@dataclass(frozen=True)
 class Converted:
     kinds: Mapping[str, Graph]
     skipped: Sequence[Skipped] = ()
