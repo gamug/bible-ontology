@@ -627,3 +627,33 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Dropping the forms loses names the source states and any family or place link that points to them.
 - **Traceability**: `FR-007`, `UC-003`; amends `adr-017`; TASK-051
 - **External Docs**: none
+
+### `adr-021`: Source of the patch for Nave's truncated entry, and fixes for scan artefacts
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-21
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The pinned Nave's file has one entry, `JESUS, THE CHRIST`, cut off at the spreadsheet cell limit (32,767 characters, ending at `1CO 1`). `adr-014` says a references-only patch corrects it but not where the references come from. The CCEL site, the closest to the 1896 text, refuses automated access. The only copy found is a re-typeset edition on Bible Study Tools, whose headings differ from the CSV's and which has visible slips (a temptation passage given as `Matthew 1:11`). The file also has 68 lines with scan artefacts (`[2601]GOD, LOVE OF`, a zero for the letter O, lower-case book codes).
+- **Decision Drivers**:
+  - **Business goal**: the graph holds the whole of the most important heading
+  - **Quality attribute**: the graph never shows a reference nobody can trace
+- **Considered Options**:
+  1. Take the references of the whole entry from the Bible Study Tools page, as the owner chose on 2026-12-21
+  2. Import the entry as cut and add the patch later
+  3. The owner copies the missing tail from CCEL in a browser
+- **Decision**: Adopt option 1. The patch is a small data file with the page address and the fetch date; it holds the headings as labels and their references, no prose, and replaces the CSV's lines for that entry, which are not used. Its references pass the same reference reader as the CSV, and a reference that does not parse is reported, not guessed. Scan artefacts are fixed by a fixed list of rules (strip a bracketed number, read a zero before a letter as O, upper-case a book code) and each fix goes in the conversion report; any other line that does not read is reported and left alone.
+- **Consequences (Positive)**: The entry is complete and every reference is traceable to a recorded address.
+- **Consequences (Trade-offs)**: One entry comes from a different edition, with its own structure and possible slips; the graph's account of it is not purely Nave's 1896 order.
+- **Mitigation**: The patched entry is named in the report and in the source's change note; the file can be replaced with a CCEL-based one without changing code.
+- **Rejected Options**: Option 2 leaves the entry short; option 3 waits on the owner.
+- **Traceability**: `FR-008`, `UC-003`; amends `adr-014`; TASK-056
+- **External Docs**: https://www.biblestudytools.com/concordances/naves-topical-bible/jesus-the-christ.html
