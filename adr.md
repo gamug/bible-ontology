@@ -719,3 +719,33 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 would state that Nave's makes the match, which is false; option 3 loses 599 headings the ADR chose to keep.
 - **Traceability**: `FR-012`, `FR-018`, `UC-004`; amends `adr-012` and `UC-004-EX1`; WI-017
 - **External Docs**: `docs/research/README.md` section 5; `docs/research/bible-ontology.md` section 8
+
+### `adr-024`: Scope and form of the TVTMS alignment arcs
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `adr-007` says other numbering traditions are linked to the English spine by TVTMS alignment arcs, and the ontology has `AlignmentClaim` and the shortcut `alignsTo`, but a `Passage` is version neutral, so an arc cannot yet say which tradition each end is in: Hebrew Genesis 32:2 and English Genesis 32:2 are the same passage node. The TVTMS file also holds columns beyond the four traditions, books outside the 66-book canon, and per-row tests. Measured on the pinned file (2026-12-22): 429 sections in the condensed part, 332 of them in canonical books and 97 in other books; about 2,100 cells equal the English cell and about 2,500 differ.
+- **Decision Drivers**:
+  - **Business goal**: a consumer whose Bible is numbered in the Hebrew, Latin or Greek way can find the English verse a link points to
+  - **Technical constraint**: `FR-013`, `adr-003` (references only), `adr-007` (one version-neutral `Passage`, 66-book canon) and `adr-010` (a claim records each arc)
+  - **Quality attribute**: nothing is guessed; every cell that is not written is counted or listed with its reason
+- **Considered Options**:
+  1. The tradition is a property of the claim (`subjectNumbering` and `objectNumbering`), and passages stay shared
+  2. One passage node per tradition, with the tradition in its IRI
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-22, with these rules, which the owner also chose the same day for traditions, other books and conditions. The traditions are the columns `English KJV` (the spine), `Hebrew`, `Latin` and `Greek`; the other columns (`Greek2`, `Bulgarian`, undivided variants and so on) are not read and are counted. Rows of books outside the 66-book canon are not written and are reported. The test lines (`TEST: If...`) are not stored: a row is per tradition, so the condition is implied by the column. Details stated here for approval: only the condensed part between `#DataStart(Condensed)` and `#DataEnd(Condensed)` is read; a row is a line whose first field is a row type, and a line starting `#` or `TEST` is not a row; the column `Greek*` (the mark for a changed verse order) is read as Greek. A cell writes an arc only when it is a plain reference (`Book.c:v` or `Book.c:v-v`) different from the English cell of the same row; an equal cell is counted, and `Absent`, `NoVerse`, a bracket `[=...]`, a subverse (`.n` or `!a`) and a comma list are reported, each with its reason. An alignment claim has the English passage as subject and the other as object, the predicate `alignsTo`, `subjectNumbering "english"`, `objectNumbering` one of `hebrew`, `latin` or `greek`, and both passages as `backedBy`; the shortcut `alignsTo` is written as for every other arc. The claim IRI includes the numbering, so the same two passages in two traditions are two claims. The Source is the existing `tvtms`.
+- **Consequences (Positive)**: Passage nodes stay shared with every other source; a consumer reads the tradition from the claim; nothing about verse text is stored.
+- **Consequences (Trade-offs)**: The shortcut `alignsTo` does not show the tradition, so a consumer who needs it reads the claim; subverse and `Absent` rows are not in the graph, so the 1 Kings, Exodus and Esther long-verse cases are only reported; the row kind (`OneToOne`, `SubdividedVerse`, ...) and the conditions are not kept.
+- **Mitigation**: The report lists every cell not written with its reason, and a later ADR can add subverses or the row kind if the owner wants them.
+- **Rejected Options**: Option 2 breaks `adr-007` and splits every source's links to the same verse.
+- **Traceability**: `FR-013`, `FR-018`, `UC-004`; amends the claim vocabulary of `adr-010`; WI-018
+- **External Docs**: `docs/research/stepbible-data.md` section 4
