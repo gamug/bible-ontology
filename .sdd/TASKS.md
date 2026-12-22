@@ -41,7 +41,7 @@ Calls agreed with the tasks:
 
 ### TASK-065 — Read the geocoding files
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-016
 - **Depends on:** TASK-064
 - **Acceptance criteria:** AC-FR011-01
