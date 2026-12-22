@@ -33,7 +33,7 @@ Calls agreed with the tasks:
 
 ### TASK-052 — Read the Nave's lines
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-013
 - **Depends on:** TASK-051
 - **Acceptance criteria:** AC-FR008-01
