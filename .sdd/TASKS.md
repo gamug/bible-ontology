@@ -43,7 +43,7 @@ Calls agreed with the tasks (the owner decided the first two on 2026-12-22; all 
 
 ### TASK-071 — Find the candidates of each heading
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-017
 - **Depends on:** TASK-070
 - **Acceptance criteria:** AC-FR012-01
