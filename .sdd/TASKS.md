@@ -48,7 +48,7 @@ Calls agreed with the tasks (the owner decided the first two on 2026-12-22; all 
 
 ### TASK-083 — Reconcile the OpenBible and geocoding converters
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-019
 - **Depends on:** TASK-082
 - **Acceptance criteria:** AC-FR014-01

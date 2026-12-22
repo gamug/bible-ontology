@@ -15,7 +15,7 @@ from bible_ontology.claims import add_arc
 from bible_ontology.openbible import MINIMUM_VOTES, Parsed, Problem, parse, read
 from bible_ontology.passage import BO
 from bible_ontology.pins import Source
-from bible_ontology.report import Converted
+from bible_ontology.report import Converted, reconcile
 from bible_ontology.triples import add_passage
 
 
@@ -36,6 +36,12 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     kinds: dict[str, Graph] = defaultdict(Graph)
     add_cross_references(parsed, source, kinds)
     skipped = list(parsed.problems)
+    skipped += reconcile(
+        "OpenBible cross-reference rows",
+        read=len(parsed.rows),
+        written=len(set(kinds["reference"].subjects(BO.claimPredicate, BO.crossReference))),
+        left_out=0,
+    )
     if parsed.below:
         skipped.append(
             Problem(None, None, f"rows not imported: fewer than {MINIMUM_VOTES} votes", f"{parsed.below} rows")
