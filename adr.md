@@ -657,3 +657,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 leaves the entry short; option 3 waits on the owner.
 - **Traceability**: `FR-008`, `UC-003`; amends `adr-014`; TASK-056
 - **External Docs**: https://www.biblestudytools.com/concordances/naves-topical-bible/jesus-the-christ.html
+
+### `adr-022`: Confidence, refused coordinates and joins of the OpenBible geocoding
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `adr-011` and `adr-014` say that a `Location` has a confidence kept as the source states it, that no value from OpenStreetMap enters the graph, and that the join with TIPNR is a lookup on the tag, but not which number is the confidence. The pinned geocoding data gives each identification of an ancient place a `time_total` (the readme: the confidence of current scholarship, 1000 being very high, and the basis for sorting) and a `vote_total` (the sum of scholars' votes). 479 of the 4,662 candidate coordinates have a negative `time_total`, where scholars reject the identification, and the shape of `Location` allows no value under 0. 51 modern places take their coordinates from OpenStreetMap (`coordinates_source` of type `osm`), which makes 144 resolutions.
+- **Decision Drivers**:
+  - **Business goal**: a consumer sees how sure the source is of each coordinate
+  - **Quality attribute**: nothing share-alike enters the graph, and nothing is dropped silently
+- **Considered Options**:
+  1. `confidence` is the `time_total` of the identification; a negative value is kept as stated; a coordinate whose modern place is sourced from OpenStreetMap is refused and reported while its place and other locations stay
+  2. `confidence` is the `vote_total`
+  3. Both numbers as two properties
+  4. Skip a whole ancient place when any of its coordinates comes from OpenStreetMap
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-22. Each resolution of an identification that has a `lonlat` is one `Location` with that longitude and latitude, the identification's `time_total` as `confidence`, the Wikidata identifier and the TIPNR tag of the ancient place where the data gives them, and the Source. The shape of `confidence` loses its minimum of 0, because a rejected identification is information the source gives. A resolution without a `lonlat` is reported. The importer refuses a coordinate when its modern place's `coordinates_source` type is `osm`, and reports it with the place and the reason. The join with TIPNR stays a lookup on `tipnrTag`: no arc is written, and the report gives the join coverage, the geocoded places with a tag that TIPNR has, and the geocoded places and TIPNR places that have no partner.
+- **Consequences (Positive)**: One documented meaning for `confidence`; the licence rule is kept; the join states what is unmatched on both sides.
+- **Consequences (Trade-offs)**: A consumer must read negative values as "rejected"; 144 coordinates are missing from the graph; the vote sum is not stored.
+- **Mitigation**: Each refusal is in the report; the vote sum can be added later by a new ADR.
+- **Rejected Options**: Option 2 does not follow the readme's own basis for sorting; option 3 adds a property before anyone needs it; option 4 discards places that have other open coordinates.
+- **Traceability**: `FR-011`, `UC-003`; amends `adr-011` and `adr-014`; TASK-064
+- **External Docs**: https://github.com/openbibleinfo/Bible-Geocoding-Data (readme at the pinned commit, "Score" and "coordinates_source")
