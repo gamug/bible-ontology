@@ -15,6 +15,7 @@ from bible_ontology.nave import Parsed, Problem
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
 
+_REPEATED = "heading not imported: an earlier row has the same heading"
 _EMPTY = "line not imported: it has no text, no reference and no pointer"
 
 
@@ -33,7 +34,12 @@ def add_topics(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
     problems: list[Problem] = []
     above: dict[tuple[str, int], int] = {}  # a line's nearest topic above it, by (heading, index)
     depth: dict[tuple[str, int], int] = {}
+    rows: dict[str, int] = {}  # the row that first used each heading
     for line in parsed.lines:
+        if rows.setdefault(line.heading, line.row) != line.row:
+            if line.index == 0:
+                problems.append(Problem(line.row, line.heading, _REPEATED, ""))
+            continue
         key = (line.heading, line.index)
         nearest = None if line.parent is None else above[line.heading, line.parent]
         if line.see is not None:

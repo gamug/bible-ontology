@@ -76,6 +76,15 @@ class TopicTest(unittest.TestCase):
         self.assertEqual((problem.line, problem.tag), (1, "ZORIN"))
         self.assertEqual(problem.reason, "line not imported: it has no text, no reference and no pointer")
 
+    def test_a_heading_that_repeats_is_reported_and_not_merged(self):
+        kinds, problems = build(("ZORIN", "-A GEN 1:1"), ("ZORIN", "-Other GEN 2:2"))
+        graph = kinds["topic"]
+        self.assertEqual(graph.value(topic_node("ZORIN", 1), BO.labelEn), Literal("A"))
+        self.assertEqual(len(list(graph.subjects(RDF.type, BO.Topic))), 2)
+        (problem,) = problems
+        self.assertEqual((problem.line, problem.tag), (2, "ZORIN"))
+        self.assertEqual(problem.reason, "heading not imported: an earlier row has the same heading")
+
     def test_the_same_input_gives_the_same_nodes(self):
         first, _ = build(("ZORIN", lines("-A GEN 1:1")), ("BEL", "-B GEN 2:2"))
         second, _ = build(("ZORIN", lines("-A GEN 1:1")), ("BEL", "-B GEN 2:2"))
