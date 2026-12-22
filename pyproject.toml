@@ -8,6 +8,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "rdflib>=7.6",
     "pyshacl>=0.40",
+    "tqdm>=4.70.2",
 ]
 
 [build-system]

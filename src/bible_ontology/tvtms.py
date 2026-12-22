@@ -16,6 +16,7 @@ from rdflib import RDF, Graph
 from bible_ontology.claims import add_alignment
 from bible_ontology.passage import BO, Books, Passage, PassageError, ontology_books
 from bible_ontology.pins import Source
+from bible_ontology.progress import track
 from bible_ontology.report import Converted, Count, reconcile
 from bible_ontology.triples import add_passage
 
@@ -115,7 +116,7 @@ def parse(text: str, books: Books | None = None) -> Parsed:
     equal = hashed = cells_read = duplicates = 0
     columns: list[str] | None = None
     section, waiting = "", False
-    for number in range(start + 1, end):
+    for number in track(range(start + 1, end), "[1/4] TVTMS: read lines", "line"):
         fields = lines[number].split("\t")
         head = fields[0]
         if head.startswith("$"):
@@ -171,7 +172,7 @@ def parse(text: str, books: Books | None = None) -> Parsed:
 def add_alignments(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> None:
     """Add an alignment claim for each alignment (kind `alignment`) and the passages it joins (kind `passage`)."""
     claims, passages = (kinds.setdefault(name, Graph()) for name in ("alignment", "passage"))
-    for alignment in parsed.alignments:
+    for alignment in track(parsed.alignments, "[1/4] TVTMS: write alignments", "alignment"):
         english = add_passage(passages, alignment.english)
         other = add_passage(passages, alignment.other)
         add_alignment(claims, source, english, other, object_numbering=alignment.numbering)

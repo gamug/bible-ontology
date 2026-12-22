@@ -12,6 +12,7 @@ from pathlib import Path
 
 from bible_ontology.openbible import OpenBibleError, Problem, passage_from
 from bible_ontology.passage import Passage, PassageError
+from bible_ontology.progress import track
 
 MEMBER = "topic-scores.txt"
 _HEADER = ("Topic", "OSIS")
@@ -46,7 +47,7 @@ def parse(text: str) -> Parsed:
     rows: list[Row] = []
     problems: list[Problem] = []
     fixed: set[str] = set()
-    for number, line in enumerate(lines[1:], start=2):
+    for number, line in track(list(enumerate(lines[1:], start=2)), "[1/4] topic scores: read rows"):
         cells = line.split("\t")
         tag = cells[0]
         if len(cells) != 3:

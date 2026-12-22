@@ -16,6 +16,7 @@ from bible_ontology.claims import add_arc, add_unresolved
 from bible_ontology.nave import Line, Parsed, Problem, Ref, parse, read_patch
 from bible_ontology.passage import BASE, BO, Passage, PassageError, chapters, ontology_books
 from bible_ontology.pins import Source
+from bible_ontology.progress import track
 from bible_ontology.report import Converted, Count, reconcile
 from bible_ontology.triples import add_passage
 
@@ -65,7 +66,7 @@ def add_topics(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
     owner, first = _owners(parsed), _first_row(parsed)
     problems: list[Problem] = []
     depth: dict[tuple[str, int], int] = {}
-    for line in parsed.lines:
+    for line in track(parsed.lines, "[1/4] Nave: write topics", "line"):
         if first[line.heading] != line.row:
             if line.index == 0:
                 problems.append(Problem(line.row, line.heading, _REPEATED, ""))
@@ -102,7 +103,7 @@ def add_references(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gr
     arcs, passages = (kinds.setdefault(name, Graph()) for name in ("reference", "passage"))
     books, problems, first = ontology_books(), [], _first_row(parsed)
     written: set[tuple[URIRef, URIRef]] = set()
-    for line in parsed.lines:
+    for line in track(parsed.lines, "[1/4] Nave: write references", "line"):
         if not _is_topic(line) or first[line.heading] != line.row:
             continue
         topic = topic_node(line.heading, line.index)
@@ -139,7 +140,7 @@ def add_see_also(parsed: Parsed, source: Source, kinds: MutableMapping[str, Grap
         headings.setdefault(heading.strip().upper(), heading)
     problems: list[Problem] = []
     pointed: set[tuple[URIRef, str]] = set()
-    for line in parsed.lines:
+    for line in track(parsed.lines, "[1/4] Nave: write see-also", "line"):
         if line.see is None or line.parent is None or first[line.heading] != line.row:
             continue
         here = topic_node(line.heading, owner[line.heading, line.parent])

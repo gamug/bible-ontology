@@ -22,6 +22,7 @@ from bible_ontology.nave import read_patch
 from bible_ontology.nave_import import topic_node
 from bible_ontology.passage import BO
 from bible_ontology.pins import Source
+from bible_ontology.progress import track
 from bible_ontology.report import Converted, reconcile
 from bible_ontology.tipnr import Parsed as TipnrParsed
 from bible_ontology.tipnr import Record
@@ -106,7 +107,7 @@ def find_matches(nave: NaveParsed, tipnr: TipnrParsed) -> tuple[list[Match], lis
 
     matches: list[Match] = []
     counts = {"one": 0, "several": 0, "none": 0}
-    for heading, row in first.items():
+    for heading, row in track(first.items(), "[1/4] name-match: match headings", "heading"):
         found = {tag: Candidate(r, EXACT) for tag, r in names.get(normalise(heading), {}).items()}
         for alias in aliases.get(heading, []):
             for tag, record in names.get(normalise(alias), {}).items():
@@ -139,7 +140,7 @@ def add_matches(matches: Iterable[Match], source: Source, kinds: MutableMapping[
     write, so that the shards of this source are checked alone. Nothing links the two ends but the claim.
     """
     claims, ends = (kinds.setdefault(name, Graph()) for name in ("match", "endpoint"))
-    for match in matches:
+    for match in track(matches, "[1/4] name-match: write claims", "match"):
         topic = topic_node(match.heading, 0)
         ends.add((topic, RDF.type, BO.Topic))
         ends.add((topic, BO.sourceTag, Literal(match.heading)))

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from rdflib import RDF, XSD, Graph, Literal, URIRef
 
+from bible_ontology import progress
 from bible_ontology.passage import BO
 from bible_ontology.textguard import unapproved_text
 
@@ -72,7 +73,7 @@ def write_shards(out: Path, source: str, kinds: Mapping[str, Graph], limit: int 
     if not all(_PLAIN_NAME.fullmatch(name) for name in (source, *kinds)):
         raise ShardError(f"source and kind names are plain lower-case words, got {source!r}, {sorted(kinds)}")
     files = {}
-    for kind, graph in sorted(kinds.items()):
+    for kind, graph in progress.track(sorted(kinds.items()), "[4/4] build shards", "kind"):
         found = unapproved_text(graph)
         if found:
             raise ShardError(f"{kind}: unapproved text at {found[:5]} ({len(found)} in all)")
@@ -85,7 +86,7 @@ def write_shards(out: Path, source: str, kinds: Mapping[str, Graph], limit: int 
     partial = out / f"{source}.partial"
     shutil.rmtree(partial, ignore_errors=True)
     partial.mkdir(parents=True)
-    for name, content in files.items():
+    for name, content in progress.track(list(files.items()), "[4/4] write shards", "file"):
         (partial / name).write_bytes(content)
     previous = out / f"{source}.previous"
     shutil.rmtree(previous, ignore_errors=True)

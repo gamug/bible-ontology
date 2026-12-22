@@ -20,6 +20,7 @@ from bible_ontology.geocoding import FILES, Parsed, parse
 from bible_ontology.openbible import Problem
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source, load_pins
+from bible_ontology.progress import track
 from bible_ontology.report import Converted, reconcile
 from bible_ontology.tipnr import parse as parse_tipnr
 
@@ -36,7 +37,7 @@ def add_locations(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gra
     """Add a `Location` for each candidate (kind `location`) and report each refused coordinate."""
     graph = kinds.setdefault("location", Graph())
     problems: list[Problem] = []
-    for c in parsed.candidates:
+    for c in track(parsed.candidates, "[1/4] geocoding: write locations", "resolution"):
         if c.coordinate_source == OPENSTREETMAP:
             where = f"identification {c.identification + 1}, resolution {c.resolution + 1}"
             problems.append(Problem(c.line, c.name, REFUSED, where))
