@@ -67,7 +67,7 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 
 ## 4. Datatype properties
 
-Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`: `book`, `usfmCode`, `bookOrder`, the endpoint and ordinal properties, and `wholeChapter`). The declaration is descriptive; no reasoner is run (adr-010). The three per-source book-code properties are not functional until a conversion verifies them. In `entities.ttl` the functional ones are `sourceTag`, `labelEn`, `sourceType`, `excluded`, `originalText`, `translatedName`, `dStrong`, `latitude`, `longitude`, `confidence` and the five AI description fields; `wikidataId` and `tipnrTag` are not, because a record may carry several or an unmatched state. In `topics.ttl` `depth` is functional. In `edges.ttl` the functional ones are `method`, `ambiguous`, `candidateCount` and `nameMatchTarget`, because adr-012 writes one `NameMatch` claim per candidate.
+Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`: `book`, `usfmCode`, `bookOrder`, the endpoint and ordinal properties, and `wholeChapter`). The declaration is descriptive; no reasoner is run (adr-010). The three per-source book-code properties are not functional until a conversion verifies them. In `entities.ttl` the functional ones are `sourceTag`, `labelEn`, `sourceType`, `excluded`, `originalText`, `translatedName`, `dStrong`, `latitude`, `longitude`, `confidence` and the five AI description fields; `wikidataId` and `tipnrTag` are not, because a record may carry several or an unmatched state. In `passage.ttl` `subjectNumbering` and `objectNumbering` are functional too. In `topics.ttl` `depth` is functional. In `edges.ttl` the functional ones are `method`, `ambiguous`, `candidateCount` and `nameMatchTarget`, because adr-012 writes one `NameMatch` claim per candidate.
 
 | Property | Domain | Range | Notes |
 |---|---|---|---|
@@ -98,6 +98,7 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `method` | `NameMatch` | string | `exact-normalised` or `alias` |
 | `ambiguous` | `NameMatch` | boolean | True when several candidates exist |
 | `candidateCount` | `NameMatch` | integer | Number of TIPNR candidates |
+| `subjectNumbering`, `objectNumbering` | `AlignmentClaim` | string | Numbering tradition of each end: `english`, `hebrew`, `latin` or `greek` (adr-024) |
 | `sourceName`, `pinnedVersion`, `licence`, `attribution`, `sourceUrl`, `changeNote` | `Source` | string | Provenance fields every arc inherits through `source` (`FR-006`, adr-014) |
 | `aiGenerated` | `AiDescription` | boolean | Always true |
 | `aiField` | `AiDescription` | string | `Brief`, `Short`, `Article`, or `Briefest` |

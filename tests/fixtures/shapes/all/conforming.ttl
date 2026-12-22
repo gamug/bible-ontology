@@ -38,7 +38,7 @@ ex:c8 a bo:Claim ; bo:claimSubject ex:eden ; bo:claimPredicate bo:hasLocation ; 
 ex:p1 bo:crossReference ex:p2 .
 ex:c9 a bo:Claim ; bo:claimSubject ex:p1 ; bo:claimPredicate bo:crossReference ; bo:claimObject ex:p2 ; bo:source ex:src ; bo:noVerseInSource true ; bo:votes 10 .
 ex:p1 bo:alignsTo ex:p2 .
-ex:c10 a bo:AlignmentClaim ; bo:claimSubject ex:p1 ; bo:claimPredicate bo:alignsTo ; bo:claimObject ex:p2 ; bo:source ex:src ; bo:noVerseInSource true .
+ex:c10 a bo:AlignmentClaim ; bo:claimSubject ex:p1 ; bo:claimPredicate bo:alignsTo ; bo:claimObject ex:p2 ; bo:source ex:src ; bo:noVerseInSource true ; bo:subjectNumbering "english" ; bo:objectNumbering "hebrew" .
 ex:sub bo:parentTopic ex:head .
 ex:c11 a bo:Claim ; bo:claimSubject ex:sub ; bo:claimPredicate bo:parentTopic ; bo:claimObject ex:head ; bo:source ex:src ; bo:noVerseInSource true .
 ex:head bo:hasSubtopic ex:sub .

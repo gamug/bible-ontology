@@ -2,4 +2,4 @@
 @prefix book: <https://gamug.github.io/bible-ontology/id/book/> .
 @prefix ex: <https://example.org/fixture/> .
 
-ex:claim a bo:AlignmentClaim ; bo:claimSubject ex:a ; bo:claimPredicate bo:crossReference ; bo:claimObject ex:b .
+ex:claim a bo:AlignmentClaim ; bo:claimSubject ex:a ; bo:claimPredicate bo:crossReference ; bo:claimObject ex:b ; bo:subjectNumbering "english" ; bo:objectNumbering "hebrew" .

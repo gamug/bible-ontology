@@ -158,9 +158,15 @@ bos:alignmentObject a sh:PropertyShape ;
 bos:alignmentPredicate a sh:PropertyShape ;
     sh:path bo:claimPredicate ; sh:in ( bo:alignsTo ) .
 
+bos:subjectNumbering a sh:PropertyShape ;
+    sh:path bo:subjectNumbering ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "english" "hebrew" "latin" "greek" ) .
+
+bos:objectNumbering a sh:PropertyShape ;
+    sh:path bo:objectNumbering ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "english" "hebrew" "latin" "greek" ) .
+
 bos:AlignmentClaim a sh:NodeShape ;
     sh:targetClass bo:AlignmentClaim ;
-    sh:property bos:alignmentSubject , bos:alignmentObject , bos:alignmentPredicate .
+    sh:property bos:alignmentSubject , bos:alignmentObject , bos:alignmentPredicate , bos:subjectNumbering , bos:objectNumbering .
 
 # One book per code and per order, or two books would share ordinals.
 

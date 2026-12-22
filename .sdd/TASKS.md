@@ -28,7 +28,7 @@ Calls agreed with the tasks (the owner decided the first four on 2026-12-22; all
 
 ### TASK-074 — Record `adr-024` and the task list
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-018
 - **Depends on:** TASK-073
 - **Acceptance criteria:** AC-FR013-01
@@ -36,7 +36,7 @@ Calls agreed with the tasks (the owner decided the first four on 2026-12-22; all
 
 ### TASK-075 — Add the numbering to the alignment claim
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-018
 - **Depends on:** TASK-074
 - **Acceptance criteria:** AC-FR013-01

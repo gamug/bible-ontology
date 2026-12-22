@@ -15,6 +15,8 @@ APPROVED: dict[URIRef, str] = {
         "descentKind": "the source's qualifier of a descent marker",
         "unresolvedTarget": "the raw text of a see-also target that matches no topic",
         "method": "how a name match was made",
+        "subjectNumbering": "the numbering tradition of an alignment end, one of four words (adr-024)",
+        "objectNumbering": "the numbering tradition of an alignment end, one of four words (adr-024)",
         "sourceTag": "the source's stable tag of a record",
         "labelEn": "the English name of an entity or topic",
         "sourceType": "the type word a source gives a record, such as Male or Time",
