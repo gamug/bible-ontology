@@ -9,18 +9,23 @@ is neither used nor recorded.
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, MutableMapping
+from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass
+from pathlib import Path
 
 from rdflib import RDF, Graph, Literal
 
 from bible_ontology.claims import add_name_match
 from bible_ontology.nave import Parsed as NaveParsed
+from bible_ontology.nave import parse as parse_nave
+from bible_ontology.nave import read_patch
 from bible_ontology.nave_import import topic_node
 from bible_ontology.passage import BO
 from bible_ontology.pins import Source
+from bible_ontology.report import Converted
 from bible_ontology.tipnr import Parsed as TipnrParsed
 from bible_ontology.tipnr import Record
+from bible_ontology.tipnr import parse as parse_tipnr
 from bible_ontology.tipnr_import import entity_classes, entity_label, entity_node
 
 EXACT, ALIAS = "exact-normalised", "alias"
@@ -147,3 +152,13 @@ def add_matches(matches: Iterable[Match], source: Source, kinds: MutableMapping[
             ends.add((name, BO.sourceTag, Literal(candidate.record.tag)))
             ends.add((name, BO.labelEn, Literal(entity_label(candidate.record))))
             add_name_match(claims, source, topic, name, method=candidate.method, candidate_count=len(match.candidates))
+
+
+def convert(paths: Mapping[str, Path], source: Source) -> Converted:
+    """Read the two pinned files, the Nave's one with its patch as the Nave's converter reads it, and match them."""
+    nave = parse_nave(paths["NavesTopicalDictionary.csv"].read_text(encoding="utf-8"), patches=[read_patch()])
+    tipnr = parse_tipnr(paths["tipnr.txt"].read_text(encoding="utf-8"))
+    matches, items = find_matches(nave, tipnr)
+    kinds: dict[str, Graph] = {}
+    add_matches(matches, source, kinds)
+    return Converted(kinds, items)
