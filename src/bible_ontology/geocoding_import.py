@@ -17,6 +17,7 @@ from bible_ontology.geocoding import Parsed
 from bible_ontology.openbible import Problem
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
+from bible_ontology.tipnr import parse as parse_tipnr
 
 REFUSED = "location refused: its coordinate comes from OpenStreetMap (ODbL, adr-014)"
 OPENSTREETMAP = "osm"
@@ -47,3 +48,27 @@ def add_locations(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gra
             graph.add((node, BO.tipnrTag, Literal(c.tipnr)))
         graph.add((node, BO.source, source_iri(source)))
     return problems
+
+
+def tipnr_places(text: str) -> set[str]:
+    """The tags of the places of the pinned TIPNR file, for the join."""
+    return {r.tag for r in parse_tipnr(text).records if r.section in ("PLACE", "PLACE+PERSON")}
+
+
+def report_join(parsed: Parsed, tipnr: set[str]) -> list[Problem]:
+    """The join with TIPNR is a lookup on `tipnrTag`: no arc is written, and each side's unmatched are reported."""
+    tags = {tag for tag in parsed.places.values() if tag}
+    matched = {tag for tag in tags if tag in tipnr}
+    geocoded = sum(1 for tag in parsed.places.values() if tag in tipnr)
+    summary = (
+        f"{geocoded} of {len(parsed.places)} geocoded places have a TIPNR place; "
+        f"{len(matched)} of {len(tipnr)} TIPNR places have a geocoded place"
+    )
+    out = [Problem(None, None, "join coverage", summary)]
+    for place, tag in parsed.places.items():
+        if tag is None:
+            out.append(Problem(None, place, "join: the geocoded place has no TIPNR tag", ""))
+        elif tag not in tipnr:
+            out.append(Problem(None, place, "join: the geocoded place has no TIPNR place", tag))
+    out.extend(Problem(None, tag, "join: the TIPNR place has no geocoded place", "") for tag in sorted(tipnr - matched))
+    return out

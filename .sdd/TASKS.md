@@ -57,7 +57,7 @@ Calls agreed with the tasks:
 
 ### TASK-067 — Join coverage
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-016
 - **Depends on:** TASK-066
 - **Acceptance criteria:** AC-FR011-01
