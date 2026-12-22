@@ -40,7 +40,7 @@ Calls agreed with the tasks (the owner decided the first two on 2026-12-22; all 
 
 ### TASK-082 — Reconcile TIPNR and Nave's
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-019
 - **Depends on:** TASK-081
 - **Acceptance criteria:** AC-FR014-01

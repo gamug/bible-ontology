@@ -17,7 +17,7 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.claims import add_arc, source_iri
 from bible_ontology.passage import BASE, BO, Passage, PassageError, ontology_books
 from bible_ontology.pins import Source
-from bible_ontology.report import Converted
+from bible_ontology.report import Converted, Count, reconcile
 from bible_ontology.tipnr import Form, Parsed, Problem, Record, parse
 from bible_ontology.triples import add_passage
 
@@ -295,11 +295,53 @@ def _not_imported(parsed: Parsed) -> list[NotImported]:
     return items
 
 
+def _counts(parsed: Parsed, kinds: Mapping[str, Graph], left: Mapping[str, list[Problem]]) -> list[Count]:
+    """What was read, written and left out of each unit, so that no record is lost without a line (adr-025)."""
+
+    def written(kind: str, predicate: URIRef) -> int:
+        return len(set(kinds[kind].subjects(BO.claimPredicate, predicate)))
+
+    importable = _importable(parsed)[0]
+    return [
+        *reconcile(
+            "TIPNR records",
+            read=len(parsed.records),
+            written=len(set(kinds["entity"].subjects(BO.sourceTag, None))),
+            left_out=0,
+        ),
+        *reconcile(
+            "TIPNR name forms",
+            read=sum(len(record.forms) for record in parsed.records),
+            written=len(set(kinds["form"].subjects(RDF.type, BO.NameForm))),
+            left_out=len(left["forms"]),
+        ),
+        *reconcile(
+            "TIPNR verse references",
+            read=sum(len(form.refs) for _, form, _ in importable),
+            written=written("occurrence", BO.occursIn),
+            left_out=len(left["occurrences"]),
+        ),
+        *reconcile(
+            "TIPNR tribe or nation values",
+            read=sum(record.tribe is not None for record in parsed.records),
+            written=written("tribe", BO.memberOfTribe),
+            left_out=len(left["tribes"]),
+        ),
+    ]
+
+
 def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     """Read the pinned TIPNR file and return every shard kind with what could not be used."""
     parsed = parse(paths["tipnr.txt"].read_text(encoding="utf-8"))
     kinds: dict[str, Graph] = defaultdict(Graph)
     skipped: list = list(parsed.problems)
-    for step in (add_names, add_occurrences, add_family, add_tribes):
-        skipped += step(parsed, source, kinds)
-    return Converted(dict(kinds), skipped + _not_imported(parsed))
+    left = {"forms": _importable(parsed)[1]}
+    for name, step in (
+        ("names", add_names),
+        ("occurrences", add_occurrences),
+        ("family", add_family),
+        ("tribes", add_tribes),
+    ):
+        left[name] = step(parsed, source, kinds)
+        skipped += left[name]
+    return Converted(dict(kinds), skipped + _not_imported(parsed) + _counts(parsed, kinds, left))
