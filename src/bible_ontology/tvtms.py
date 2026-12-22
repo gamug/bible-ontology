@@ -7,14 +7,16 @@ the test lines of the file are not read, because a row is per tradition.
 """
 
 import re
-from collections.abc import MutableMapping
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
+from pathlib import Path
 
 from rdflib import Graph
 
 from bible_ontology.claims import add_alignment
 from bible_ontology.passage import Books, Passage, PassageError, ontology_books
 from bible_ontology.pins import Source
+from bible_ontology.report import Converted
 from bible_ontology.triples import add_passage
 
 START, END = "#DataStart(Condensed)", "#DataEnd(Condensed)"
@@ -167,3 +169,11 @@ def add_alignments(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gr
         english = add_passage(passages, alignment.english)
         other = add_passage(passages, alignment.other)
         add_alignment(claims, source, english, other, object_numbering=alignment.numbering)
+
+
+def convert(paths: Mapping[str, Path], source: Source) -> Converted:
+    """Read the pinned file and return the shard kinds with what was left out."""
+    parsed = parse(paths["tvtms.txt"].read_text(encoding="utf-8"))
+    kinds: dict[str, Graph] = {}
+    add_alignments(parsed, source, kinds)
+    return Converted(kinds, parsed.items)
