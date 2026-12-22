@@ -688,3 +688,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 does not follow the readme's own basis for sorting; option 3 adds a property before anyone needs it; option 4 discards places that have other open coordinates.
 - **Traceability**: `FR-011`, `UC-003`; amends `adr-011` and `adr-014`; TASK-064
 - **External Docs**: https://github.com/openbibleinfo/Bible-Geocoding-Data (readme at the pinned commit, "Score" and "coordinates_source")
+
+### `adr-023`: Source, candidates and aliases of the name-match bridge
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `adr-012` fixes the matching rule but not which Source a name-match claim names, which TIPNR records are candidates, how Nave's aliases are read, or how a bridge shard is checked on its own. A claim derived from two sources belongs to neither of them, and `UC-004-EX1` says an ambiguous name writes no arc while `adr-012` says it writes one claim per candidate. Measured on the pinned files (2026-12-22): 5,319 Nave's headings; 4,248 TIPNR records, 11 of them excluded; 179 headings with a readable alias; with the rule below, 1,609 headings have one candidate, 599 have several and 3,111 have none.
+- **Decision Drivers**:
+  - **Business goal**: a student can move from a topic to the people it names without a false identity claim
+  - **Technical constraint**: `FR-012`, `FR-018` (every source has a pinned version, licence and attribution) and `adr-004` (raw files are pinned and never committed)
+  - **Quality attribute**: matching is deterministic, every match says how it was found, and every non-match is reported
+- **Considered Options**:
+  1. A derived source `name-match` in `sources.toml` that lists the same two pinned input files as `tipnr` and `nave`, so the claims name their own Source
+  2. Claims named as the `nave` source, with TIPNR read from its pin as a second input
+  3. Follow `UC-004-EX1` and write no arc for an ambiguous name
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-22, and keep `adr-012`'s ambiguity rule (the owner chose it over option 3 on the same day; `UC-004-EX1` is amended to say so). The `name-match` source has the licence CC BY 4.0, both attributions and the URL of this repository, and its two files repeat the URL and SHA-256 of the files of `tipnr` and `nave`; a test fails if they differ. A candidate is a TIPNR record whose section is not `EXCLUDED OTHER`, named by the text before the `@` of its tag with `_` read as a space (the `labelEn` of its node). Only a Nave's heading is matched. Its aliases are the names in the lines `Also called ...` that sit directly under the heading, split on commas, ` and ` and ` or `; a piece is an alias only when it is written in capitals, and every other piece, and every alias line under a numbered sense, is reported and not used. The candidates of a heading are the TIPNR records that match its name (method `exact-normalised`) or one of its aliases (method `alias`, only when the name did not match that record); `candidateCount` is their number. Each claim has no verse and says `noVerseInSource true`. The shards repeat the type, `sourceTag` and `labelEn` (and `depth` for a topic) of both ends, the same triples their own sources write, so that a bridge shard is checked alone. The report lists each ambiguous heading with its candidates and each heading with no candidate, with counts.
+- **Consequences (Positive)**: The claims have an honest Source and licence record; no identity is asserted; ambiguity is visible and filterable.
+- **Consequences (Trade-offs)**: A third source entry repeats two pins; a name that Nave's spells differently from TIPNR stays unlinked; a candidate found through an alias counts toward ambiguity, so a person known by two names may be marked ambiguous.
+- **Mitigation**: A test keeps the pins equal; the report lists every ambiguous and unmatched heading; a reviewed override table can be added later by a new ADR, as `adr-012` allows.
+- **Rejected Options**: Option 2 would state that Nave's makes the match, which is false; option 3 loses 599 headings the ADR chose to keep.
+- **Traceability**: `FR-012`, `FR-018`, `UC-004`; amends `adr-012` and `UC-004-EX1`; WI-017
+- **External Docs**: `docs/research/README.md` section 5; `docs/research/bible-ontology.md` section 8

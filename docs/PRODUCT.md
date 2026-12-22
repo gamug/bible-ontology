@@ -105,7 +105,7 @@
 5. CI uploads the graph content to the Hugging Face dataset repository with the secret token and records the published revision in the manifest.
 
 #### Exception Flow `UC-004-EX1`: Ambiguous match
-1. At step 1, if a name matches more than one entity, no arc is written and the case is listed for review.
+1. At step 1, if a name matches more than one entity, one name-match arc is written for each candidate and marked ambiguous, and the case is listed for review (`adr-012`, `adr-023`).
 
 #### Exception Flow `UC-004-EX2`: Publish fails or validation fails
 1. At step 2 or 5, if the graph is invalid or the upload fails, nothing is published and the manifest is not updated.
