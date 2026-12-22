@@ -60,7 +60,7 @@ Calls agreed with the tasks (the owner decided the first four on 2026-12-22; all
 
 ### TASK-078 — Write the alignment graph
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-018
 - **Depends on:** TASK-077
 - **Acceptance criteria:** AC-FR013-01

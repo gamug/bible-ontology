@@ -7,9 +7,15 @@ the test lines of the file are not read, because a row is per tradition.
 """
 
 import re
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 
+from rdflib import Graph
+
+from bible_ontology.claims import add_alignment
 from bible_ontology.passage import Books, Passage, PassageError, ontology_books
+from bible_ontology.pins import Source
+from bible_ontology.triples import add_passage
 
 START, END = "#DataStart(Condensed)", "#DataEnd(Condensed)"
 SPINE = "English KJV"
@@ -152,3 +158,12 @@ def parse(text: str, books: Books | None = None) -> Parsed:
     items.append(Item(None, None, _EQUAL, str(equal)))
     items.append(Item(None, None, _HASHED, str(hashed)))
     return Parsed(tuple(alignments.values()), tuple(items))
+
+
+def add_alignments(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> None:
+    """Add an alignment claim for each alignment (kind `alignment`) and the passages it joins (kind `passage`)."""
+    claims, passages = (kinds.setdefault(name, Graph()) for name in ("alignment", "passage"))
+    for alignment in parsed.alignments:
+        english = add_passage(passages, alignment.english)
+        other = add_passage(passages, alignment.other)
+        add_alignment(claims, source, english, other, object_numbering=alignment.numbering)
