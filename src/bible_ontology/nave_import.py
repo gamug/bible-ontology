@@ -11,11 +11,13 @@ from urllib.parse import quote
 from rdflib import RDF, Graph, Literal, URIRef
 
 from bible_ontology.claims import add_arc
-from bible_ontology.nave import Parsed, Problem
-from bible_ontology.passage import BASE, BO
+from bible_ontology.nave import Parsed, Problem, Ref
+from bible_ontology.passage import BASE, BO, Passage, PassageError, chapters, ontology_books
 from bible_ontology.pins import Source
+from bible_ontology.triples import add_passage
 
 _REPEATED = "heading not imported: an earlier row has the same heading"
+_NO_TEXT = "line not imported: it has references but no text"
 _EMPTY = "line not imported: it has no text, no reference and no pointer"
 
 
@@ -46,7 +48,8 @@ def add_topics(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
             above[key] = nearest  # type: ignore[assignment]
             continue
         if not line.text.strip():
-            problems.append(Problem(line.row, line.heading, _EMPTY, ""))
+            reason = _NO_TEXT if line.refs else _EMPTY
+            problems.append(Problem(line.row, line.heading, reason, ""))
             above[key] = nearest  # type: ignore[assignment]
             continue
         above[key] = line.index
@@ -58,4 +61,39 @@ def add_topics(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
         graph.add((node, BO.depth, Literal(depth[key])))
         if nearest is not None:
             add_arc(graph, source, node, BO.parentTopic, topic_node(line.heading, nearest), backed_by=[])
+    return problems
+
+
+def _written(ref: Ref) -> str:
+    """The reference as the source writes it, for the report."""
+    if ref.first is None:
+        return f"{ref.book} {ref.chapter}"
+    verses = str(ref.first) if ref.first == ref.last else f"{ref.first}-{ref.last}"
+    return f"{ref.book} {ref.chapter}:{verses}"
+
+
+def add_references(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> list[Problem]:
+    """Add a `topicPassage` arc for each reference (kind `reference`) and the passages (kind `passage`).
+
+    A line with no topic (a pointer or an empty line) has no references to write.
+    """
+    arcs, passages = (kinds.setdefault(name, Graph()) for name in ("reference", "passage"))
+    books, problems = ontology_books(), []
+    for line in parsed.lines:
+        if line.see is not None or not line.text.strip():
+            continue
+        topic = topic_node(line.heading, line.index)
+        for ref in line.refs:
+            try:
+                book = books.by_source("nave", ref.book)
+                found = (
+                    chapters(book, ref.chapter)
+                    if ref.first is None
+                    else Passage(book, ref.chapter, ref.first, ref.chapter, ref.last)
+                )
+            except PassageError as error:
+                problems.append(Problem(line.row, line.heading, f"passage not written: {error}", _written(ref)))
+                continue
+            node = add_passage(passages, found)
+            add_arc(arcs, source, topic, BO.topicPassage, node, backed_by=[node])
     return problems

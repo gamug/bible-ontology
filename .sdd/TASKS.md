@@ -49,7 +49,7 @@ Calls agreed with the tasks:
 
 ### TASK-054 — Verse arcs
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-013
 - **Depends on:** TASK-053
 - **Acceptance criteria:** AC-FR008-01
