@@ -23,6 +23,7 @@ from rdflib import Graph, Namespace
 from bible_ontology.checking import CHUNK, Progress, WorkerError, check_graph
 from bible_ontology.claims import add_source
 from bible_ontology.fetch import CACHE, FetchError, fetch
+from bible_ontology.nave_import import convert as convert_nave
 from bible_ontology.pins import Source, load_pins
 from bible_ontology.report import Converted, report_text
 from bible_ontology.shards import write_shards
@@ -32,7 +33,7 @@ ONTOLOGY = Path(__file__).parents[2] / "ontology"
 SH = Namespace("http://www.w3.org/ns/shacl#")
 
 Converter = Callable[[Mapping[str, Path], Source], Converted | Mapping[str, Graph]]
-CONVERTERS: dict[str, Converter] = {"tipnr": convert_tipnr}
+CONVERTERS: dict[str, Converter] = {"tipnr": convert_tipnr, "nave": convert_nave}
 
 
 class ConversionError(RuntimeError):
