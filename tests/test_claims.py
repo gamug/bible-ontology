@@ -8,7 +8,7 @@ from pyshacl import validate
 from rdflib import RDF, Graph, Literal, Namespace
 from shacl_helper import ONTOLOGY
 
-from bible_ontology.claims import ClaimError, add_arc, add_source
+from bible_ontology.claims import ClaimError, add_alignment, add_arc, add_source
 from bible_ontology.passage import BO, chapters, ontology_books
 from bible_ontology.pins import load_pins
 from bible_ontology.textguard import unapproved_text
@@ -111,6 +111,7 @@ class ArcTest(unittest.TestCase):
     def test_the_output_passes_the_core_shapes(self):
         data = Graph()
         add_source(data, TIPNR)  # claims only point to it; a shard is read with the Source file
+        add_source(data, load_pins()["tvtms"])
         books = ontology_books()
         verse = add_passage(data, chapters(books.by_usfm("GEN"), 4))
         other = add_passage(data, chapters(books.by_usfm("GEN"), 5))
@@ -118,7 +119,7 @@ class ArcTest(unittest.TestCase):
         data.add((EX.seth, RDF.type, BO.Person))
         add_arc(data, TIPNR, EX.adam, BO.parentOf, EX.seth, backed_by=[verse], marker="d", descent_kind="adopted")
         add_arc(data, TIPNR, verse, BO.crossReference, other, backed_by=[verse], votes=12)
-        add_arc(data, TIPNR, other, BO.alignsTo, verse, backed_by=[other])
+        add_alignment(data, load_pins()["tvtms"], other, verse, object_numbering="hebrew")
         self.assertIn((None, RDF.type, BO.AlignmentClaim), data)
         topic = EX.search
         data.add((topic, RDF.type, BO.SearchTopic))
