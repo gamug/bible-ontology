@@ -64,6 +64,10 @@ class LoaderTest(unittest.TestCase):
                 load(text)
 
 
+DERIVED = "name-match"
+DERIVED_FROM = ("tipnr", "nave")
+
+
 class CommittedPinsTest(unittest.TestCase):
     def test_the_inputs(self):
         pins = load_pins()
@@ -76,17 +80,33 @@ class CommittedPinsTest(unittest.TestCase):
                 "cross-references": ["cross-references.zip"],
                 "topic-scores": ["topic-scores.zip"],
                 "geocoding": ["ancient.jsonl", "modern.jsonl", "source.jsonl"],
+                "name-match": ["tipnr.txt", "NavesTopicalDictionary.csv"],
             },
         )
 
     def test_repository_files_are_fetched_at_the_pinned_commit(self):
         for source, pin in load_pins().items():
+            if source == DERIVED:
+                continue  # its files are those of the sources it is derived from, checked below
             for file in pin.files:
                 with self.subTest(source=source, file=file.name):
                     self.assertTrue(file.url.startswith("https://"))
                     if "raw.githubusercontent.com" in file.url:
                         self.assertRegex(pin.version, re.compile(r"^[0-9a-f]{40}$"))
                         self.assertIn(f"/{pin.version}/", file.url)
+
+    def test_the_derived_source_repeats_the_pins_it_is_derived_from(self):
+        pins = load_pins()
+        derived = pins[DERIVED]
+        origins = [pins[name] for name in DERIVED_FROM]
+        self.assertEqual(
+            sorted(derived.files, key=lambda f: f.name),
+            sorted((f for origin in origins for f in origin.files), key=lambda f: f.name),
+        )
+        for origin in origins:
+            self.assertIn(origin.version, derived.version)
+            self.assertIn(origin.attribution, derived.attribution)
+            self.assertEqual(origin.licence, derived.licence)
 
 
 if __name__ == "__main__":
