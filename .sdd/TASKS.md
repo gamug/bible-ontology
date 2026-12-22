@@ -27,7 +27,7 @@ Calls agreed with the tasks (from `adr-008`, `adr-011` and `adr-014`; none needs
 
 ### TASK-061 — Read the topic score rows
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-015
 - **Depends on:** TASK-060
 - **Acceptance criteria:** AC-FR010-01

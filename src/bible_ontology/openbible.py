@@ -62,7 +62,7 @@ def _split(text: str) -> tuple[str, str, str]:
     return match.groups()
 
 
-def _passage(first: str, last: str | None) -> Passage:
+def passage_from(first: str, last: str | None) -> Passage:
     books = ontology_books()
     book, chapter, verse = _split(first)
     start = (books.by_source("openbible", book), int(chapter), int(verse))
@@ -98,7 +98,7 @@ def parse(text: str, minimum: int = MINIMUM_VOTES) -> Parsed:
             continue
         try:
             first, _, last = cells[1].partition("-")
-            rows.append(Row(number, _passage(cells[0], None), _passage(first, last or None), votes))
+            rows.append(Row(number, passage_from(cells[0], None), passage_from(first, last or None), votes))
         except PassageError as error:
             problems.append(Problem(number, tag, str(error), line))
     return Parsed(tuple(rows), tuple(problems), below)
