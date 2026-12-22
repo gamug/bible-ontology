@@ -34,7 +34,7 @@ def add_source(graph: Graph, source: Source) -> URIRef:
     return node
 
 
-def _claim_iri(source: Source, predicate: URIRef, subject: URIRef, obj: URIRef) -> URIRef:
+def _claim_iri(source: Source, predicate: URIRef, subject: URIRef, obj: str) -> URIRef:
     key = json.dumps([source.id, str(predicate), str(subject), str(obj), source.version])
     return URIRef(f"{BASE}id/claim/{hashlib.sha256(key.encode()).hexdigest()}")
 
@@ -93,4 +93,31 @@ def add_arc(
     for triple in triples:
         graph.add(triple)
     graph.add((subject, predicate, obj))
+    return claim
+
+
+def add_unresolved(graph: Graph, source: Source, subject: URIRef, predicate: URIRef, text: str) -> URIRef:
+    """Record that the source points from `subject` to something that is no node, keeping its raw text.
+
+    There is no object and so no shortcut triple. The source gives no verse for it.
+    """
+    for term in (subject, predicate):
+        if not isinstance(term, URIRef):
+            raise ClaimError(f"an arc and its predicate are IRIs, got {term!r}")
+    if not text.strip():
+        raise ClaimError("an unresolved target needs its text")
+    claim = _claim_iri(source, predicate, subject, f"unresolved:{text}")
+    triples = {
+        (claim, RDF.type, BO.Claim),
+        (claim, BO.claimSubject, subject),
+        (claim, BO.claimPredicate, predicate),
+        (claim, BO.source, source_iri(source)),
+        (claim, BO.unresolvedTarget, Literal(text)),
+        (claim, BO.noVerseInSource, Literal(True)),
+    }
+    recorded = set(graph.triples((claim, None, None)))
+    if recorded and recorded != triples:
+        raise ClaimError(f"the source states {subject} {predicate} {text!r} twice, differently")
+    for triple in triples:
+        graph.add(triple)
     return claim

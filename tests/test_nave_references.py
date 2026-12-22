@@ -60,6 +60,10 @@ class ReferenceTest(unittest.TestCase):
         self.assertEqual(arcs(kinds, topic_node("ZORIN", 2)), {passage("GEN.1.2"), passage("EXO.3")})
         self.assertEqual(len(list(kinds["passage"].subjects(RDF.type, BO.Passage))), 2)
 
+    def test_a_repeated_heading_adds_no_arcs_to_the_first_one(self):
+        kinds, _ = build(("ZORIN", "-A GEN 1:2"), ("ZORIN", "-A EXO 3:4"))
+        self.assertEqual(arcs(kinds, topic_node("ZORIN", 1)), {passage("GEN.1.2")})
+
     def test_a_verse_named_twice_on_one_line_is_one_arc(self):
         kinds, problems = build(("ZORIN", "-A GEN 1:2; GEN 1:2"))
         self.assertEqual(problems, [])

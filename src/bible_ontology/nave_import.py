@@ -10,8 +10,8 @@ from urllib.parse import quote
 
 from rdflib import RDF, Graph, Literal, URIRef
 
-from bible_ontology.claims import add_arc
-from bible_ontology.nave import Parsed, Problem, Ref
+from bible_ontology.claims import add_arc, add_unresolved
+from bible_ontology.nave import Line, Parsed, Problem, Ref
 from bible_ontology.passage import BASE, BO, Passage, PassageError, chapters, ontology_books
 from bible_ontology.pins import Source
 from bible_ontology.triples import add_passage
@@ -30,35 +30,52 @@ def topic_node(heading: str, index: int) -> URIRef:
     return URIRef(f"{BASE}id/topic/{quote(topic_tag(heading, index), safe='')}")
 
 
+def _is_topic(line: Line) -> bool:
+    return line.see is None and bool(line.text.strip())
+
+
+def _first_row(parsed: Parsed) -> dict[str, int]:
+    """The row that first uses each heading; a later row with the same heading is left out."""
+    first: dict[str, int] = {}
+    for line in parsed.lines:
+        first.setdefault(line.heading, line.row)
+    return first
+
+
+def _owners(parsed: Parsed) -> dict[tuple[str, int], int]:
+    """For each line, the index of the topic it is or, if it is no topic, the nearest topic above it."""
+    owner: dict[tuple[str, int], int] = {}
+    first = _first_row(parsed)
+    for line in parsed.lines:
+        if first[line.heading] != line.row:
+            continue
+        above = owner[line.heading, line.parent] if line.parent is not None else None
+        owner[line.heading, line.index] = line.index if _is_topic(line) or above is None else above
+    return owner
+
+
 def add_topics(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> list[Problem]:
     """Add the topics and their `parentTopic` arcs (kind `topic`)."""
     graph = kinds.setdefault("topic", Graph())
+    owner, first = _owners(parsed), _first_row(parsed)
     problems: list[Problem] = []
-    above: dict[tuple[str, int], int] = {}  # a line's nearest topic above it, by (heading, index)
     depth: dict[tuple[str, int], int] = {}
-    rows: dict[str, int] = {}  # the row that first used each heading
     for line in parsed.lines:
-        if rows.setdefault(line.heading, line.row) != line.row:
+        if first[line.heading] != line.row:
             if line.index == 0:
                 problems.append(Problem(line.row, line.heading, _REPEATED, ""))
             continue
-        key = (line.heading, line.index)
-        nearest = None if line.parent is None else above[line.heading, line.parent]
-        if line.see is not None:
-            above[key] = nearest  # type: ignore[assignment]
+        nearest = None if line.parent is None else owner[line.heading, line.parent]
+        if not _is_topic(line):
+            if line.see is None:
+                problems.append(Problem(line.row, line.heading, _NO_TEXT if line.refs else _EMPTY, ""))
             continue
-        if not line.text.strip():
-            reason = _NO_TEXT if line.refs else _EMPTY
-            problems.append(Problem(line.row, line.heading, reason, ""))
-            above[key] = nearest  # type: ignore[assignment]
-            continue
-        above[key] = line.index
-        depth[key] = 1 if nearest is None else depth[line.heading, nearest] + 1
+        depth[line.heading, line.index] = 1 if nearest is None else depth[line.heading, nearest] + 1
         node = topic_node(line.heading, line.index)
         graph.add((node, RDF.type, BO.Topic))
         graph.add((node, BO.sourceTag, Literal(topic_tag(line.heading, line.index))))
         graph.add((node, BO.labelEn, Literal(line.text)))
-        graph.add((node, BO.depth, Literal(depth[key])))
+        graph.add((node, BO.depth, Literal(depth[line.heading, line.index])))
         if nearest is not None:
             add_arc(graph, source, node, BO.parentTopic, topic_node(line.heading, nearest), backed_by=[])
     return problems
@@ -78,9 +95,9 @@ def add_references(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gr
     A line with no topic (a pointer or an empty line) has no references to write.
     """
     arcs, passages = (kinds.setdefault(name, Graph()) for name in ("reference", "passage"))
-    books, problems = ontology_books(), []
+    books, problems, first = ontology_books(), [], _first_row(parsed)
     for line in parsed.lines:
-        if line.see is not None or not line.text.strip():
+        if not _is_topic(line) or first[line.heading] != line.row:
             continue
         topic = topic_node(line.heading, line.index)
         for ref in line.refs:
@@ -97,3 +114,26 @@ def add_references(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gr
             node = add_passage(passages, found)
             add_arc(arcs, source, topic, BO.topicPassage, node, backed_by=[node])
     return problems
+
+
+def add_see_also(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> list[Problem]:
+    """Add a `seeAlso` arc (kind `see`) from the topic above each pointer to the heading it names.
+
+    A target matches a heading when the two are equal after trimming and upper-casing. Any other target
+    is kept as raw text on a claim with no object (adr-021).
+    """
+    graph = kinds.setdefault("see", Graph())
+    owner, first = _owners(parsed), _first_row(parsed)
+    headings: dict[str, str] = {}
+    for heading in first:
+        headings.setdefault(heading.strip().upper(), heading)
+    for line in parsed.lines:
+        if line.see is None or line.parent is None or first[line.heading] != line.row:
+            continue
+        here = topic_node(line.heading, owner[line.heading, line.parent])
+        target = headings.get(line.see.strip().upper())
+        if target is None:
+            add_unresolved(graph, source, here, BO.seeAlso, line.see.strip())
+        else:
+            add_arc(graph, source, here, BO.seeAlso, topic_node(target, 0), backed_by=[])
+    return []
