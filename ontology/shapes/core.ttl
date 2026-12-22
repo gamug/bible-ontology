@@ -12,12 +12,13 @@ bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-o
     [ sh:prefix "owl" ; sh:namespace "http://www.w3.org/2002/07/owl#"^^xsd:anyURI ] .
 
 # Structure of a claim. Closed: a property the ontology does not declare is a violation.
-# The NameMatch properties are ignored here and constrained in edges.ttl.
+# The NameMatch properties are ignored here and constrained in edges.ttl; the alignment numberings in passage.ttl.
 bos:Claim a sh:NodeShape ;
     sh:targetClass bo:Claim ;
     sh:closed true ;
     sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>
-        bo:method bo:ambiguous bo:candidateCount bo:nameMatchTarget ) ;
+        bo:method bo:ambiguous bo:candidateCount bo:nameMatchTarget
+        bo:subjectNumbering bo:objectNumbering ) ;
     sh:property bos:claimSubject , bos:claimPredicate , bos:claimObject , bos:source , bos:backedBy ,
         bos:marker , bos:descentKind , bos:votes , bos:score , bos:noVerseInSource , bos:unresolvedTarget .
 

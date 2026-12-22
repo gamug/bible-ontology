@@ -37,4 +37,4 @@ ex:long a bo:Passage ;
     bo:fromOrdinal 1001002 ;
     bo:toOrdinal 1002003 .
 ex:a bo:alignsTo ex:b ; bo:crossReference ex:p .
-ex:claim a bo:AlignmentClaim ; bo:claimSubject ex:a ; bo:claimPredicate bo:alignsTo ; bo:claimObject ex:b .
+ex:claim a bo:AlignmentClaim ; bo:claimSubject ex:a ; bo:claimPredicate bo:alignsTo ; bo:claimObject ex:b ; bo:subjectNumbering "english" ; bo:objectNumbering "hebrew" .

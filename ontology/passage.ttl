@@ -638,3 +638,15 @@ book:REV a bo:Book ;
     bo:openbibleBookCode "Rev" ;
     bo:tipnrBookCode "Rev" ;
     bo:bookOrder 66 .
+
+bo:subjectNumbering a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "subject numbering"@en ;
+    rdfs:comment "The numbering tradition of the subject passage of an alignment claim: english, hebrew, latin or greek (adr-024)."@en ;
+    rdfs:domain bo:AlignmentClaim ;
+    rdfs:range xsd:string .
+
+bo:objectNumbering a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "object numbering"@en ;
+    rdfs:comment "The numbering tradition of the object passage of an alignment claim: english, hebrew, latin or greek (adr-024)."@en ;
+    rdfs:domain bo:AlignmentClaim ;
+    rdfs:range xsd:string .
