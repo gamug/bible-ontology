@@ -6,7 +6,10 @@ use, as `Problem`s for the coverage report (FR-014). Nothing here reads a file: 
 
 import hashlib
 import json
-from collections.abc import MutableMapping
+from collections import defaultdict
+from collections.abc import Mapping, MutableMapping
+from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import quote
 
 from rdflib import RDF, Graph, Literal, URIRef
@@ -14,7 +17,8 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.claims import add_arc, source_iri
 from bible_ontology.passage import BASE, BO, Passage, PassageError, ontology_books
 from bible_ontology.pins import Source
-from bible_ontology.tipnr import Form, Parsed, Problem, Record
+from bible_ontology.report import Converted
+from bible_ontology.tipnr import Form, Parsed, Problem, Record, parse
 from bible_ontology.triples import add_passage
 
 
@@ -241,3 +245,51 @@ def add_tribes(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
             continue
         problems.append(Problem(record.line, record.tag, reason, record.tribe))
     return problems
+
+
+@dataclass(frozen=True)
+class NotImported:
+    """A column or field of the file that the graph does not use; `line` is None for a whole column."""
+
+    line: int | None
+    tag: str | None
+    reason: str
+    text: str
+
+
+_PLACE_LEFT_OUT = {2: "founder column of a place", 3: "people-living column of a place"}
+_OTHER_LEFT_OUT = {2: "parents", 3: "siblings", 4: "partners", 5: "offspring", 6: "tribe or nation"}
+_EVERYWHERE = (
+    "OpenBible name and description columns",
+    "generated summary sentence (column 8), left out by the change note",
+    "significance, unique name and eStrong's number of each form line",
+    "AI description fields (@Briefest, @Brief, @Short, @Article), planned for WI-022",
+    "@Ambiguity link to the other record that shares the name",
+)
+
+
+def _not_imported(parsed: Parsed) -> list[NotImported]:
+    """Every column that holds a value the graph leaves out, so the loss is on record (FR-014)."""
+    items = [NotImported(None, None, f"not imported from any record: {what}", "") for what in _EVERYWHERE]
+    for record in parsed.records:
+        if record.section in ("PLACE", "PLACE+PERSON"):
+            columns = _PLACE_LEFT_OUT
+        elif record.section in ("OTHER", "EXCLUDED OTHER"):
+            columns = _OTHER_LEFT_OUT
+        else:
+            continue
+        for number, what in columns.items():
+            value = record.columns[number].lstrip(">").strip()
+            if value:
+                items.append(NotImported(record.line, record.tag, f"not imported: {what}", value))
+    return items
+
+
+def convert(paths: Mapping[str, Path], source: Source) -> Converted:
+    """Read the pinned TIPNR file and return every shard kind with what could not be used."""
+    parsed = parse(paths["tipnr.txt"].read_text(encoding="utf-8"))
+    kinds: dict[str, Graph] = defaultdict(Graph)
+    skipped: list = list(parsed.problems)
+    for step in (add_names, add_occurrences, add_family, add_tribes):
+        skipped += step(parsed, source, kinds)
+    return Converted(dict(kinds), skipped + _not_imported(parsed))

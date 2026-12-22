@@ -27,7 +27,7 @@ The script installs the locked Python 3.12 environment, installs the git hooks, 
 
 ## Converting a source
 
-`uv run python -m bible_ontology.convert <source>` converts one source pinned in `sources.toml` and writes Turtle under `build/`. No source has a converter yet. The raw inputs are cached in `.cache/sources/`, which Git ignores. Keep a copy of that folder: OpenBible replaces its downloads in place, so your copy may be the only way to rebuild a pinned version.
+`uv run python -m bible_ontology.convert <source>` converts one source pinned in `sources.toml` and writes Turtle under `build/<source>/` and a tab-separated report of what it could not use, `build/<source>.report.tsv`. Only `tipnr` has a converter so far. The shape check is the slow part (about 16 minutes for the real TIPNR graph on 8 workers), so it runs in chunks on `--jobs N` worker processes (default: processors minus one, at most 8, each holding the whole graph in about 0.75 GB), prints its progress on stderr, and keeps every finished chunk in `build/<source>.work/`: stop it at any time, run the same command again and it resumes (a repeat on the real file took 24 seconds). The folder is removed once the shards are written (`adr-019`). The raw inputs are cached in `.cache/sources/`, which Git ignores. Keep a copy of that folder: OpenBible replaces its downloads in place, so your copy may be the only way to rebuild a pinned version.
 
 ## Working here
 
