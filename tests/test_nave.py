@@ -1,10 +1,14 @@
 """TASK-052: read the Nave's CSV into lines, and report what cannot be read (FR-008, FR-014, adr-021)."""
 
+import json
+import tempfile
 import unittest
+from dataclasses import asdict
+from pathlib import Path
 
 from nave_text import document, lines
 
-from bible_ontology.nave import NaveError, Ref, parse
+from bible_ontology.nave import PATCH_FILE, NaveError, Patch, Ref, parse, read_patch
 
 
 def one(entry: str, heading: str = "ZORIN"):
@@ -138,3 +142,61 @@ class ArtefactTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PatchTest(unittest.TestCase):
+    PATCH = Patch(
+        heading="ZORIN",
+        entry="-Patched GEN 1:1\n     -Deeper EXO 2:2",
+        unread=("Odd: GEN 1:1, 2",),
+        source_url="https://example.org/zorin",
+        fetched="2026-12-21",
+    )
+
+    def test_a_patch_replaces_the_entry_of_its_heading_and_the_replacement_is_reported(self):
+        parsed = parse(document(("ZORIN", "-Cut off GEN 1"), ("BEL", "-Kept GEN 3:3")), patches=[self.PATCH])
+        self.assertEqual(
+            [(x.heading, x.text) for x in parsed.lines],
+            [
+                ("ZORIN", "ZORIN"),
+                ("ZORIN", "Patched"),
+                ("ZORIN", "Deeper"),
+                ("BEL", "BEL"),
+                ("BEL", "Kept"),
+            ],
+        )
+        self.assertEqual(
+            [(f.line, f.tag, f.reason, f.text) for f in parsed.fixes],
+            [(1, "ZORIN", "fixed: entry replaced by a patch", "https://example.org/zorin, fetched 2026-12-21")],
+        )
+
+    def test_what_the_patch_could_not_read_is_reported(self):
+        parsed = parse(document(("ZORIN", "-x")), patches=[self.PATCH])
+        self.assertEqual(
+            [(p.line, p.tag, p.reason, p.text) for p in parsed.problems],
+            [(1, "ZORIN", "reference not read: the patch's source does not say what it means", "Odd: GEN 1:1, 2")],
+        )
+
+    def test_a_patch_for_a_heading_the_file_lacks_is_refused(self):
+        with self.assertRaises(NaveError):
+            parse(document(("BEL", "-x")), patches=[self.PATCH])
+
+    def test_a_patch_file_is_read_and_a_damaged_one_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "patch.json"
+            path.write_text(json.dumps({**asdict(self.PATCH), "unread": list(self.PATCH.unread)}), encoding="utf-8")
+            self.assertEqual(read_patch(path), self.PATCH)
+            path.write_text(json.dumps({"heading": "ZORIN"}), encoding="utf-8")
+            with self.assertRaises(NaveError):
+                read_patch(path)
+
+
+class CommittedPatchTest(unittest.TestCase):
+    def test_the_committed_patch_reads_without_a_problem_except_its_three_unread_references(self):
+        patch = read_patch(PATCH_FILE)
+        self.assertEqual(patch.heading, "JESUS, THE CHRIST")
+        self.assertEqual(len(patch.unread), 3)
+        parsed = parse(document((patch.heading, "-cut off 1CO 1")), patches=[patch])
+        self.assertEqual(len(parsed.problems), 3)
+        self.assertGreater(len(parsed.lines), 290)
+        self.assertGreater(sum(len(x.refs) for x in parsed.lines), 1000)
