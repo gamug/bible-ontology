@@ -16,11 +16,12 @@ from bible_ontology.pins import InputFile, Source
 from bible_ontology.tvtms import convert
 
 NAME = "tvtms.txt"
-TEXT = document(
+TEXT_SECTIONS = (
     section("Gen.31:55--32:32", FOUR, row("OneToOne", "Gen.32:1-32", "Gen.32:2-33", "Gen.32:1-32", "Gen.32:1-32")),
     section("Sir.20:15-17", FOUR, row("OneToOne", "Sir.20:16", "Sir.20:17", "Sir.20:16", "Sir.20:16")),
     section("Gen.2:1", FOUR, row("OneToOne", "Gen.2:1", "Absent", "Gen.2:1", "Gen.2:1")),
 )
+TEXT = document(*TEXT_SECTIONS)
 
 
 def pin_for(text: str) -> Source:
@@ -77,6 +78,22 @@ class ConvertTest(unittest.TestCase):
         self.assertIn(("Gen.2:1", "cell not written: the cell is Absent"), rows)
         counts = {r[2]: r[3] for r in self.report() if not r[1]}
         self.assertEqual(counts["cells equal to the English cell, so no arc"], "4")
+
+    def test_the_cells_read_written_and_left_out_add_up_and_a_repeat_is_counted(self):
+        repeat = section(
+            "Gen.31:55--32:32", FOUR, row("OneToOne", "Gen.32:1-32", "Gen.32:2-33", "Gen.32:1-32", "Gen.32:1-32")
+        )
+        self.run_command(document(*TEXT_SECTIONS, repeat))
+        counts = {r[2]: r[3] for r in self.report() if not r[1]}
+        self.assertEqual(
+            {k: v for k, v in counts.items() if k.startswith("TVTMS cells")},
+            {
+                "TVTMS cells read": "9",
+                "TVTMS cells written": "1",
+                "TVTMS cells left out": "8",
+                "TVTMS cells left out: the same alignment is already written": "1",
+            },
+        )
 
     def test_the_same_file_gives_the_same_bytes(self):
         self.run_command()

@@ -11,12 +11,12 @@ from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from rdflib import Graph
+from rdflib import RDF, Graph
 
 from bible_ontology.claims import add_alignment
-from bible_ontology.passage import Books, Passage, PassageError, ontology_books
+from bible_ontology.passage import BO, Books, Passage, PassageError, ontology_books
 from bible_ontology.pins import Source
-from bible_ontology.report import Converted
+from bible_ontology.report import Converted, Count, reconcile
 from bible_ontology.triples import add_passage
 
 START, END = "#DataStart(Condensed)", "#DataEnd(Condensed)"
@@ -58,6 +58,8 @@ class Item:
 class Parsed:
     alignments: tuple[Alignment, ...]
     items: tuple[Item, ...]
+    cells: int = 0  # the cells of the four traditions in rows with a plain English cell
+    duplicates: int = 0  # the cells whose alignment an earlier cell already wrote
 
 
 def _reference(cell: str, books: Books) -> Passage | str:
@@ -110,7 +112,7 @@ def parse(text: str, books: Books | None = None) -> Parsed:
 
     alignments: dict[tuple[str, str, str], Alignment] = {}
     items: list[Item] = []
-    equal = hashed = 0
+    equal = hashed = cells_read = duplicates = 0
     columns: list[str] | None = None
     section, waiting = "", False
     for number in range(start + 1, end):
@@ -146,6 +148,7 @@ def parse(text: str, books: Books | None = None) -> Parsed:
         for name, cell in cells.items():
             if name not in TRADITIONS or not cell:
                 continue
+            cells_read += 1
             if cell == cells[SPINE]:
                 equal += 1
                 continue
@@ -156,10 +159,13 @@ def parse(text: str, books: Books | None = None) -> Parsed:
                 )
                 continue
             key = (english.key, TRADITIONS[name], other.key)
-            alignments.setdefault(key, Alignment(number + 1, english, TRADITIONS[name], other))
+            if key in alignments:
+                duplicates += 1
+            else:
+                alignments[key] = Alignment(number + 1, english, TRADITIONS[name], other)
     items.append(Item(None, None, _EQUAL, str(equal)))
     items.append(Item(None, None, _HASHED, str(hashed)))
-    return Parsed(tuple(alignments.values()), tuple(items))
+    return Parsed(tuple(alignments.values()), tuple(items), cells_read, duplicates)
 
 
 def add_alignments(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]) -> None:
@@ -176,4 +182,13 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     parsed = parse(paths["tvtms.txt"].read_text(encoding="utf-8"))
     kinds: dict[str, Graph] = {}
     add_alignments(parsed, source, kinds)
-    return Converted(kinds, parsed.items)
+    equal = next(int(i.text) for i in parsed.items if i.reason == _EQUAL)
+    listed = sum(i.reason.startswith("cell not written") for i in parsed.items)
+    counts = reconcile(
+        "TVTMS cells",
+        read=parsed.cells,
+        written=len(set(kinds["alignment"].subjects(RDF.type, BO.AlignmentClaim))),
+        left_out=equal + listed + parsed.duplicates,
+    )
+    counts.append(Count("TVTMS cells left out: the same alignment is already written", str(parsed.duplicates)))
+    return Converted(kinds, [*parsed.items, *counts])

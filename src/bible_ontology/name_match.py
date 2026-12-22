@@ -22,7 +22,7 @@ from bible_ontology.nave import read_patch
 from bible_ontology.nave_import import topic_node
 from bible_ontology.passage import BO
 from bible_ontology.pins import Source
-from bible_ontology.report import Converted
+from bible_ontology.report import Converted, reconcile
 from bible_ontology.tipnr import Parsed as TipnrParsed
 from bible_ontology.tipnr import Record
 from bible_ontology.tipnr import parse as parse_tipnr
@@ -161,4 +161,19 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     matches, items = find_matches(nave, tipnr)
     kinds: dict[str, Graph] = {}
     add_matches(matches, source, kinds)
-    return Converted(kinds, items)
+    claims = kinds["match"]
+    counts = [
+        *reconcile(
+            "Nave's headings",
+            read=len({line.heading for line in nave.lines}),
+            written=len(set(claims.objects(None, BO.claimSubject))),
+            left_out=sum(item.reason == _UNMATCHED for item in items),
+        ),
+        *reconcile(
+            "TIPNR candidates",
+            read=sum(len(match.candidates) for match in matches),
+            written=len(set(claims.subjects(RDF.type, BO.NameMatch))),
+            left_out=0,
+        ),
+    ]
+    return Converted(kinds, [*items, *counts])
