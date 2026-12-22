@@ -18,11 +18,11 @@ the tests compare it with a whole `validate` call on every fixture, and pySHACL 
 import hashlib
 import json
 import os
-import shutil
 import tempfile
 import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import astuple, dataclass
 from pathlib import Path
 
@@ -36,6 +36,10 @@ from rdflib.compare import to_isomorphic
 SH = Namespace("http://www.w3.org/ns/shacl#")
 SHAPES_NS = "https://gamug.github.io/bible-ontology/shapes#"
 CHUNK = 500
+
+
+class WorkerError(RuntimeError):
+    """A worker process died, usually for want of memory; the finished chunks are kept."""
 
 
 @dataclass(frozen=True, order=True)
@@ -198,8 +202,10 @@ def check_graph(
         except (OSError, ValueError):
             same = False
         if not same:
-            shutil.rmtree(work, ignore_errors=True)
-            work.mkdir(parents=True)
+            work.mkdir(parents=True, exist_ok=True)
+            for name in ("manifest.json", "data.nt", "shapes.nt", "chunk-*.json", "*.tmp"):
+                for old in work.glob(name):  # only our own files: the folder may hold others
+                    old.unlink()
             _write(manifest, json.dumps({"key": key, "chunk": chunk}))
 
         results: dict[int, list[Finding]] = {}
@@ -251,6 +257,8 @@ def check_graph(
                 try:
                     for future in as_completed(futures):
                         record(*future.result())
+                except BrokenProcessPool as error:
+                    raise WorkerError(f"a worker process stopped ({error}); finished chunks are kept") from error
                 except BaseException:
                     for future in futures:
                         future.cancel()

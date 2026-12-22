@@ -154,6 +154,13 @@ class CheckingTest(unittest.TestCase):
         self.assertEqual(seen[-1].reused, seen[-1].chunks - 1)
         json.loads(damaged.read_text(encoding="utf-8"))
 
+    def test_discarding_old_results_leaves_other_files_of_the_folder_alone(self):
+        data = data_for("edges", "parentOf-unclaimed")
+        check_graph(data, self.shapes, chunk=10, work=self.work)
+        (self.work / "notes.txt").write_text("not ours", encoding="utf-8")
+        check_graph(data_for("edges", "parentOf-wrong-object"), self.shapes, chunk=10, work=self.work)
+        self.assertEqual((self.work / "notes.txt").read_text(encoding="utf-8"), "not ours")
+
     def test_no_temporary_file_is_left_in_the_work_folder(self):
         data = data_for("edges", "parentOf-unclaimed")
         check_graph(data, self.shapes, chunk=10, work=self.work, jobs=2)

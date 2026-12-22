@@ -20,7 +20,7 @@ from pathlib import Path
 
 from rdflib import Graph, Namespace
 
-from bible_ontology.checking import CHUNK, Progress, check_graph
+from bible_ontology.checking import CHUNK, Progress, WorkerError, check_graph
 from bible_ontology.claims import add_source
 from bible_ontology.fetch import CACHE, FetchError, fetch
 from bible_ontology.pins import Source, load_pins
@@ -50,7 +50,14 @@ def check(kinds: Mapping[str, Graph], jobs: int = 1, work: Path | None = None, p
     data = _load(ONTOLOGY, Graph())
     for graph in kinds.values():
         data += graph
-    found = check_graph(data, _load(ONTOLOGY / "shapes", Graph()), work=work, jobs=jobs, chunk=CHUNK, progress=progress)
+    try:
+        found = check_graph(
+            data, _load(ONTOLOGY / "shapes", Graph()), work=work, jobs=jobs, chunk=CHUNK, progress=progress
+        )
+    except WorkerError as error:
+        raise ConversionError(
+            f"{error}. Run the same command again to resume, with fewer --jobs if memory ran out"
+        ) from error
     violations = [f"  {f.node}: {f.message or 'shape violation'}" for f in found if f.severity != "Warning"]
     if violations:
         shown = "\n".join(sorted(violations)[:10])

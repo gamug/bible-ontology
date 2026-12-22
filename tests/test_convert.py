@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from rdflib import RDF, Graph, Literal, Namespace
 
+from bible_ontology.checking import WorkerError
 from bible_ontology.claims import add_arc, source_iri
 from bible_ontology.convert import CONVERTERS, main
 from bible_ontology.passage import BO, chapters, ontology_books
@@ -242,6 +243,17 @@ class ConvertTest(unittest.TestCase):
             code, _, err = self.run_command(jobs=("--jobs", "2"))
         self.assertEqual(code, 0, err)
         self.assertEqual(self.files(), reference)
+
+    def test_a_worker_that_dies_stops_with_a_message_that_says_how_to_resume(self):
+        def dying(*args, **kwargs):
+            raise WorkerError("a worker process stopped")
+
+        with patch("bible_ontology.convert.check_graph", dying):
+            code, _, err = self.run_command()
+        self.assertEqual(code, 1)
+        self.assertIn("a worker process stopped", err)
+        self.assertIn("--jobs", err)
+        self.assertIn("resume", err)
 
     def test_jobs_must_be_a_positive_number(self):
         for bad in ("0", "-1", "many"):
