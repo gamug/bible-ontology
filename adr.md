@@ -780,3 +780,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 hides the records the owner wants to review; option 3 keeps the same size as option 1 and adds a second file to maintain.
 - **Traceability**: `FR-014`, `FR-016`, `UC-003`; WI-019
 - **External Docs**: `docs/research/README.md` section 5
+
+### `adr-026`: Progress bars for every conversion stage and one command for all sources
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: A conversion has four stages: read and convert the pinned input, load the graph, check it in chunks, and write the shards and the report. Only the check prints progress (a line every 5 seconds, `adr-019`). The other stages run silent for minutes, the owner could not tell a running conversion from a stuck one, and refreshing the seven reports takes seven commands typed by hand. The owner asked on 2026-12-22 for a tqdm bar in every stage and one script that runs everything.
+- **Decision Drivers**:
+  - **Business goal**: the maintainer watches every stage of a long run and starts all seven sources with one command
+  - **Technical constraint**: the output of a conversion stays byte-identical (`FR-016`) and a bar writes to stderr only; the constitution requires an ADR for a new library
+  - **Quality attribute**: a run that is stopped resumes with the same command (`adr-019`)
+- **Considered Options**:
+  1. Add `tqdm` as a runtime dependency, show a bar per stage on stderr, and add `bible_ontology.run_all` that converts the seven sources in order
+  2. Keep the hand-written progress line and add more lines of the same kind
+  3. Add only the script that loops over the sources
+- **Decision**: Adopt option 1, as the owner asked on 2026-12-22. `tqdm` is added to the runtime dependencies and `uv.lock`. A small module `progress.py` wraps an iterable in a bar when bars are on and returns it untouched when they are off; the conversion command turns them on and tests leave them off. Every stage has a bar on stderr that counts what it processes (lines parsed, records written to the graph, chunks checked, shards written). `uv run python -m bible_ontology.run_all` converts the seven sources in a fixed order with one bar for the sources, writes the reports to `reports/`, stops at the first failure and resumes with the same command. Nothing is uploaded.
+- **Consequences (Positive)**: Every stage shows how far it is and how long is left; one command refreshes all reports.
+- **Consequences (Trade-offs)**: One more runtime dependency; the converters call `track` in their main loops; a bar needs a terminal to look good and falls back to plain lines in a log file.
+- **Mitigation**: `track` does nothing when bars are off, so the tests and the output files do not change; a test proves the output is the same with bars on and off.
+- **Rejected Options**: Option 2 keeps the long silent stages the owner objected to; option 3 does not show progress.
+- **Traceability**: `FR-014`, `FR-016`; WI-019
+- **External Docs**: https://tqdm.github.io/
