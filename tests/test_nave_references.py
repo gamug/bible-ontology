@@ -64,9 +64,10 @@ class ReferenceTest(unittest.TestCase):
         kinds, _ = build(("ZORIN", "-A GEN 1:2"), ("ZORIN", "-A EXO 3:4"))
         self.assertEqual(arcs(kinds, topic_node("ZORIN", 1)), {passage("GEN.1.2")})
 
-    def test_a_verse_named_twice_on_one_line_is_one_arc(self):
+    def test_a_verse_named_twice_on_one_line_is_one_arc_and_the_second_is_listed(self):
         kinds, problems = build(("ZORIN", "-A GEN 1:2; GEN 1:2"))
-        self.assertEqual(problems, [])
+        (problem,) = problems
+        self.assertEqual(problem.reason, "reference not imported: the same topic already has this passage")
         self.assertEqual(len(list(kinds["reference"].subjects(BO.claimPredicate, BO.topicPassage))), 1)
 
     def test_a_passage_that_cannot_exist_is_reported_and_not_written(self):

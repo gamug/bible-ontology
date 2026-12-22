@@ -16,12 +16,14 @@ from bible_ontology.claims import add_arc, add_unresolved
 from bible_ontology.nave import Line, Parsed, Problem, Ref, parse, read_patch
 from bible_ontology.passage import BASE, BO, Passage, PassageError, chapters, ontology_books
 from bible_ontology.pins import Source
-from bible_ontology.report import Converted
+from bible_ontology.report import Converted, Count, reconcile
 from bible_ontology.triples import add_passage
 
 _REPEATED = "heading not imported: an earlier row has the same heading"
 _NO_TEXT = "line not imported: it has references but no text"
 _EMPTY = "line not imported: it has no text, no reference and no pointer"
+_DUPLICATE_REF = "reference not imported: the same topic already has this passage"
+_DUPLICATE_SEE = "pointer not imported: the same topic already points to this heading"
 
 
 def topic_tag(heading: str, index: int) -> str:
@@ -99,6 +101,7 @@ def add_references(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gr
     """
     arcs, passages = (kinds.setdefault(name, Graph()) for name in ("reference", "passage"))
     books, problems, first = ontology_books(), [], _first_row(parsed)
+    written: set[tuple[URIRef, URIRef]] = set()
     for line in parsed.lines:
         if not _is_topic(line) or first[line.heading] != line.row:
             continue
@@ -115,6 +118,10 @@ def add_references(parsed: Parsed, source: Source, kinds: MutableMapping[str, Gr
                 problems.append(Problem(line.row, line.heading, f"passage not written: {error}", _written(ref)))
                 continue
             node = add_passage(passages, found)
+            if (topic, node) in written:
+                problems.append(Problem(line.row, line.heading, _DUPLICATE_REF, _written(ref)))
+                continue
+            written.add((topic, node))
             add_arc(arcs, source, topic, BO.topicPassage, node, backed_by=[node])
     return problems
 
@@ -130,16 +137,45 @@ def add_see_also(parsed: Parsed, source: Source, kinds: MutableMapping[str, Grap
     headings: dict[str, str] = {}
     for heading in first:
         headings.setdefault(heading.strip().upper(), heading)
+    problems: list[Problem] = []
+    pointed: set[tuple[URIRef, str]] = set()
     for line in parsed.lines:
         if line.see is None or line.parent is None or first[line.heading] != line.row:
             continue
         here = topic_node(line.heading, owner[line.heading, line.parent])
         target = headings.get(line.see.strip().upper())
+        if (here, line.see.strip()) in pointed:
+            problems.append(Problem(line.row, line.heading, _DUPLICATE_SEE, line.see.strip()))
+            continue
+        pointed.add((here, line.see.strip()))
         if target is None:
             add_unresolved(graph, source, here, BO.seeAlso, line.see.strip())
         else:
             add_arc(graph, source, here, BO.seeAlso, topic_node(target, 0), backed_by=[])
-    return []
+    return problems
+
+
+def _counts(parsed: Parsed, kinds: Mapping[str, Graph], left: Mapping[str, list[Problem]]) -> list[Count]:
+    """What was read, written and left out of each unit, so that no line is lost without a count (adr-025)."""
+    first = _first_row(parsed)
+    repeated = sum(first[line.heading] != line.row for line in parsed.lines)
+    emptied = sum(problem.reason in (_NO_TEXT, _EMPTY) for problem in left["topics"])
+    topic_refs = sum(len(line.refs) for line in parsed.lines if _is_topic(line) and first[line.heading] == line.row)
+    return [
+        *reconcile(
+            "Nave's lines",
+            read=len(parsed.lines),
+            written=len(set(kinds["topic"].subjects(RDF.type, BO.Topic))) + len(set(kinds["see"].subjects(BO.source))),
+            left_out=repeated + emptied + len(left["see"]),
+        ),
+        Count("Nave's lines left out: an earlier row has the same heading", str(repeated)),
+        *reconcile(
+            "Nave's references",
+            read=topic_refs,
+            written=len(set(kinds["reference"].subjects(BO.claimPredicate, BO.topicPassage))),
+            left_out=len(left["references"]),
+        ),
+    ]
 
 
 def convert(paths: Mapping[str, Path], source: Source) -> Converted:
@@ -147,6 +183,8 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     parsed = parse(paths["NavesTopicalDictionary.csv"].read_text(encoding="utf-8"), patches=[read_patch()])
     kinds: dict[str, Graph] = defaultdict(Graph)
     skipped: list = [*parsed.problems, *parsed.fixes]
-    for step in (add_topics, add_references, add_see_also):
-        skipped += step(parsed, source, kinds)
-    return Converted(dict(kinds), skipped)
+    left = {}
+    for name, step in (("topics", add_topics), ("references", add_references), ("see", add_see_also)):
+        left[name] = step(parsed, source, kinds)
+        skipped += left[name]
+    return Converted(dict(kinds), skipped + _counts(parsed, kinds, left))
