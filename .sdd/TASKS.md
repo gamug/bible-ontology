@@ -35,7 +35,7 @@ Calls agreed with the tasks (the owner decided the first two on 2026-12-22; all 
 
 ### TASK-070 — Write a name-match claim
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-017
 - **Depends on:** TASK-069
 - **Acceptance criteria:** AC-FR012-01
