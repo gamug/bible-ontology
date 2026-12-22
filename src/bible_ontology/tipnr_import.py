@@ -41,6 +41,16 @@ def _kind(record: Record) -> tuple[str, tuple[URIRef, ...], bool | None]:
     return "person", (BO.Person,), None
 
 
+def entity_classes(record: Record) -> tuple[URIRef, ...]:
+    """The classes of the node a record becomes."""
+    return _kind(record)[1]
+
+
+def entity_label(record: Record) -> str:
+    """The English label of the node: the name before the `@` of the tag, `_` read as a space."""
+    return record.tag.split("@")[0].replace("_", " ")
+
+
 def entity_node(record: Record) -> URIRef:
     """The kind in the IRI follows the class, so it is stable only within one pinned version."""
     return URIRef(f"{BASE}id/{_kind(record)[0]}/{_encoded(record.tag)}")
@@ -83,7 +93,7 @@ def add_names(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph])
         for cls in classes:
             entities.add((node, RDF.type, cls))
         entities.add((node, BO.sourceTag, Literal(record.tag)))
-        entities.add((node, BO.labelEn, Literal(record.tag.split("@")[0].replace("_", " "))))
+        entities.add((node, BO.labelEn, Literal(entity_label(record))))
         if record.kind:
             entities.add((node, BO.sourceType, Literal(record.kind)))
         if excluded is not None:

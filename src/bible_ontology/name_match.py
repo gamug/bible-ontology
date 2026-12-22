@@ -9,11 +9,19 @@ is neither used nor recorded.
 import re
 import unicodedata
 from collections import defaultdict
+from collections.abc import Iterable, MutableMapping
 from dataclasses import dataclass
 
+from rdflib import RDF, Graph, Literal
+
+from bible_ontology.claims import add_name_match
 from bible_ontology.nave import Parsed as NaveParsed
+from bible_ontology.nave_import import topic_node
+from bible_ontology.passage import BO
+from bible_ontology.pins import Source
 from bible_ontology.tipnr import Parsed as TipnrParsed
 from bible_ontology.tipnr import Record
+from bible_ontology.tipnr_import import entity_classes, entity_label, entity_node
 
 EXACT, ALIAS = "exact-normalised", "alias"
 _ARTICLE = re.compile(r"(?:the|a|an)\s+(?=\S)")
@@ -85,7 +93,7 @@ def find_matches(nave: NaveParsed, tipnr: TipnrParsed) -> tuple[list[Match], lis
         if record.section == "EXCLUDED OTHER":
             excluded += 1
         else:
-            names[normalise(record.tag.split("@")[0])][record.tag] = record
+            names[normalise(entity_label(record))][record.tag] = record
     first: dict[str, int] = {}
     for line in nave.lines:
         first.setdefault(line.heading, line.row)
@@ -117,3 +125,25 @@ def find_matches(nave: NaveParsed, tipnr: TipnrParsed) -> tuple[list[Match], lis
     ):
         items.append(Item(None, None, reason, str(count)))
     return matches, items
+
+
+def add_matches(matches: Iterable[Match], source: Source, kinds: MutableMapping[str, Graph]) -> None:
+    """Add a claim for each candidate of each match (kind `match`) and the two ends it points at (kind `endpoint`).
+
+    The ends repeat the type, `sourceTag`, `labelEn` and, for a topic, `depth` that their own sources
+    write, so that the shards of this source are checked alone. Nothing links the two ends but the claim.
+    """
+    claims, ends = (kinds.setdefault(name, Graph()) for name in ("match", "endpoint"))
+    for match in matches:
+        topic = topic_node(match.heading, 0)
+        ends.add((topic, RDF.type, BO.Topic))
+        ends.add((topic, BO.sourceTag, Literal(match.heading)))
+        ends.add((topic, BO.labelEn, Literal(match.heading)))
+        ends.add((topic, BO.depth, Literal(1)))
+        for candidate in match.candidates:
+            name = entity_node(candidate.record)
+            for cls in entity_classes(candidate.record):
+                ends.add((name, RDF.type, cls))
+            ends.add((name, BO.sourceTag, Literal(candidate.record.tag)))
+            ends.add((name, BO.labelEn, Literal(entity_label(candidate.record))))
+            add_name_match(claims, source, topic, name, method=candidate.method, candidate_count=len(match.candidates))

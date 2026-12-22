@@ -51,7 +51,7 @@ Calls agreed with the tasks (the owner decided the first two on 2026-12-22; all 
 
 ### TASK-072 — Write the bridge graph
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-017
 - **Depends on:** TASK-071
 - **Acceptance criteria:** AC-FR012-01
