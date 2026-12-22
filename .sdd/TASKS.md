@@ -35,7 +35,7 @@ Calls agreed with the tasks (from `adr-008`, `adr-011` and `adr-014`; none needs
 
 ### TASK-062 — Search topics and relevance arcs
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-015
 - **Depends on:** TASK-061
 - **Acceptance criteria:** AC-FR010-01
