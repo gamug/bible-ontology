@@ -59,9 +59,13 @@ class ConvertTest(unittest.TestCase):
             )
         return code, out.getvalue(), err.getvalue()
 
-    def report(self) -> list[list[str]]:
+    def all_rows(self) -> list[list[str]]:
         text = (self.out / "cross-references.report.tsv").read_text(encoding="utf-8")
         return [line.split("\t") for line in text.splitlines()[1:]]
+
+    def report(self) -> list[list[str]]:
+        """The report without the read, written and left-out lines, which have their own test."""
+        return [r for r in self.all_rows() if not r[2].startswith("OpenBible cross-reference rows") or r[0]]
 
     def test_the_converter_is_registered(self):
         self.assertIs(CONVERTERS["cross-references"], convert)
@@ -76,6 +80,20 @@ class ConvertTest(unittest.TestCase):
             graph.parse(path, format="turtle")
         self.assertGreater(len(graph), 40)
         self.assertIn("cross-references.report.tsv", out)
+
+    def test_what_was_read_written_and_left_out_reaches_the_report(self):
+        self.run_command(
+            table(("Gen.1.1", "Exod.3.4", 12), ("Gen.1.1", "Gen.1.30-Gen.2.4", 11), ("Gen.1.1", "Gen.1.3", 9))
+        )
+        counts = {r[2]: r[3] for r in self.all_rows() if not r[0]}
+        self.assertEqual(
+            {k: v for k, v in counts.items() if k.startswith("OpenBible cross-reference rows")},
+            {
+                "OpenBible cross-reference rows read": "2",
+                "OpenBible cross-reference rows written": "2",
+                "OpenBible cross-reference rows left out": "0",
+            },
+        )
 
     def test_rows_under_the_threshold_are_counted_in_the_report(self):
         code, _, err = self.run_command(

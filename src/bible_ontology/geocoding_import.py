@@ -20,7 +20,7 @@ from bible_ontology.geocoding import FILES, Parsed, parse
 from bible_ontology.openbible import Problem
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source, load_pins
-from bible_ontology.report import Converted
+from bible_ontology.report import Converted, reconcile
 from bible_ontology.tipnr import parse as parse_tipnr
 
 REFUSED = "location refused: its coordinate comes from OpenStreetMap (ODbL, adr-014)"
@@ -87,6 +87,13 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     """Read the pinned files and return the locations with what was refused, left out or unmatched."""
     parsed = parse(*(paths[name].read_text(encoding="utf-8") for name in FILES))
     kinds: dict[str, Graph] = defaultdict(Graph)
-    skipped = [*parsed.problems, *add_locations(parsed, source, kinds)]
+    refused = add_locations(parsed, source, kinds)
+    skipped = [*parsed.problems, *refused]
+    skipped += reconcile(
+        "OpenBible geocoding resolutions",
+        read=len(parsed.candidates),
+        written=len(set(kinds["location"].subjects(RDF.type, BO.Location))),
+        left_out=len(refused),
+    )
     skipped += report_join(parsed, tipnr_places(pinned_tipnr()))
     return Converted(dict(kinds), skipped)

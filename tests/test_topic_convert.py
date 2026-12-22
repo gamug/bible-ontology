@@ -59,9 +59,13 @@ class ConvertTest(unittest.TestCase):
             )
         return code, out.getvalue(), err.getvalue()
 
-    def report(self) -> list[list[str]]:
+    def all_rows(self) -> list[list[str]]:
         text = (self.out / "topic-scores.report.tsv").read_text(encoding="utf-8")
         return [line.split("\t") for line in text.splitlines()[1:]]
+
+    def report(self) -> list[list[str]]:
+        """The report without the read, written and left-out lines, which have their own test."""
+        return [r for r in self.all_rows() if not r[2].startswith("OpenBible topic-score rows") or r[0]]
 
     def test_the_converter_is_registered(self):
         self.assertIs(CONVERTERS["topic-scores"], convert)
@@ -76,6 +80,18 @@ class ConvertTest(unittest.TestCase):
             graph.parse(path, format="turtle")
         self.assertGreater(len(graph), 40)
         self.assertIn("topic-scores.report.tsv", out)
+
+    def test_what_was_read_written_and_left_out_reaches_the_report(self):
+        self.run_command(table(("faith", "Gen.1.1", 7), ("hope", "Gen.1.30-Gen.2.4", 2)))
+        counts = {r[2]: r[3] for r in self.all_rows() if not r[0]}
+        self.assertEqual(
+            {k: v for k, v in counts.items() if k.startswith("OpenBible topic-score rows")},
+            {
+                "OpenBible topic-score rows read": "2",
+                "OpenBible topic-score rows written": "2",
+                "OpenBible topic-score rows left out": "0",
+            },
+        )
 
     def test_a_label_fix_reaches_the_report_with_its_row(self):
         code, _, err = self.run_command(table(("afraid ", "Gen.1.1", 7)))

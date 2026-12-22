@@ -16,7 +16,7 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.claims import add_arc
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
-from bible_ontology.report import Converted
+from bible_ontology.report import Converted, reconcile
 from bible_ontology.topic_scores import Parsed, parse, read
 from bible_ontology.triples import add_passage
 
@@ -42,4 +42,10 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     parsed = parse(read(paths["topic-scores.zip"]))
     kinds: dict[str, Graph] = defaultdict(Graph)
     add_search_topics(parsed, source, kinds)
-    return Converted(dict(kinds), parsed.problems)
+    counts = reconcile(
+        "OpenBible topic-score rows",
+        read=len(parsed.rows),
+        written=len(set(kinds["reference"].subjects(BO.claimPredicate, BO.relevantTo))),
+        left_out=0,
+    )
+    return Converted(dict(kinds), [*parsed.problems, *counts])
