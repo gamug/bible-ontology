@@ -118,6 +118,12 @@ class ConvertTest(unittest.TestCase):
                 "headings with several candidates": "1",
                 "headings with no candidate": "1",
                 "TIPNR names left out: excluded": "0",
+                "Nave's headings read": "3",
+                "Nave's headings written": "2",
+                "Nave's headings left out": "1",
+                "TIPNR candidates read": "3",
+                "TIPNR candidates written": "3",
+                "TIPNR candidates left out": "0",
             },
         )
 
