@@ -61,7 +61,7 @@ bo:naveBookCode a owl:DatatypeProperty ;
 
 bo:openbibleBookCode a owl:DatatypeProperty ;
     rdfs:label "OpenBible book code"@en ;
-    rdfs:comment "The code OpenBible uses for the book. Filled when a conversion verifies it against the real file."@en ;
+    rdfs:comment "The code OpenBible uses for the book, as found in the pinned cross-references file."@en ;
     rdfs:domain bo:Book ;
     rdfs:range xsd:string .
 
@@ -115,6 +115,7 @@ book:GEN a bo:Book ;
     rdfs:label "Genesis"@en ;
     bo:usfmCode "GEN" ;
     bo:naveBookCode "GEN" ;
+    bo:openbibleBookCode "Gen" ;
     bo:tipnrBookCode "Gen" ;
     bo:bookOrder 1 .
 
@@ -122,6 +123,7 @@ book:EXO a bo:Book ;
     rdfs:label "Exodus"@en ;
     bo:usfmCode "EXO" ;
     bo:naveBookCode "EXO" ;
+    bo:openbibleBookCode "Exod" ;
     bo:tipnrBookCode "Exo" ;
     bo:bookOrder 2 .
 
@@ -129,6 +131,7 @@ book:LEV a bo:Book ;
     rdfs:label "Leviticus"@en ;
     bo:usfmCode "LEV" ;
     bo:naveBookCode "LEV" ;
+    bo:openbibleBookCode "Lev" ;
     bo:tipnrBookCode "Lev" ;
     bo:bookOrder 3 .
 
@@ -136,6 +139,7 @@ book:NUM a bo:Book ;
     rdfs:label "Numbers"@en ;
     bo:usfmCode "NUM" ;
     bo:naveBookCode "NUM" ;
+    bo:openbibleBookCode "Num" ;
     bo:tipnrBookCode "Num" ;
     bo:bookOrder 4 .
 
@@ -143,6 +147,7 @@ book:DEU a bo:Book ;
     rdfs:label "Deuteronomy"@en ;
     bo:usfmCode "DEU" ;
     bo:naveBookCode "DEU" ;
+    bo:openbibleBookCode "Deut" ;
     bo:tipnrBookCode "Deu" ;
     bo:bookOrder 5 .
 
@@ -150,6 +155,7 @@ book:JOS a bo:Book ;
     rdfs:label "Joshua"@en ;
     bo:usfmCode "JOS" ;
     bo:naveBookCode "JOS" ;
+    bo:openbibleBookCode "Josh" ;
     bo:tipnrBookCode "Jos" ;
     bo:bookOrder 6 .
 
@@ -157,6 +163,7 @@ book:JDG a bo:Book ;
     rdfs:label "Judges"@en ;
     bo:usfmCode "JDG" ;
     bo:naveBookCode "JDG" ;
+    bo:openbibleBookCode "Judg" ;
     bo:tipnrBookCode "Jdg" ;
     bo:bookOrder 7 .
 
@@ -164,6 +171,7 @@ book:RUT a bo:Book ;
     rdfs:label "Ruth"@en ;
     bo:usfmCode "RUT" ;
     bo:naveBookCode "RUT" ;
+    bo:openbibleBookCode "Ruth" ;
     bo:tipnrBookCode "Rut" ;
     bo:bookOrder 8 .
 
@@ -171,6 +179,7 @@ book:1SA a bo:Book ;
     rdfs:label "1 Samuel"@en ;
     bo:usfmCode "1SA" ;
     bo:naveBookCode "1SA" ;
+    bo:openbibleBookCode "1Sam" ;
     bo:tipnrBookCode "1Sa" ;
     bo:bookOrder 9 .
 
@@ -178,6 +187,7 @@ book:2SA a bo:Book ;
     rdfs:label "2 Samuel"@en ;
     bo:usfmCode "2SA" ;
     bo:naveBookCode "2SA" ;
+    bo:openbibleBookCode "2Sam" ;
     bo:tipnrBookCode "2Sa" ;
     bo:bookOrder 10 .
 
@@ -185,6 +195,7 @@ book:1KI a bo:Book ;
     rdfs:label "1 Kings"@en ;
     bo:usfmCode "1KI" ;
     bo:naveBookCode "1KI" ;
+    bo:openbibleBookCode "1Kgs" ;
     bo:tipnrBookCode "1Ki" ;
     bo:bookOrder 11 .
 
@@ -192,6 +203,7 @@ book:2KI a bo:Book ;
     rdfs:label "2 Kings"@en ;
     bo:usfmCode "2KI" ;
     bo:naveBookCode "2KI" ;
+    bo:openbibleBookCode "2Kgs" ;
     bo:tipnrBookCode "2Ki" ;
     bo:bookOrder 12 .
 
@@ -199,6 +211,7 @@ book:1CH a bo:Book ;
     rdfs:label "1 Chronicles"@en ;
     bo:usfmCode "1CH" ;
     bo:naveBookCode "1CH" ;
+    bo:openbibleBookCode "1Chr" ;
     bo:tipnrBookCode "1Ch" ;
     bo:bookOrder 13 .
 
@@ -206,6 +219,7 @@ book:2CH a bo:Book ;
     rdfs:label "2 Chronicles"@en ;
     bo:usfmCode "2CH" ;
     bo:naveBookCode "2CH" ;
+    bo:openbibleBookCode "2Chr" ;
     bo:tipnrBookCode "2Ch" ;
     bo:bookOrder 14 .
 
@@ -213,6 +227,7 @@ book:EZR a bo:Book ;
     rdfs:label "Ezra"@en ;
     bo:usfmCode "EZR" ;
     bo:naveBookCode "EZR" ;
+    bo:openbibleBookCode "Ezra" ;
     bo:tipnrBookCode "Ezr" ;
     bo:bookOrder 15 .
 
@@ -220,6 +235,7 @@ book:NEH a bo:Book ;
     rdfs:label "Nehemiah"@en ;
     bo:usfmCode "NEH" ;
     bo:naveBookCode "NEH" ;
+    bo:openbibleBookCode "Neh" ;
     bo:tipnrBookCode "Neh" ;
     bo:bookOrder 16 .
 
@@ -227,6 +243,7 @@ book:EST a bo:Book ;
     rdfs:label "Esther"@en ;
     bo:usfmCode "EST" ;
     bo:naveBookCode "EST" ;
+    bo:openbibleBookCode "Esth" ;
     bo:tipnrBookCode "Est" ;
     bo:bookOrder 17 .
 
@@ -234,6 +251,7 @@ book:JOB a bo:Book ;
     rdfs:label "Job"@en ;
     bo:usfmCode "JOB" ;
     bo:naveBookCode "JOB" ;
+    bo:openbibleBookCode "Job" ;
     bo:tipnrBookCode "Job" ;
     bo:bookOrder 18 .
 
@@ -241,6 +259,7 @@ book:PSA a bo:Book ;
     rdfs:label "Psalms"@en ;
     bo:usfmCode "PSA" ;
     bo:naveBookCode "PSA" ;
+    bo:openbibleBookCode "Ps" ;
     bo:tipnrBookCode "Psa" ;
     bo:bookOrder 19 .
 
@@ -248,6 +267,7 @@ book:PRO a bo:Book ;
     rdfs:label "Proverbs"@en ;
     bo:usfmCode "PRO" ;
     bo:naveBookCode "PRO" ;
+    bo:openbibleBookCode "Prov" ;
     bo:tipnrBookCode "Pro" ;
     bo:bookOrder 20 .
 
@@ -255,6 +275,7 @@ book:ECC a bo:Book ;
     rdfs:label "Ecclesiastes"@en ;
     bo:usfmCode "ECC" ;
     bo:naveBookCode "ECC" ;
+    bo:openbibleBookCode "Eccl" ;
     bo:tipnrBookCode "Ecc" ;
     bo:bookOrder 21 .
 
@@ -262,6 +283,7 @@ book:SNG a bo:Book ;
     rdfs:label "Song of Solomon"@en ;
     bo:usfmCode "SNG" ;
     bo:naveBookCode "So" ;
+    bo:openbibleBookCode "Song" ;
     bo:tipnrBookCode "Sng" ;
     bo:bookOrder 22 .
 
@@ -269,6 +291,7 @@ book:ISA a bo:Book ;
     rdfs:label "Isaiah"@en ;
     bo:usfmCode "ISA" ;
     bo:naveBookCode "ISA" ;
+    bo:openbibleBookCode "Isa" ;
     bo:tipnrBookCode "Isa" ;
     bo:bookOrder 23 .
 
@@ -276,6 +299,7 @@ book:JER a bo:Book ;
     rdfs:label "Jeremiah"@en ;
     bo:usfmCode "JER" ;
     bo:naveBookCode "JER" ;
+    bo:openbibleBookCode "Jer" ;
     bo:tipnrBookCode "Jer" ;
     bo:bookOrder 24 .
 
@@ -283,6 +307,7 @@ book:LAM a bo:Book ;
     rdfs:label "Lamentations"@en ;
     bo:usfmCode "LAM" ;
     bo:naveBookCode "LAM" ;
+    bo:openbibleBookCode "Lam" ;
     bo:tipnrBookCode "Lam" ;
     bo:bookOrder 25 .
 
@@ -290,6 +315,7 @@ book:EZK a bo:Book ;
     rdfs:label "Ezekiel"@en ;
     bo:usfmCode "EZK" ;
     bo:naveBookCode "EZK" ;
+    bo:openbibleBookCode "Ezek" ;
     bo:tipnrBookCode "Ezk" ;
     bo:bookOrder 26 .
 
@@ -297,6 +323,7 @@ book:DAN a bo:Book ;
     rdfs:label "Daniel"@en ;
     bo:usfmCode "DAN" ;
     bo:naveBookCode "DAN" ;
+    bo:openbibleBookCode "Dan" ;
     bo:tipnrBookCode "Dan" ;
     bo:bookOrder 27 .
 
@@ -304,6 +331,7 @@ book:HOS a bo:Book ;
     rdfs:label "Hosea"@en ;
     bo:usfmCode "HOS" ;
     bo:naveBookCode "HOS" ;
+    bo:openbibleBookCode "Hos" ;
     bo:tipnrBookCode "Hos" ;
     bo:bookOrder 28 .
 
@@ -311,6 +339,7 @@ book:JOL a bo:Book ;
     rdfs:label "Joel"@en ;
     bo:usfmCode "JOL" ;
     bo:naveBookCode "JOL" ;
+    bo:openbibleBookCode "Joel" ;
     bo:tipnrBookCode "Jol" ;
     bo:bookOrder 29 .
 
@@ -318,6 +347,7 @@ book:AMO a bo:Book ;
     rdfs:label "Amos"@en ;
     bo:usfmCode "AMO" ;
     bo:naveBookCode "AMO" ;
+    bo:openbibleBookCode "Amos" ;
     bo:tipnrBookCode "Amo" ;
     bo:bookOrder 30 .
 
@@ -325,6 +355,7 @@ book:OBA a bo:Book ;
     rdfs:label "Obadiah"@en ;
     bo:usfmCode "OBA" ;
     bo:naveBookCode "OBA" ;
+    bo:openbibleBookCode "Obad" ;
     bo:tipnrBookCode "Oba" ;
     bo:bookOrder 31 .
 
@@ -332,6 +363,7 @@ book:JON a bo:Book ;
     rdfs:label "Jonah"@en ;
     bo:usfmCode "JON" ;
     bo:naveBookCode "JON" ;
+    bo:openbibleBookCode "Jonah" ;
     bo:tipnrBookCode "Jon" ;
     bo:bookOrder 32 .
 
@@ -339,6 +371,7 @@ book:MIC a bo:Book ;
     rdfs:label "Micah"@en ;
     bo:usfmCode "MIC" ;
     bo:naveBookCode "MIC" ;
+    bo:openbibleBookCode "Mic" ;
     bo:tipnrBookCode "Mic" ;
     bo:bookOrder 33 .
 
@@ -346,6 +379,7 @@ book:NAM a bo:Book ;
     rdfs:label "Nahum"@en ;
     bo:usfmCode "NAM" ;
     bo:naveBookCode "NAM" ;
+    bo:openbibleBookCode "Nah" ;
     bo:tipnrBookCode "Nam" ;
     bo:bookOrder 34 .
 
@@ -353,6 +387,7 @@ book:HAB a bo:Book ;
     rdfs:label "Habakkuk"@en ;
     bo:usfmCode "HAB" ;
     bo:naveBookCode "HAB" ;
+    bo:openbibleBookCode "Hab" ;
     bo:tipnrBookCode "Hab" ;
     bo:bookOrder 35 .
 
@@ -360,6 +395,7 @@ book:ZEP a bo:Book ;
     rdfs:label "Zephaniah"@en ;
     bo:usfmCode "ZEP" ;
     bo:naveBookCode "ZEP" ;
+    bo:openbibleBookCode "Zeph" ;
     bo:tipnrBookCode "Zep" ;
     bo:bookOrder 36 .
 
@@ -367,6 +403,7 @@ book:HAG a bo:Book ;
     rdfs:label "Haggai"@en ;
     bo:usfmCode "HAG" ;
     bo:naveBookCode "HAG" ;
+    bo:openbibleBookCode "Hag" ;
     bo:tipnrBookCode "Hag" ;
     bo:bookOrder 37 .
 
@@ -374,6 +411,7 @@ book:ZEC a bo:Book ;
     rdfs:label "Zechariah"@en ;
     bo:usfmCode "ZEC" ;
     bo:naveBookCode "ZEC" ;
+    bo:openbibleBookCode "Zech" ;
     bo:tipnrBookCode "Zec" ;
     bo:bookOrder 38 .
 
@@ -381,6 +419,7 @@ book:MAL a bo:Book ;
     rdfs:label "Malachi"@en ;
     bo:usfmCode "MAL" ;
     bo:naveBookCode "MAL" ;
+    bo:openbibleBookCode "Mal" ;
     bo:tipnrBookCode "Mal" ;
     bo:bookOrder 39 .
 
@@ -388,6 +427,7 @@ book:MAT a bo:Book ;
     rdfs:label "Matthew"@en ;
     bo:usfmCode "MAT" ;
     bo:naveBookCode "MAT" ;
+    bo:openbibleBookCode "Matt" ;
     bo:tipnrBookCode "Mat" ;
     bo:bookOrder 40 .
 
@@ -395,6 +435,7 @@ book:MRK a bo:Book ;
     rdfs:label "Mark"@en ;
     bo:usfmCode "MRK" ;
     bo:naveBookCode "MRK" ;
+    bo:openbibleBookCode "Mark" ;
     bo:tipnrBookCode "Mrk" ;
     bo:bookOrder 41 .
 
@@ -402,6 +443,7 @@ book:LUK a bo:Book ;
     rdfs:label "Luke"@en ;
     bo:usfmCode "LUK" ;
     bo:naveBookCode "LUK" ;
+    bo:openbibleBookCode "Luke" ;
     bo:tipnrBookCode "Luk" ;
     bo:bookOrder 42 .
 
@@ -409,6 +451,7 @@ book:JHN a bo:Book ;
     rdfs:label "John"@en ;
     bo:usfmCode "JHN" ;
     bo:naveBookCode "JHN" ;
+    bo:openbibleBookCode "John" ;
     bo:tipnrBookCode "Jhn" ;
     bo:bookOrder 43 .
 
@@ -416,6 +459,7 @@ book:ACT a bo:Book ;
     rdfs:label "Acts"@en ;
     bo:usfmCode "ACT" ;
     bo:naveBookCode "ACT" ;
+    bo:openbibleBookCode "Acts" ;
     bo:tipnrBookCode "Act" ;
     bo:bookOrder 44 .
 
@@ -423,6 +467,7 @@ book:ROM a bo:Book ;
     rdfs:label "Romans"@en ;
     bo:usfmCode "ROM" ;
     bo:naveBookCode "ROM" ;
+    bo:openbibleBookCode "Rom" ;
     bo:tipnrBookCode "Rom" ;
     bo:bookOrder 45 .
 
@@ -430,6 +475,7 @@ book:1CO a bo:Book ;
     rdfs:label "1 Corinthians"@en ;
     bo:usfmCode "1CO" ;
     bo:naveBookCode "1CO" ;
+    bo:openbibleBookCode "1Cor" ;
     bo:tipnrBookCode "1Co" ;
     bo:bookOrder 46 .
 
@@ -437,6 +483,7 @@ book:2CO a bo:Book ;
     rdfs:label "2 Corinthians"@en ;
     bo:usfmCode "2CO" ;
     bo:naveBookCode "2CO" ;
+    bo:openbibleBookCode "2Cor" ;
     bo:tipnrBookCode "2Co" ;
     bo:bookOrder 47 .
 
@@ -444,6 +491,7 @@ book:GAL a bo:Book ;
     rdfs:label "Galatians"@en ;
     bo:usfmCode "GAL" ;
     bo:naveBookCode "GAL" ;
+    bo:openbibleBookCode "Gal" ;
     bo:tipnrBookCode "Gal" ;
     bo:bookOrder 48 .
 
@@ -451,6 +499,7 @@ book:EPH a bo:Book ;
     rdfs:label "Ephesians"@en ;
     bo:usfmCode "EPH" ;
     bo:naveBookCode "EPH" ;
+    bo:openbibleBookCode "Eph" ;
     bo:tipnrBookCode "Eph" ;
     bo:bookOrder 49 .
 
@@ -458,6 +507,7 @@ book:PHP a bo:Book ;
     rdfs:label "Philippians"@en ;
     bo:usfmCode "PHP" ;
     bo:naveBookCode "PHP" ;
+    bo:openbibleBookCode "Phil" ;
     bo:tipnrBookCode "Php" ;
     bo:bookOrder 50 .
 
@@ -465,6 +515,7 @@ book:COL a bo:Book ;
     rdfs:label "Colossians"@en ;
     bo:usfmCode "COL" ;
     bo:naveBookCode "COL" ;
+    bo:openbibleBookCode "Col" ;
     bo:tipnrBookCode "Col" ;
     bo:bookOrder 51 .
 
@@ -472,6 +523,7 @@ book:1TH a bo:Book ;
     rdfs:label "1 Thessalonians"@en ;
     bo:usfmCode "1TH" ;
     bo:naveBookCode "1TH" ;
+    bo:openbibleBookCode "1Thess" ;
     bo:tipnrBookCode "1Th" ;
     bo:bookOrder 52 .
 
@@ -479,6 +531,7 @@ book:2TH a bo:Book ;
     rdfs:label "2 Thessalonians"@en ;
     bo:usfmCode "2TH" ;
     bo:naveBookCode "2TH" ;
+    bo:openbibleBookCode "2Thess" ;
     bo:tipnrBookCode "2Th" ;
     bo:bookOrder 53 .
 
@@ -486,6 +539,7 @@ book:1TI a bo:Book ;
     rdfs:label "1 Timothy"@en ;
     bo:usfmCode "1TI" ;
     bo:naveBookCode "1TI" ;
+    bo:openbibleBookCode "1Tim" ;
     bo:tipnrBookCode "1Ti" ;
     bo:bookOrder 54 .
 
@@ -493,6 +547,7 @@ book:2TI a bo:Book ;
     rdfs:label "2 Timothy"@en ;
     bo:usfmCode "2TI" ;
     bo:naveBookCode "2TI" ;
+    bo:openbibleBookCode "2Tim" ;
     bo:tipnrBookCode "2Ti" ;
     bo:bookOrder 55 .
 
@@ -500,6 +555,7 @@ book:TIT a bo:Book ;
     rdfs:label "Titus"@en ;
     bo:usfmCode "TIT" ;
     bo:naveBookCode "TIT" ;
+    bo:openbibleBookCode "Titus" ;
     bo:tipnrBookCode "Tit" ;
     bo:bookOrder 56 .
 
@@ -507,6 +563,7 @@ book:PHM a bo:Book ;
     rdfs:label "Philemon"@en ;
     bo:usfmCode "PHM" ;
     bo:naveBookCode "PHM" ;
+    bo:openbibleBookCode "Phlm" ;
     bo:tipnrBookCode "Phm" ;
     bo:bookOrder 57 .
 
@@ -514,6 +571,7 @@ book:HEB a bo:Book ;
     rdfs:label "Hebrews"@en ;
     bo:usfmCode "HEB" ;
     bo:naveBookCode "HEB" ;
+    bo:openbibleBookCode "Heb" ;
     bo:tipnrBookCode "Heb" ;
     bo:bookOrder 58 .
 
@@ -521,6 +579,7 @@ book:JAS a bo:Book ;
     rdfs:label "James"@en ;
     bo:usfmCode "JAS" ;
     bo:naveBookCode "JAS" ;
+    bo:openbibleBookCode "Jas" ;
     bo:tipnrBookCode "Jas" ;
     bo:bookOrder 59 .
 
@@ -528,6 +587,7 @@ book:1PE a bo:Book ;
     rdfs:label "1 Peter"@en ;
     bo:usfmCode "1PE" ;
     bo:naveBookCode "1PE" ;
+    bo:openbibleBookCode "1Pet" ;
     bo:tipnrBookCode "1Pe" ;
     bo:bookOrder 60 .
 
@@ -535,6 +595,7 @@ book:2PE a bo:Book ;
     rdfs:label "2 Peter"@en ;
     bo:usfmCode "2PE" ;
     bo:naveBookCode "2PE" ;
+    bo:openbibleBookCode "2Pet" ;
     bo:tipnrBookCode "2Pe" ;
     bo:bookOrder 61 .
 
@@ -542,6 +603,7 @@ book:1JN a bo:Book ;
     rdfs:label "1 John"@en ;
     bo:usfmCode "1JN" ;
     bo:naveBookCode "1JN" ;
+    bo:openbibleBookCode "1John" ;
     bo:tipnrBookCode "1Jn" ;
     bo:bookOrder 62 .
 
@@ -549,6 +611,7 @@ book:2JN a bo:Book ;
     rdfs:label "2 John"@en ;
     bo:usfmCode "2JN" ;
     bo:naveBookCode "2JN" ;
+    bo:openbibleBookCode "2John" ;
     bo:tipnrBookCode "2Jn" ;
     bo:bookOrder 63 .
 
@@ -556,6 +619,7 @@ book:3JN a bo:Book ;
     rdfs:label "3 John"@en ;
     bo:usfmCode "3JN" ;
     bo:naveBookCode "3JN" ;
+    bo:openbibleBookCode "3John" ;
     bo:tipnrBookCode "3Jn" ;
     bo:bookOrder 64 .
 
@@ -563,6 +627,7 @@ book:JUD a bo:Book ;
     rdfs:label "Jude"@en ;
     bo:usfmCode "JUD" ;
     bo:naveBookCode "Jude" ;
+    bo:openbibleBookCode "Jude" ;
     bo:tipnrBookCode "Jud" ;
     bo:bookOrder 65 .
 
@@ -570,5 +635,6 @@ book:REV a bo:Book ;
     rdfs:label "Revelation"@en ;
     bo:usfmCode "REV" ;
     bo:naveBookCode "REV" ;
+    bo:openbibleBookCode "Rev" ;
     bo:tipnrBookCode "Rev" ;
     bo:bookOrder 66 .
