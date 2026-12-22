@@ -161,8 +161,81 @@ class OntologyPassageTest(unittest.TestCase):
                 self.assertEqual(list(self.graph.objects(BOOK[usfm], BO.naveBookCode)), [Literal(code)])
         self.assertEqual(len(list(self.graph.triples((None, BO.naveBookCode, None)))), 66)
 
-    def test_the_openbible_code_crosswalk_is_not_guessed(self):
-        self.assertEqual(list(self.graph.triples((None, BO.openbibleBookCode, None))), [])
+    def test_openbible_book_codes_are_the_ones_found_in_the_real_file(self):
+        """Read from the pinned cross-references in TASK-058: 66 codes, one for each book."""
+        codes = [
+            "Gen",
+            "Exod",
+            "Lev",
+            "Num",
+            "Deut",
+            "Josh",
+            "Judg",
+            "Ruth",
+            "1Sam",
+            "2Sam",
+            "1Kgs",
+            "2Kgs",
+            "1Chr",
+            "2Chr",
+            "Ezra",
+            "Neh",
+            "Esth",
+            "Job",
+            "Ps",
+            "Prov",
+            "Eccl",
+            "Song",
+            "Isa",
+            "Jer",
+            "Lam",
+            "Ezek",
+            "Dan",
+            "Hos",
+            "Joel",
+            "Amos",
+            "Obad",
+            "Jonah",
+            "Mic",
+            "Nah",
+            "Hab",
+            "Zeph",
+            "Hag",
+            "Zech",
+            "Mal",
+            "Matt",
+            "Mark",
+            "Luke",
+            "John",
+            "Acts",
+            "Rom",
+            "1Cor",
+            "2Cor",
+            "Gal",
+            "Eph",
+            "Phil",
+            "Col",
+            "1Thess",
+            "2Thess",
+            "1Tim",
+            "2Tim",
+            "Titus",
+            "Phlm",
+            "Heb",
+            "Jas",
+            "1Pet",
+            "2Pet",
+            "1John",
+            "2John",
+            "3John",
+            "Jude",
+            "Rev",
+        ]
+        self.assertEqual(len(codes), 66)
+        for usfm, code in zip(ORDER, codes, strict=True):
+            with self.subTest(usfm=usfm):
+                self.assertEqual(list(self.graph.objects(BOOK[usfm], BO.openbibleBookCode)), [Literal(code)])
+        self.assertEqual(len(list(self.graph.triples((None, BO.openbibleBookCode, None)))), 66)
 
     def test_passage_endpoints_and_ordinals(self):
         for prop in ("fromChapter", "fromVerse", "toChapter", "toVerse", "fromOrdinal", "toOrdinal"):

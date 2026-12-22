@@ -28,7 +28,7 @@ Calls agreed with the tasks (from `adr-008`, `adr-011`, FR-009 and the passage m
 
 ### TASK-058 — Read the cross-reference rows
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-014
 - **Depends on:** TASK-057
 - **Acceptance criteria:** AC-FR009-01
