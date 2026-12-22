@@ -36,7 +36,7 @@ Calls agreed with the tasks (from `adr-008`, `adr-011`, FR-009 and the passage m
 
 ### TASK-059 — Cross-reference arcs
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-014
 - **Depends on:** TASK-058
 - **Acceptance criteria:** AC-FR009-01
