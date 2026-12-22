@@ -25,7 +25,7 @@ Owner decisions (2026-12-21), recorded in `adr-021`:
 
 Calls agreed with the tasks:
 
-- A topic's tag is the heading plus the path of line numbers within it; its label is the line's text without its references, and `depth` is its nesting (0 for the heading).
+- A topic's tag is the heading plus the path of line numbers within it; its label is the line's text without its references, and `depth` is 1 for a heading and one more than the nearest topic above for a line (the `TopicDepth` shape). A line that only points elsewhere is no topic; its pointer belongs to the nearest topic above it, and a line with no text, reference or pointer is reported.
 - A line's references go on that line only; a line with no references is a topic with no passage arcs.
 - A whole chapter such as `NUM 17` is a passage with `wholeChapter` true; a range keeps its from and to bounds. The three-letter Nave's code is `bo:naveBookCode`, and a code that is not a book (`GOD`, `OF`, `IN`) is not a reference.
 - A "See" target that equals a heading, after upper-casing and trimming, becomes a `seeAlso` arc between topics; every other target keeps its raw text in `unresolvedTarget` on the claim.
@@ -41,7 +41,7 @@ Calls agreed with the tasks:
 
 ### TASK-053 — Topics and nesting
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-013
 - **Depends on:** TASK-052
 - **Acceptance criteria:** AC-FR008-01
