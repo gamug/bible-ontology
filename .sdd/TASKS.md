@@ -76,3 +76,4 @@ Calls agreed with the tasks:
 - **Depends on:** TASK-049, TASK-050
 - **Acceptance criteria:** AC-FR007-01
 - **Action:** Register the converter, run it on the pinned file, fix what the shapes reject, record the measured counts, the validation time and memory (`RSK-001`) and the shard sizes (`adr-009`), and close WI-012.
+- **Status (2026-12-21):** the converter is registered, the check is parallel, resumable and shows progress (`adr-019`), and the run on the real file takes about 16 minutes. The shapes reject 13 name forms whose only verses are psalm titles (verse 0), which the owner decided to skip and report, while `NameForm` requires at least one `occursIn`. Waiting for the owner to decide between relaxing that rule to a warning and not importing those forms; the task stays open until then.

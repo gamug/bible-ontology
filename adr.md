@@ -560,3 +560,40 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: A class for each word grows the ontology with source vocabulary; leaving it out discards a stated fact.
 - **Traceability**: `FR-004`, `FR-007`, `UC-003`; amends `adr-011`; TASK-048
 - **External Docs**: `docs/research/stepbible-data.md`
+
+### `adr-019`: Convert in resumable, parallel chunks with visible progress
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-21
+- **Approved by**: gamug
+- **Approved on**: 2026-12-21
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `RSK-001` came true. Conversion builds the whole graph in memory and checks it in one pySHACL call before writing anything. On the real TIPNR file the conversion itself takes seconds, but the check alone ran for 48 minutes without finishing, with no sign of progress, one process, and nothing kept if it stops. Partial runs measured 65 to 100 ms per claim, and the whole TIPNR graph has about 48,000 claims; Nave's and the cross-references will add more. The owner stopped the run on 2026-12-21 and required three things: the run must be idempotent and resumable, it must show its progress, and it must run in parallel, because it will be re-run late and cannot cost the full time each time.
+- **Decision Drivers**:
+  - **Business goal**: a re-run after a late change costs only what changed, and the owner can see how far a run is
+  - **Technical constraint**: the shapes must not change meaning, and `adr-009` shard bytes must stay a function of the triples
+  - **Quality attribute**: the same input gives the same bytes and the same verdict however many workers run or how often the run was interrupted
+- **Considered Options**:
+  1. Split the graph into chunks, check the chunks in worker processes, keep each verdict on disk, and print progress as chunks finish
+  2. Keep one check and only add a progress line and a checkpoint of the finished graph
+  3. Replace pySHACL for the slow shapes with Python checks, or move to another engine (`RSK-001` names Jena)
+- **Decision**: Adopt option 1, which is the mitigation `RSK-001` already names (validate per part), after measuring which shapes cost the time on a slice of the real graph. Rules:
+  - **Chunks**: `check` sorts the claims by IRI and cuts them into chunks of a fixed claim count. A chunk holds its claims plus every triple a shape may read from them: the claim's subject, object, source and passages, the relation shortcuts on its subject and object, and the ontology. The cut depends only on the content, never on the worker count.
+  - **Same verdict**: the union of the chunk verdicts must equal the verdict of one whole-graph check. A test compares both on the fixtures and on a slice of the real graph. A shape that needs the whole graph (a count across claims, for example) runs in one final pass instead of in the chunks.
+  - **Parallel**: chunks run in a process pool, `--jobs N`, defaulting to the processor count minus one. Results are merged in chunk order, so the output does not depend on the order in which workers finish.
+  - **Resumable**: a work folder `<out>/<source>.work/` holds a manifest and one small result file per finished chunk. The manifest carries a key made from the pin, the shapes, the ontology and the converter code; a different key discards the folder, the same key skips the finished chunks. Files are written to a temporary name and renamed, so a stop never leaves a half result. The folder is removed after the shards are written.
+  - **Progress**: one line on stderr after each chunk: chunks and claims done, warnings and violations so far, elapsed time and a time left estimate. Nothing else changes in the output.
+  - **Idempotent**: shards and the report are still written only after every chunk passes, through the existing replace step, so a second run on the same input gives byte-identical files whether it resumed or not.
+- **Consequences (Positive)**: The check time falls roughly by the number of processors, a re-run after an interruption costs only the chunks left, and the owner sees the progress.
+- **Consequences (Trade-offs)**: More code between the converter and the shapes; each chunk repeats the ontology and shape parsing; memory grows with the number of workers; a shape that reads further than one hop would give a wrong verdict in a chunk, so the equivalence test is the gate.
+- **Mitigation**: The equivalence test runs in CI on the fixtures; the measured time, memory and chunk size are recorded in the changelog; if a shape cannot be chunked it moves to the final whole-graph pass.
+- **Rejected Options**: One check with a progress line leaves the cost and the loss on interruption; replacing pySHACL changes `adr-002` and every shape's semantics, so it is a fallback only if chunking still exceeds the budget.
+- **Traceability**: `FR-007`, `UC-003`, `RSK-001`; amends `adr-002`; TASK-051
+- **External Docs**: none
