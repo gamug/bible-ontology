@@ -49,7 +49,7 @@ Calls agreed with the tasks:
 
 ### TASK-066 — Locations and the OpenStreetMap refusal
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-016
 - **Depends on:** TASK-065
 - **Acceptance criteria:** AC-FR011-01
