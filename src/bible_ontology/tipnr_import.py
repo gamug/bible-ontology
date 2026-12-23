@@ -19,7 +19,7 @@ from bible_ontology.passage import BASE, BO, Passage, PassageError, ontology_boo
 from bible_ontology.pins import Source
 from bible_ontology.progress import track
 from bible_ontology.report import Converted, Count, reconcile
-from bible_ontology.tipnr import Form, Parsed, Problem, Record, parse
+from bible_ontology.tipnr import Form, Parsed, Problem, Record, ai_notes, parse
 from bible_ontology.triples import add_passage
 
 
@@ -258,6 +258,47 @@ def add_tribes(parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph]
     return problems
 
 
+AI_FIELDS = ("Briefest", "Brief", "Short", "Article")  # the order of the file; none is a column of the head line
+UNKNOWN = "unknown"
+
+
+def description_node(record: Record, field: str) -> URIRef:
+    """One node per record and field, named by both so that it never depends on line order."""
+    return URIRef(f"{BASE}id/description/{_encoded(record.tag)}/{field}")
+
+
+def add_descriptions(
+    parsed: Parsed, source: Source, kinds: MutableMapping[str, Graph], notes: Mapping[str, tuple[str, str]]
+) -> dict[str, int]:
+    """Add an `AiDescription` for each non-empty @Briefest, @Brief, @Short and @Article (kind `description`).
+
+    The model and date are those the header states for the field, and `unknown` for any field it does not state
+    (adr-013). Returns how many fields are empty per field name; they are reported as counts, not one line each.
+    """
+    graph = kinds.setdefault("description", Graph())
+    empty = dict.fromkeys(AI_FIELDS, 0)
+    for record in track(parsed.records, "[1/4] TIPNR: write descriptions", "record"):
+        for field in AI_FIELDS:
+            key = f"@{field}"
+            if key not in record.fields:
+                continue
+            text = record.fields[key]
+            if not text:
+                empty[field] += 1
+                continue
+            model, date = notes.get(field, (UNKNOWN, UNKNOWN))
+            node = description_node(record, field)
+            graph.add((node, RDF.type, BO.AiDescription))
+            graph.add((node, BO.aiGenerated, Literal(True)))
+            graph.add((node, BO.aiField, Literal(field)))
+            graph.add((node, BO.aiModel, Literal(model)))
+            graph.add((node, BO.generatedOn, Literal(date)))
+            graph.add((node, BO.descriptionText, Literal(text)))
+            graph.add((node, BO.describes, entity_node(record)))
+            graph.add((node, BO.source, source_iri(source)))
+    return empty
+
+
 @dataclass(frozen=True)
 class NotImported:
     """A column or field of the file that the graph does not use; `line` is None for a whole column."""
@@ -274,7 +315,6 @@ _EVERYWHERE = (
     "OpenBible name and description columns",
     "generated summary sentence (column 8), left out by the change note",
     "significance, unique name and eStrong's number of each form line",
-    "AI description fields (@Briefest, @Brief, @Short, @Article), planned for WI-022",
     "@Ambiguity link to the other record that shares the name",
 )
 
@@ -296,7 +336,9 @@ def _not_imported(parsed: Parsed) -> list[NotImported]:
     return items
 
 
-def _counts(parsed: Parsed, kinds: Mapping[str, Graph], left: Mapping[str, list[Problem]]) -> list[Count]:
+def _counts(
+    parsed: Parsed, kinds: Mapping[str, Graph], left: Mapping[str, list[Problem]], empty: Mapping[str, int]
+) -> list[Count]:
     """What was read, written and left out of each unit, so that no record is lost without a line (adr-025)."""
 
     def written(kind: str, predicate: URIRef) -> int:
@@ -328,12 +370,24 @@ def _counts(parsed: Parsed, kinds: Mapping[str, Graph], left: Mapping[str, list[
             written=written("tribe", BO.memberOfTribe),
             left_out=len(left["tribes"]),
         ),
+        *reconcile(
+            "TIPNR AI description fields",
+            read=sum(f"@{field}" in record.fields for record in parsed.records for field in AI_FIELDS),
+            written=len(set(kinds["description"].subjects(RDF.type, BO.AiDescription))),
+            left_out=sum(empty.values()),
+        ),
+        *(
+            Count(f"TIPNR AI description fields left out: @{field} is empty", str(number))
+            for field, number in empty.items()
+            if number
+        ),
     ]
 
 
 def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     """Read the pinned TIPNR file and return every shard kind with what could not be used."""
-    parsed = parse(paths["tipnr.txt"].read_text(encoding="utf-8"))
+    text = paths["tipnr.txt"].read_text(encoding="utf-8")
+    parsed = parse(text)
     kinds: dict[str, Graph] = defaultdict(Graph)
     skipped: list = list(parsed.problems)
     left = {"forms": _importable(parsed)[1]}
@@ -345,4 +399,5 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
     ):
         left[name] = step(parsed, source, kinds)
         skipped += left[name]
-    return Converted(dict(kinds), skipped + _not_imported(parsed) + _counts(parsed, kinds, left))
+    empty = add_descriptions(parsed, source, kinds, ai_notes(text))
+    return Converted(dict(kinds), skipped + _not_imported(parsed) + _counts(parsed, kinds, left, empty))

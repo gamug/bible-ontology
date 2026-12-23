@@ -24,6 +24,8 @@ _STRONG = re.compile(r"([HG]\d{4}[A-Za-z]?)(?:\u00ab([HG]\d{4}[A-Za-z]*))?=(.*)"
 _FULL_REF = re.compile(r"([1-3A-Za-z]{3})\.(\d+)\.(\d+)[a-e]?")
 _VERSE_ONLY = re.compile(r"(\d+)[a-e]?")
 _MARKED = re.compile(r"(.+?)\s*\(([^()]*)\)")
+_AI_FIELDS = ("Brief", "Short", "Article")
+_AI_NOTE = re.compile(r"@(Brief|Short|Article)=.*?output by (.+?) AI in (.+?)\s*$")
 _UNREAD = "line not read: it is not a column row, a form or a field"
 _COORDINATE = re.compile(r"@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?),")
 
@@ -240,6 +242,21 @@ class _Reader:
             )
         )
         self._head, self._forms, self._fields = None, [], {}
+
+
+def ai_notes(text: str) -> dict[str, tuple[str, str]]:
+    """The model and date that the header states for @Brief, @Short and @Article, by field; none for the rest.
+
+    Only the lines before the first section are read. The date is kept as the header writes it (adr-013).
+    """
+    notes: dict[str, tuple[str, str]] = {}
+    for line in text.removeprefix("\ufeff").split("\n"):
+        if line.startswith("$"):
+            break
+        found = _AI_NOTE.search(line.strip())
+        if found:
+            notes.setdefault(found[1], (found[2].strip(), found[3].strip()))
+    return notes
 
 
 def parse(text: str) -> Parsed:

@@ -53,6 +53,9 @@ class TipnrCountsTest(unittest.TestCase):
                 "TIPNR tribe or nation values read": "1",
                 "TIPNR tribe or nation values written": "1",
                 "TIPNR tribe or nation values left out": "0",
+                "TIPNR AI description fields read": "0",
+                "TIPNR AI description fields written": "0",
+                "TIPNR AI description fields left out": "0",
             },
         )
 

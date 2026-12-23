@@ -30,6 +30,15 @@ def form(significance="Named", unique="Zorin@Gen.1.1-Exo", dstrong=None, transla
 FIELDS = ["@Briefest= ", "@Brief= Short note", "@Short= One sentence.", "@Article= A paragraph.", "@Ambiguity="]
 
 
+AI_NOTES = (
+    "* @Briefest= a few words, not dated in the header.",
+    "* @Brief= a short note.  Adapted from the output by Claude 3 Opus AI in April 2024  ",
+    "* @Short= one sentence.  Adapted from the output by Claude 3 Opus AI in April 2024",
+    "* @Article= paragraphs.  Adapted from the output by Claude 3 Opus AI in April 2024",
+)  # the lines of the header that state the model and date, in the file's layout (invented words)
+PREAMBLE_WITH_NOTES = ("licence text", *AI_NOTES, "")
+
+
 def document(*records: list[str], preamble=("licence text", "")) -> str:
     """A preamble, one template record as in the real file, then the records given."""
     lines = [*preamble, "$==========PERSON(s)", row("UnifiedName=uStrong", "Description"), "free documentation line"]
