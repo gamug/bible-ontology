@@ -11,7 +11,7 @@ text = "The ontology sets no default for displaying AI-written descriptions: a c
 # Verified numbering per source (adr-007 says it is recorded here).
 # Only where adr-007, adr-024 or the research notes state it.
 [numbering]
-tipnr = "English versification (docs/research/stepbible-data.md sections 4 and 5: every TIPNR reference uses standard English versification)"
+tipnr = "English versification (docs/research/stepbible-data.md section 4: every TIPNR reference uses standard English versification)"
 tvtms = "English standard, now KJV-based; the file was NRSV-based until December 2024 (docs/research/stepbible-data.md section 4; adr-024: the spine is the English KJV column)"
 nave = "English (KJV) of 1896 (docs/research/naves-topical-bible.md)"
 cross-references = "English versification, KJV-based; the exact scheme of the file was not verified (docs/research/openbible-info.md)"

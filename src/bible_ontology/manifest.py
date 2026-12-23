@@ -158,7 +158,10 @@ def dataset_metadata(path=None, keys=None) -> dict:
     if not _text(advice, "text"):
         raise ManifestError("advice: the consumer advice has no text")
     numbering = data.get("numbering", {})
-    for key in sorted(set(load_pins() if keys is None else keys)):
+    known = sorted(set(load_pins() if keys is None else keys))
+    for key in sorted(set(numbering) - set(known)):
+        raise ManifestError(f"{key}: the numbering note names a source that is not a key of sources.toml")
+    for key in known:
         if not _text(numbering, key):
             raise ManifestError(f"{key}: the metadata has no numbering note (write `not stated` if none is stated)")
     return {

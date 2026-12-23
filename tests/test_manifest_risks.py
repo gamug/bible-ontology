@@ -8,6 +8,7 @@ from bible_ontology.manifest import (
     DATASET_REVISION,
     ManifestError,
     dataset_metadata,
+    revision_is_unset,
     risk_records,
 )
 from bible_ontology.pins import load_pins
@@ -95,6 +96,23 @@ class DatasetMetadataTest(unittest.TestCase):
 
     def test_the_revision_is_unset(self):
         self.assertIsNone(DATASET_REVISION)
+
+
+class RevisionTest(unittest.TestCase):
+    def test_revision_is_unset_only_for_null(self):
+        self.assertIsNone(DATASET_REVISION)
+        self.assertTrue(revision_is_unset({"datasetRevision": None}))
+        self.assertFalse(revision_is_unset({"datasetRevision": "abc123"}))
+
+    def test_a_missing_key_counts_as_unset(self):
+        self.assertTrue(revision_is_unset({}))
+
+
+class UnknownNumberingTest(unittest.TestCase):
+    def test_numbering_for_a_key_not_in_sources_toml_stops_the_run(self):
+        bad = GOOD.replace('beta = "not stated"', 'beta = "not stated"\ngamma = "x"')
+        with self.assertRaisesRegex(ManifestError, "gamma"):
+            dataset_metadata(write(bad), KEYS)
 
 
 class RealMetadataTest(unittest.TestCase):
