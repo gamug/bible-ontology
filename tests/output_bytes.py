@@ -32,6 +32,39 @@ def folder_bytes(folder: Path) -> dict[str, bytes]:
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
 
 
+EQUALITY = frozenset({"assertEqual", "assertDictEqual"})
+
+
+def _calls_folder_bytes(nodes: list[ast.AST]) -> bool:
+    return any(
+        isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name) and inner.func.id == "folder_bytes"
+        for node in nodes
+        for inner in ast.walk(node)
+    )
+
+
+def _equality_operands(node: ast.AST) -> bool:
+    """Whether `node` is an equality assertion or comparison that has a `folder_bytes` call among its operands."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in EQUALITY:
+        return _calls_folder_bytes(list(node.args))
+    if isinstance(node, ast.Compare) and all(isinstance(op, ast.Eq) for op in node.ops):
+        return _calls_folder_bytes([node.left, *node.comparators])
+    return False
+
+
+def compares_folder_bytes(source: str, method: str) -> bool:
+    """Whether the test `method` in `source` asserts an equality with a `folder_bytes` call among its operands.
+
+    A bare call, a comparison of anything else, or an inline comprehension in place of `folder_bytes` is not enough.
+    """
+    for function in ast.walk(ast.parse(source)):
+        if not (isinstance(function, ast.FunctionDef) and function.name == method):
+            continue
+        if any(_equality_operands(node) for node in ast.walk(function)):
+            return True
+    return False
+
+
 def _has_test(path: Path, method: str) -> bool:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     return any(isinstance(n, ast.FunctionDef) and n.name == method for n in ast.walk(tree))

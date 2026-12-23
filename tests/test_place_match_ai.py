@@ -341,13 +341,11 @@ class PlaceMatchAiTest(unittest.TestCase):
         self.save("g6", rejected="no")
         cache = self.root / "cache"
         self.prepare(cache)
-        runs = []
         for number in (1, 2):
-            out = self.root / f"out{number}"
-            self.assertEqual(self.command("place-match-ai", out, cache), 0)
-            runs.append(folder_bytes(out))
-        self.assertEqual(runs[0], runs[1])
-        self.assertIn("place-match-ai.report.tsv", " ".join(runs[0]))
+            self.assertEqual(self.command("place-match-ai", self.root / f"out{number}", cache), 0)
+        first = folder_bytes(self.root / "out1")
+        self.assertEqual(folder_bytes(self.root / "out2"), first)
+        self.assertIn("place-match-ai.report.tsv", first)
 
 
 if __name__ == "__main__":

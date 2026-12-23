@@ -158,13 +158,11 @@ class SuggestionsTest(unittest.TestCase):
         self.save("ABDON", ["c1", "c2"], reason="Two judges.")
         self.save("ABDI", [], reason="None fits.")
         cache = self.root / "cache"
-        runs = []
         for number in (1, 2):
-            out = self.root / f"out{number}"
-            self.assertEqual(self.run_main(out, cache), 0)
-            runs.append(folder_bytes(out))
-        self.assertEqual(runs[0], runs[1])
-        names = set(runs[0])
+            self.assertEqual(self.run_main(self.root / f"out{number}", cache), 0)
+        first = folder_bytes(self.root / "out1")
+        self.assertEqual(folder_bytes(self.root / "out2"), first)
+        names = set(first)
         self.assertIn("name-match-ai.report.tsv", names)
         self.assertTrue({"name-match-ai/match-0001.ttl", "name-match-ai/endpoint-0001.ttl"} <= names)
 

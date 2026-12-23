@@ -1,16 +1,13 @@
 """TASK-107: the shared helper that reads the bytes of a whole output folder, and the guard over the converters."""
 
-import ast
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from output_bytes import RERUN_CASES, folder_bytes, uncovered
+from output_bytes import RERUN_CASES, TESTS, compares_folder_bytes, folder_bytes, uncovered
 
 from bible_ontology.convert import CONVERTERS
-
-TESTS = Path(__file__).parent
 
 
 class FolderBytesTest(unittest.TestCase):
@@ -62,13 +59,36 @@ class RerunGuardTest(unittest.TestCase):
         extra = {**RERUN_CASES, "gone": ("test_tipnr_convert.py", "test_the_same_file_gives_the_same_bytes")}
         self.assertEqual(uncovered(CONVERTERS, extra), ["gone: a rerun case for a converter that is not registered"])
 
-    def test_every_case_test_reads_the_folder_bytes_with_the_shared_helper(self):
+    def test_every_case_test_asserts_equal_folder_bytes(self):
         for name, (file, method) in RERUN_CASES.items():
             with self.subTest(converter=name):
-                tree = ast.parse((TESTS / file).read_text(encoding="utf-8"))
-                body = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == method)
-                called = [n.func.id for n in ast.walk(body) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
-                self.assertIn("folder_bytes", called, f"{file}::{method}")
+                self.assertTrue(
+                    compares_folder_bytes((TESTS / file).read_text(encoding="utf-8"), method), f"{file}::{method}"
+                )
+
+    def test_the_check_accepts_an_equality_with_a_folder_bytes_call_in_its_arguments(self):
+        for compare in (
+            "self.assertEqual(folder_bytes(a), first)",
+            "self.assertEqual(first, folder_bytes(a))",
+            "self.assertDictEqual(folder_bytes(a), folder_bytes(b))",
+            "assert folder_bytes(a) == first",
+        ):
+            with self.subTest(compare=compare):
+                self.assertTrue(compares_folder_bytes(f"def test_x(self):\n    first = 1\n    {compare}\n", "test_x"))
+
+    def test_the_check_refuses_a_bare_call_an_inline_comprehension_and_no_comparison(self):
+        for body in (
+            "folder_bytes(a)",
+            "first = folder_bytes(a)\n    self.assertEqual(1, 1)",
+            "self.assertEqual({p.name: p.read_bytes() for p in a.rglob('*')}, first)",
+            "self.assertEqual(first, {p.name: p.read_bytes() for p in a.rglob('*')})",
+            "first = folder_bytes(a)\n    self.assertEqual(first, first)",
+            "self.assertTrue(folder_bytes(a))",
+            "assert folder_bytes(a) != first",
+        ):
+            with self.subTest(body=body):
+                self.assertFalse(compares_folder_bytes(f"def test_x(self):\n    {body}\n", "test_x"))
+        self.assertFalse(compares_folder_bytes("def test_y(self):\n    assert folder_bytes(a) == b\n", "test_x"))
 
 
 if __name__ == "__main__":
