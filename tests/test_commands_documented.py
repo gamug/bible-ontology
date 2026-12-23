@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "bible_ontology"
 SECRETS = ("LLM_API_KEY", "HF_TOKEN")
-MAIN_BLOCK = re.compile(r'^if __name__ == "__main__":', re.MULTILINE)
+MAIN_BLOCK = re.compile(r"""^if __name__ == ["']__main__["']:""", re.MULTILINE)
 
 
 def command_modules() -> list[str]:
