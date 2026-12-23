@@ -112,7 +112,7 @@ Governing principles for **bible-ontology** under a specification-driven develop
 ```text
 uv sync --locked     # base dependencies
 uv run pytest                   # full test suite
-uv run pytest -q                # CI tests
+uv run pytest -q -n auto                # CI tests
 uv run ruff check .                   # lint
 uv run ruff format --check .           # format verification
 none (no type checker is configured)             # type analysis
@@ -183,7 +183,7 @@ This constitution supersedes ad-hoc convention when the two conflict.
 - Reviewers cite the conflicting section when rejecting non-compliant work.
 - The rendered constitution records its version, effective date, and governance status from the approved project configuration.
 
-**Version**: 1.1.0  
+**Version**: 1.1.1  
 **Ratified**: 2026-12-21  
 **Last Amended**: 2026-12-23  
 
