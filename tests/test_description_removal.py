@@ -11,7 +11,7 @@ from output_bytes import folder_bytes
 from rdflib import RDF, RDFS, Graph
 from tipnr_text import PREAMBLE_WITH_NOTES, document, form, place, zorin
 
-from bible_ontology.convert import ONTOLOGY, check, main
+from bible_ontology.convert import ONTOLOGY, ConversionError, check, main
 from bible_ontology.fixture_cases import CASES
 from bible_ontology.passage import BO
 from bible_ontology.pins import InputFile, Source
@@ -88,7 +88,7 @@ class RemovalTest(unittest.TestCase):
     def test_the_description_shard_does_not_pass_alone_because_it_needs_the_entities_it_describes(self):
         out = convert_text(TEXT, self.root, "full")
         graph = Graph().parse(out / "tipnr" / "description-0001.ttl", format="turtle")
-        with self.assertRaises(Exception):  # noqa: B017 - a shape violation of any kind
+        with self.assertRaisesRegex(ConversionError, "shape violation"):
             check({"descriptions": graph})
 
     def test_nothing_but_the_description_refers_to_a_description(self):
