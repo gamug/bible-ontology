@@ -115,6 +115,24 @@ class UnknownNumberingTest(unittest.TestCase):
             dataset_metadata(write(bad), KEYS)
 
 
+class NumberingTextTest(unittest.TestCase):
+    def test_a_blank_numbering_note_stops_the_run(self):
+        bad = GOOD.replace('beta = "not stated"', 'beta = "  "')
+        with self.assertRaisesRegex(ManifestError, "beta"):
+            dataset_metadata(write(bad), KEYS)
+
+    def test_surrounding_whitespace_is_stripped(self):
+        padded = GOOD.replace('beta = "not stated"', 'beta = "  not stated  "')
+        self.assertEqual(dataset_metadata(write(padded), KEYS)["numbering"]["beta"], "not stated")
+
+
+class DuplicateRiskTest(unittest.TestCase):
+    def test_a_risk_id_used_twice_stops_the_run(self):
+        doubled = GOOD + GOOD[GOOD.index("[[risks]]") :]
+        with self.assertRaisesRegex(ManifestError, "R1"):
+            risk_records(write(doubled), KEYS)
+
+
 class RealMetadataTest(unittest.TestCase):
     def test_the_real_file_parses_and_matches_sources_toml(self):
         keys = set(load_pins())

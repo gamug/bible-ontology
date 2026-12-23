@@ -135,8 +135,12 @@ def risk_records(path=None, keys=None) -> list[dict]:
     """The accepted risks of releases/metadata.toml, each naming a key of sources.toml or `all` (adr-034)."""
     allowed = set(load_pins() if keys is None else keys) | {"all"}
     records = []
+    seen = set()
     for index, risk in enumerate(_metadata(path).get("risks", []), start=1):
         name = _text(risk, "id") or f"risk #{index}"
+        if name in seen:
+            raise ManifestError(f"{name}: the risk id is used twice")
+        seen.add(name)
         source = _text(risk, "source")
         if not source:
             raise ManifestError(f"{name}: the risk has no source")
