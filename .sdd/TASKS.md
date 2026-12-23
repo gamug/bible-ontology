@@ -18,7 +18,7 @@ This Work Item implements `FR-024` (Must Have): an estimate of the size of both 
 
 ### TASK-119 - Estimate the size of the ontology and triples dataset
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-031
 - **Depends on:** none
 - **Acceptance criteria:** AC-FR024-01

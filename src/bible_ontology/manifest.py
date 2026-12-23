@@ -61,15 +61,18 @@ def _save_sidecar(path: Path, data: dict) -> None:
     os.replace(temp, path)
 
 
-def shard_records(build: Path, keys=None) -> list[dict]:
+def shard_records(build: Path, keys=None, *, finished_only: bool = False) -> list[dict]:
     """One record per `<source>/<kind>-<NNNN>.ttl` of the build folder, sorted by path (adr-034).
 
     `keys` are the keys of sources.toml (read from it when not given). Counts are kept in
     `<build>/<source>.triples.json` and reused while a shard's SHA-256 and the rdflib version are unchanged.
+    With `finished_only`, a folder with no `<source>.done` is skipped instead of refused (the size estimate, WI-031).
     """
     build = Path(build)
     allowed = set(load_pins() if keys is None else keys)
     folders = sorted(p for p in build.iterdir() if p.is_dir() and not p.name.endswith(".work"))
+    if finished_only:
+        folders = [f for f in folders if (build / f"{f.name}.done").is_file()]
     for folder in folders:
         if folder.name not in allowed:
             raise ManifestError(f"{folder.name}: the folder is not a key of sources.toml")
