@@ -18,7 +18,7 @@ This Work Item builds the release manifest of `FR-018` as `releases/<tag>.json`,
 
 ### TASK-111 - Write the source records of the manifest
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-023
 - **Depends on:** none
 - **Acceptance criteria:** AC-FR018-01
