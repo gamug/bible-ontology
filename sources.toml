@@ -8,7 +8,7 @@ version = "5de0a47f35f0fc13dfe1430d104e5db8a4285f9c"
 licence = "CC BY 4.0"
 attribution = "STEP Bible (www.STEPBible.org), based on work at Tyndale House Cambridge; source: STEPBible.github.io/STEPBible-Data"
 source_url = "https://github.com/STEPBible/STEPBible-Data"
-change_note = "Converted to RDF Turtle: records become nodes and arcs, references become book-chapter-verse passages, and the generated summary sentence is left out."
+change_note = "Converted to RDF Turtle: records become nodes and arcs, references become book-chapter-verse passages, and the generated summary sentence is left out. The @Briefest, @Brief, @Short and @Article descriptions are AI-written text, kept in their own description shard as AI descriptions with their model and date, and they can be removed without changing any arc."
 
 [[sources.tipnr.files]]
 name = "tipnr.txt"

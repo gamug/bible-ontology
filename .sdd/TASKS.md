@@ -18,7 +18,7 @@ This Work Item writes the AI-written TIPNR descriptions (`@Brief`, `@Short`, `@A
 
 ### TASK-109 - Write the TIPNR descriptions as their own shard
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-022
 - **Depends on:** none
 - **Acceptance criteria:** AC-FR017-01
