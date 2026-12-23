@@ -6,11 +6,13 @@ import unittest
 from pathlib import Path
 
 from output_bytes import folder_bytes
+from pyshacl import validate
 from rdflib import RDF, Graph, Literal
-from tipnr_text import PREAMBLE_WITH_NOTES, document, form, place, zorin
+from shacl_helper import ONTOLOGY
+from tipnr_text import FIELDS, PREAMBLE_WITH_NOTES, document, form, person, place, zorin
 
-from bible_ontology.claims import source_iri
-from bible_ontology.passage import BO
+from bible_ontology.claims import add_source, source_iri
+from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import InputFile, Source, load_pins
 from bible_ontology.shards import write_shards
 from bible_ontology.tipnr import ai_notes, parse
@@ -38,6 +40,13 @@ class NotesTest(unittest.TestCase):
         record = zorin()
         record.append("@Brief= Adapted from the output by Claude 3 Opus AI in April 2024")
         self.assertEqual(ai_notes(document(record)), {})
+
+    def test_a_field_stated_twice_in_the_header_keeps_the_first_statement(self):
+        first = "* @Brief= one.  Adapted from the output by Claude 3 Opus AI in April 2024"
+        second = "* @Brief= again.  Adapted from the output by Other Model AI in May 2025"
+        self.assertEqual(
+            ai_notes(document(zorin(), preamble=("x", first, second, ""))), {"Brief": ("Claude 3 Opus", "April 2024")}
+        )
 
 
 class DescriptionTest(unittest.TestCase):
@@ -141,6 +150,35 @@ class DescriptionTest(unittest.TestCase):
         self.assertEqual(extra, {"tipnr/description-0001.ttl"})
         for name in outputs[1]:
             self.assertEqual(outputs[0][name], outputs[1][name], name)
+
+    def test_the_description_shard_conforms_to_the_closed_shape_and_odd_tags_get_valid_unique_names(self):
+        odd = [
+            "PERSON(s)",
+            person("Odd/Name x@Gen.2.2=H9003"),
+            form(unique="Odd/Name x@Gen.2.2", refs="Gen.2.2"),
+            *FIELDS,
+        ]
+        text = document(zorin(), odd, preamble=PREAMBLE_WITH_NOTES)
+        made = self.convert(text)
+        graph = made.kinds["description"]
+        nodes = sorted(graph.subjects(RDF.type, BO.AiDescription))
+        self.assertEqual(len(nodes), 6)
+        self.assertEqual(len({str(n) for n in nodes}), 6)
+        for node in nodes:
+            local = str(node).removeprefix(f"{BASE}id/description/")
+            self.assertNotIn(" ", local)
+            self.assertEqual(local.count("/"), 1)  # the tag has none left: only the separator before the field
+            self.assertRegex(local, r"^[A-Za-z0-9%._~=\-]+/(Brief|Short|Article|Briefest)$")
+        self.assertTrue(any("Odd%2FName%20x%40Gen.2.2" in str(n) for n in nodes))
+        data = Graph()
+        for path in sorted(ONTOLOGY.glob("*.ttl")):
+            data.parse(path, format="turtle")
+        for part in made.kinds.values():
+            data += part
+        add_source(data, pin_for(text))
+        shapes = Graph().parse(ONTOLOGY / "shapes" / "entities.ttl", format="turtle")
+        conforms, _, report = validate(data, shacl_graph=shapes, inference="none")
+        self.assertTrue(conforms, report)
 
     def test_the_change_note_of_the_tipnr_source_says_the_description_shard_is_ai_written(self):
         note = load_pins()["tipnr"].change_note
