@@ -39,6 +39,7 @@ KEY_NAME = "LLM_API_KEY"
 CACHE = Path("build/disambiguate")
 SOURCES = Path(".cache/sources")
 RETRIES = 3
+REASKS = 2  # extra questions when an answer cannot be read
 Transport = Callable[[list[dict[str, str]], str, str], str]  # messages, model, key -> the model's text
 
 SYSTEM = (
@@ -214,7 +215,13 @@ def run(
         else:
             todo.append(job)
     for job in track(todo[:limit] if limit is not None else todo, "[1/1] disambiguate", "heading"):
-        text = _ask(job, transport, model, key, sleep)
+        for _ in range(REASKS + 1):  # a model that breaks the format once often does not twice
+            text = _ask(job, transport, model, key, sleep)
+            try:
+                answer, refused = parse_answer(text, frozenset(job.tags)), None
+                break
+            except AnswerError as error:
+                answer, refused = None, str(error)
         saved: dict[str, object] = {
             "heading": job.heading,
             "model": model,
@@ -222,12 +229,11 @@ def run(
             "tags": dict(job.tags),
             "raw": text,
         }
-        try:
-            answer = parse_answer(text, frozenset(job.tags))
-            saved.update(picks=list(answer.picks), reason=answer.reason)
-        except AnswerError as error:
-            saved["rejected"] = str(error)
+        if answer is None:
+            saved["rejected"] = refused
             counts["rejected"] += 1
+        else:
+            saved.update(picks=list(answer.picks), reason=answer.reason)
         saved_path(folder, job.heading).write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
         counts["asked"] += 1
     return counts
