@@ -928,3 +928,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 pays for 665 pairs that the name already settles; option 3 needs a new key and a new third party that the owner has not approved.
 - **Traceability**: `FR-023`; WI-029, WI-030
 - **External Docs**: https://www.wikidata.org/w/api.php; https://api-docs.deepseek.com/
+
+### `adr-031`: Tiered agents under a Manager, at least two review rounds, and resumable long processes
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-23
+- **Approved by**: gamug
+- **Approved on**: 2026-12-23
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Every task here has run as one pull request with two commented review rounds and helper agents, but all agents ran on the session model, the same agent that wrote the code also designed it, and nothing in the constitution states the pattern. Long conversions have needed progress bars and resumable state. The owner wants cheaper models for work that needs little thinking and stronger ones for critical decisions, with cost reduction first and code quality second.
+- **Decision Drivers**:
+  - **Business goal**: lower cost per task without lowering code quality
+  - **Technical constraint**: the constitution's rules on approval, ADRs and `CLAUDE.md`; provider-agnostic wording; some clients do not let a subagent start agents
+  - **Quality attribute**: every long process resumes and shows progress; every decision the documents leave open is asked, not guessed
+- **Considered Options**:
+  1. Keep one session model for all agents and the Designer role as it is
+  2. A Manager on the strong tier runs the design of each Work Item and uses agents as tools, choosing a tier per subtask, with cheap and medium agents for the rest
+  3. Fixed tiers per role with no Manager
+- **Decision**: Adopt option 2, as the owner chose in the interactive session of 2026-12-23. (1) Every task is its own branch and pull request with at least two commented review-and-fix rounds; it merges when CI is green and the last round has no blockers. (2) Roles: Reader, Manager, Developer, Reviewer, and the main session as coordinator. (3) Tiers `cheap`, `medium` and `strong`; for this repository cheap is Haiku 5.5, medium is Sonnet 5.5 and strong is Opus 5.5. (4) The Manager runs the design of each Work Item and joins the last review round of each non-trivial task; the plan marks trivial tasks, which skip the Manager. (5) The main session makes the Manager's agent calls when the client lacks nested agents. (6) When two designs meet the requirements the cheaper wins, and quality is not traded for cost. Escalate one tier after a second failed fix, and log role, tier, tokens, blockers and nits per agent in each pull request. (7) Idempotency and resume are mandatory, not desirable, for every process that can run longer than a minute (the processes that need a progress bar): a rerun continues from atomic per-chunk state, skips finished work and gives the same output; such a process is not accepted without both. (8) Open decisions are asked in an interactive session. (9) A finished Work Item moves from `.sdd/TASKS.md` to `.sdd/CHANGELOG.md` in its last pull request. The rules are recorded in the constitution section "Agent workflow", rendered from `config.yaml`. Idempotency and resume apply now, including to WI-021 and WI-022, and add to `adr-026`'s progress bar rule. Tier assignment and the Manager are tried from WI-023 planning; WI-021 and WI-022 keep the earlier single-agent pattern. The role-to-tier table lives in the constitution section.
+- **Consequences (Positive)**: Cheaper reading and first-round reviews; strong thinking only where a decision is critical; the pattern is written down and checkable; the cost log lets the owner compare pull requests before and after the trial.
+- **Consequences (Trade-offs)**: More agent runs per Work Item; a weak cheap agent can miss a defect; a wrong Manager breakdown is inherited by every task of the Work Item.
+- **Mitigation**: Reviewers run mutation checks; the later review rounds run on the medium tier; the Manager checks the code against the design in the final round; a stuck agent escalates after two failed fixes; the tier mapping lives in one place and the trial can be reversed with a new ADR.
+- **Rejected Options**: Option 1 keeps the cost; option 3 cannot match the tier to the difficulty of each subtask.
+- **Traceability**: `FR-001`; constitution section "Agent workflow"
+- **External Docs**: N/A
