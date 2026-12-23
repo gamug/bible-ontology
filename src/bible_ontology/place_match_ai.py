@@ -28,6 +28,7 @@ from bible_ontology.tipnr import parse as parse_tipnr
 
 NOT_ASKED = "not suggested: no saved answer"
 STALE = "not suggested: the saved answer is for other candidates"
+DAMAGED = "not suggested: the saved answer is damaged"
 NO_DATE = "not suggested: the saved answer has no date"
 REJECTED = "not suggested: the answer was refused"
 NONE_FIT = "not suggested: the model picked no candidate"
@@ -37,23 +38,43 @@ SUGGESTED = "suggested"
 NO_CANDIDATE_REASON = "no candidate: no TIPNR place has the name of this place or its Wikidata entity"
 
 
+def _text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _read(path: Path, place_id: str, tags: Mapping[str, str] | None) -> tuple[dict | None, str | None]:
-    """The saved answer of a place, or the reason it cannot be used; `tags` are the candidates when they are known."""
+    """The saved answer of a place, or the reason it cannot be used; `tags` are the candidates when they are known.
+
+    Any file that is not an answer in the saved layout is reported as damaged; this never raises.
+    """
     if not path.is_file():
         return None, NOT_ASKED
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
-        return None, NOT_ASKED  # a damaged file is not an answer; the run asks again
-    if not isinstance(saved, dict) or saved.get("place") != place_id:
+    except (OSError, ValueError):
+        return None, DAMAGED
+    if not isinstance(saved, dict):
+        return None, DAMAGED
+    shown = saved.get("tags")
+    if not isinstance(shown, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in shown.items()):
+        return None, DAMAGED
+    if saved.get("place") != place_id or (tags is not None and shown != tags):
         return None, STALE
     if "rejected" in saved:
         return None, f"{REJECTED}: {saved['rejected']}"
-    shown = saved.get("tags")
-    if not isinstance(shown, dict) or not isinstance(saved.get("picks"), list) or (tags is not None and shown != tags):
-        return None, STALE
+    picks = saved.get("picks")
+    if not isinstance(picks, list) or not all(isinstance(pick, str) for pick in picks):
+        return None, DAMAGED
+    if (
+        not _text(saved.get("model"))
+        or not isinstance(saved.get("reason"), str)
+        or (picks and not _text(saved["reason"]))
+    ):
+        return None, DAMAGED
     if not saved.get("date"):
         return None, NO_DATE
+    if not isinstance(saved["date"], str):
+        return None, DAMAGED
     return saved, None
 
 

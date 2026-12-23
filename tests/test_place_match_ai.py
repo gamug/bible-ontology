@@ -11,7 +11,7 @@ from unittest import mock
 
 from geo_text import ancient, modern, sources
 from rdflib import OWL, RDF, Graph, Literal, URIRef
-from tipnr_text import document, place
+from tipnr_text import document, person, place
 
 from bible_ontology import run_all
 from bible_ontology.convert import CONVERTERS, main
@@ -82,7 +82,7 @@ class PlaceMatchAiTest(unittest.TestCase):
         self.places.mkdir(parents=True)
 
     def save(self, place_id, picks=(), tags=None, reason="It fits.", date="2026-12-22", **more):
-        saved = {"heading": f"Name {place_id}", "place": place_id, "model": MODEL, "date": date}
+        saved = {"heading": f"Name {place_id}", "place": place_id, "model": more.pop("model", MODEL), "date": date}
         saved.update(tags=SALEM if tags is None else tags, raw="{}", **more)
         if "rejected" not in more:
             saved.update(picks=list(picks), reason=reason)
@@ -177,6 +177,67 @@ class PlaceMatchAiTest(unittest.TestCase):
         reasons = self.reasons(self.run_convert())
         self.assertEqual(reasons["g2"], "not suggested: the saved answer is for other candidates")
         self.assertEqual(reasons["g3"], "not suggested: the saved answer has no date")
+
+    def write_raw(self, place_id, text):
+        saved_path(self.places, place_id).write_text(text, encoding="utf-8")
+
+    def test_a_file_that_is_json_but_malformed_is_reported_as_damaged_and_never_raises(self):
+        good = {"place": "g2", "model": MODEL, "date": "2026-12-22", "tags": SALEM, "picks": ["c1"], "reason": "x"}
+        bad = {
+            "g2": {**good, "reason": "  "},
+            "g3": {k: v for k, v in good.items() if k != "model"} | {"place": "g3"},
+            "g6": {**good, "place": "g6", "picks": [["c1"]]},
+            "g11": {**good, "place": "g11", "tags": {"c1": ["Salem@Gen.14.18"]}},
+            "g12": {**good, "place": "g12", "tags": [1]},
+        }
+        for place_id, saved in bad.items():
+            self.write_raw(place_id, json.dumps(saved))
+        made = self.run_convert()
+        self.assertEqual(
+            {i.tag: i.reason for i in made.skipped if i.tag},
+            dict.fromkeys(bad, "not suggested: the saved answer is damaged"),
+        )
+        self.write_raw("g2", "[1, 2]")
+        self.write_raw("g3", "{not json")
+        self.no_candidate("g3", "g11")
+        reasons = self.reasons(self.run_convert())
+        self.assertEqual(reasons["g2"], "not suggested: the saved answer is damaged")
+        self.assertEqual(reasons["g3"], "not suggested: the saved answer is damaged")  # damaged, not "no candidate"
+
+    def test_stale_candidates_are_checked_before_the_refused_answer(self):
+        self.save("g2", rejected="nope", tags={"c1": "Salem@Gen.14.18"})
+        self.assertEqual(
+            self.reasons(self.run_convert())["g2"], "not suggested: the saved answer is for other candidates"
+        )
+
+    def test_a_file_for_another_place_is_stale(self):
+        self.save("g2", ["c1"])
+        saved = json.loads(saved_path(self.places, "g2").read_text(encoding="utf-8"))
+        saved["place"] = "g3"
+        self.write_raw("g2", json.dumps(saved))
+        made = self.run_convert()
+        self.assertEqual(self.reasons(made)["g2"], "not suggested: the saved answer is for other candidates")
+        self.assertEqual(made.kinds, {})
+
+    def test_the_saved_model_is_written_not_the_default(self):
+        self.save("g2", ["c1"], model="other-model")
+        claims = self.run_convert().kinds["match"]
+        claim = next(claims.subjects(RDF.type, BO.PlaceMatch))
+        self.assertEqual(claims.value(claim, BO.aiModel), Literal("other-model"))
+
+    def test_the_report_items_are_sorted_by_place_id(self):
+        self.save("g2", ["c1"])
+        self.no_candidate("g11")
+        tags = [i.tag for i in self.run_convert().skipped if i.tag]
+        self.assertEqual(tags, sorted(tags))
+
+    def test_a_pick_naming_a_real_tipnr_tag_that_is_no_place_is_reported_and_not_written(self):
+        records = [*RECORDS, ["PERSON(s)", person("Aaron@Exo.4.14=H0175")]]
+        (self.root / "inputs" / TIPNR).write_text(document(*records), encoding="utf-8", newline="")
+        self.save("g3", ["c1"], tags={"c1": "Aaron@Exo.4.14"})
+        made = self.run_convert()
+        self.assertEqual(self.reasons(made)["g3"], "not suggested: the picked tag is not a TIPNR place")
+        self.assertEqual(made.kinds, {})
 
     def test_the_counts_reconcile(self):
         self.save("g2", ["c1"])
