@@ -55,7 +55,7 @@ agent:
 commands:
   dependency_install: uv sync --locked
   test: uv run pytest
-  ci_test: uv run pytest -q
+  ci_test: uv run pytest -q -n auto
   lint: uv run ruff check .
   format_check: uv run ruff format --check .
   type_check: none (no type checker is configured)
@@ -74,7 +74,7 @@ code_git:
   direct_commits_to_integration_branch: 'no'
   unrelated_work_on_inflight_pr: goes to a new branch after asking the user
 governance:
-  version: 1.1.0
+  version: 1.1.1
   ratified: '2026-12-21'
   last_amended: '2026-12-23'
   amendment_log_source: .sdd/CHANGELOG.md

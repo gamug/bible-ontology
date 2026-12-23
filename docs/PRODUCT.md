@@ -449,7 +449,7 @@ Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no
 | `agent.tracked` | yes | user, 2026-12-21 |
 | `code_git.direct_commits_to_integration_branch` | no | user, 2026-12-21 |
 | `code_git.unrelated_work_on_inflight_pr` | goes to a new branch after asking the user | PRODUCT.md § 8 |
-| `commands.ci_test` | uv run pytest -q | user, 2026-12-21 |
+| `commands.ci_test` | uv run pytest -q -n auto | user, 2026-12-23 |
 | `commands.dependency_install` | uv sync --locked | user, 2026-12-21 |
 | `commands.format_check` | uv run ruff format --check . | user, 2026-12-21 |
 | `commands.lint` | uv run ruff check . | user, 2026-12-21 |
@@ -460,7 +460,7 @@ Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no
 | `governance.amendment_log_source` | .sdd/CHANGELOG.md | PRODUCT.md § 8 |
 | `governance.last_amended` | 2026-12-23 | user, 2026-12-23 |
 | `governance.ratified` | 2026-12-21 | user, 2026-12-21 |
-| `governance.version` | 1.1.0 | user, 2026-12-23 |
+| `governance.version` | 1.1.1 | user, 2026-12-23 |
 | `known_constraints` | ["ADRs for the RDF reification pattern, IRI scheme, Turtle file layout and size, TIPNR-to-Nave's matching rules, and the AI-description default must be Accepted before ontology Turtle or graph content is written.","bible-ontology-design.md is historical input, superseded by the SPEC, the Accepted ADRs, and the Turtle; where they differ the ADRs govern.","Labels are English only; there is no Spanish translation.","The Adventist lens and commentary-derived layers are out of scope until the owner supplies the bibliography and rights are checked, and they must be labelled and switchable.","The Hugging Face dataset is gamug/bible-ontology-graph (created private on 2026-12-21; the owner makes it public at the first release)."] | user, 2026-12-21 |
 | `naming.mappings` | {"Segment":"a book-chapter-verse passage reference","Topic":"a Nave's heading","SearchTopic":"an OpenBible search topic","Claim":"a reified arc with provenance","graph content":"the published nodes and arcs in the Hugging Face dataset repository","ontology":"the Turtle classes, properties, and shapes in this repository"} | PRODUCT.md § 8 |
 | `project.excluded_components` | ["graph database","vector store","SQLite build and index-builder","Android application","Bible text of any version","raw third-party source files","graph content in Git"] | user, 2026-12-21 |

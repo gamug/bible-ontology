@@ -959,3 +959,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 1 keeps the cost; option 3 cannot match the tier to the difficulty of each subtask.
 - **Traceability**: `FR-001`; constitution section "Agent workflow"
 - **External Docs**: N/A
+
+### `adr-032`: Faster CI: cancel superseded runs, skip the full suite for document-only changes, run pytest in parallel
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-23
+- **Approved by**: gamug
+- **Approved on**: 2026-12-23
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The CI job of `adr-027` runs the whole suite (726 tests) on one core, about 6.5 minutes per run, and every push to a pull request starts a new run while the older one keeps going. Each task has at least two review-and-fix rounds, so a pull request pays for the suite several times, and a merge pays once more on `master`. The owner asked on 2026-12-23 for three changes and said the parallel one needs an amendment of the CI gate: cancel runs that a newer push has made pointless, skip the full suite when a change touches only documents, and run the tests in parallel. A trial run of the suite with `pytest-xdist` on 4 workers passed (726 tests) in 3 minutes 54 seconds, against about 7.5 minutes on one core.
+- **Decision Drivers**:
+  - **Business goal**: shorter waits for each review round without lowering the gate
+  - **Technical constraint**: the gate order of `adr-027` and `config.yaml` (`quality.ci_gate_order`) does not change; a new development dependency needs the owner's approval; the tests must stay independent of each other
+  - **Quality attribute**: a doubt always runs the full suite; `master` is always fully checked
+- **Considered Options**:
+  1. Add a `concurrency` group that cancels the older run of a pull request, a scope step (`bible_ontology.ci_scope`) that lets a documents-only pull request run only the tests that read documents, and `pytest-xdist` with `-n auto` for the full suite
+  2. Only the `concurrency` group and the scope step, with no new dependency
+  3. Split the suite with markers so slow real-data tests run only before merge
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-23. (1) `validators.yml` gets `concurrency` with the group `validators-<ref>` and `cancel-in-progress` true only for `pull_request` events, so runs on `master` are never cancelled. (2) A step `Scope of the change` runs `python -m bible_ontology.ci_scope --base origin/<base>` and writes `docs_only=true` only when every file the pull request touches is a Markdown file or `config.yaml`; with no changes, no base, an unknown base or any other file it writes `docs_only=false`, and a push to `master` never passes a base. A documents-only pull request runs `ruff check`, `ruff format --check`, the SHACL step and gitleaks as before, and in place of the full suite only `tests/test_markdown_format.py`, `tests/test_validate_config.py`, `tests/test_validate_discovery.py`, `tests/test_workflow_order.py` and `tests/test_ontology_*.py`, the tests that read those documents. (3) `pytest-xdist` is added as a development dependency and the full suite runs as `uv run pytest -q -n auto`; `commands.ci_test` in `config.yaml` says so, and `commands.test` (the local command) stays `uv run pytest`. The gate order of `adr-027` and `quality.ci_gate_order` is unchanged. Nothing is uploaded.
+- **Consequences (Positive)**: A fix pushed after a review no longer waits behind the run it replaces; a documents-only pull request runs its 124 document tests in about 13 seconds on the owner's machine; the full suite takes about 4 minutes instead of 7.
+- **Consequences (Trade-offs)**: One more development dependency; a test that depends on another test's files would fail under parallel runs; a documents-only pull request that changes a document read by a test outside the list above would pass until the merge to `master` runs the full suite.
+- **Mitigation**: The trial run passed on 4 workers; the full suite always runs on `master` and on every pull request that changes any other file; a test of the workflow pins the three changes, and a test of `ci_scope` pins what counts as a document; a test that comes to read a new kind of document is added to the documents-only list of the workflow in the same pull request.
+- **Rejected Options**: Option 2 leaves the single-core run; option 3 needs markers on every test and a second place to run them.
+- **Traceability**: `FR-015`; amends `adr-027`
+- **External Docs**: https://pytest-xdist.readthedocs.io/en/stable/
