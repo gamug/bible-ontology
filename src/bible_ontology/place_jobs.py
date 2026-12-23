@@ -204,8 +204,12 @@ def saved_path(folder: Path, place_id: str) -> Path:
 def _write(path: Path, data: object) -> None:
     """Write JSON through a temporary file and replace, so a stop never leaves half a file."""
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(temporary, path)
+    try:
+        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def _is_saved(path: Path) -> bool:
@@ -214,7 +218,11 @@ def _is_saved(path: Path) -> bool:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return isinstance(data, dict) and "place" in data and ("picks" in data or "rejected" in data)
+    return (
+        isinstance(data, dict)
+        and isinstance(data.get("place"), str)
+        and (isinstance(data.get("picks"), list) or isinstance(data.get("rejected"), str))
+    )
 
 
 def _unsaved(plan: Plan, folder: Path) -> tuple[list[str], int]:
@@ -242,12 +250,15 @@ def run(
     folder.mkdir(parents=True, exist_ok=True)
     todo, reused = _unsaved(plan, folder)
     counts = {"asked": 0, "reused": reused, "rejected": 0, "no candidate": 0}
-    none: dict[str, str] = {}
     listed = base / NO_CANDIDATE
+    before: list[dict[str, str]] | None = None
+    none: dict[str, str] = {}
     try:
-        none = {e["place"]: e["name"] for e in json.loads(listed.read_text(encoding="utf-8"))}
+        before = json.loads(listed.read_text(encoding="utf-8"))
+        none = {e["place"]: e["name"] for e in before}
     except (OSError, ValueError, KeyError, TypeError):
-        pass  # no list yet, or a damaged one: it is built again from the places that still have no candidate
+        before = None  # no list yet, or a damaged one: it is built again from the places that still have no candidate
+    none = {place: name for place, name in none.items() if not _is_saved(saved_path(folder, place))}
     try:
         for place_id in track(todo, "[1/1] disambiguate places", "place"):
             if limit is not None and counts["asked"] >= limit:
@@ -283,8 +294,17 @@ def run(
             _write(saved_path(folder, place_id), saved)
             counts["asked"] += 1
     finally:  # the list is kept also when the run stops on an error, so that no place is lost from it
-        if none:
-            _write(listed, [{"place": p, "name": n} for p, n in sorted(none.items())])
+        entries = [
+            {"place": p, "name": n}
+            for p, n in sorted(none.items())
+            if p in plan.group_b and not _is_saved(saved_path(folder, p))
+        ]
+        if entries != before:
+            try:
+                _write(listed, entries)
+            except OSError:
+                if sys.exc_info()[0] is None:  # a failed write must not hide the error that stopped the run
+                    raise
     return counts
 
 
@@ -316,7 +336,7 @@ def main_places(
             wikidata_folder=WIKIDATA_FOLDER,
             wikidata_transport=wikidata_transport,
         )
-    except d.RunError as error:
+    except (d.RunError, wikidata.WikidataError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(

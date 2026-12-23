@@ -379,6 +379,77 @@ class PlaceTest(Base):
             {"c1": "Hebron@Gen.23.2", "c2": "Zion@2Sa.5.7"},
         )
 
+    def test_an_api_error_reply_for_the_id_falls_back_to_the_search_without_retries(self):
+        class Invalid(FakeWikidata):
+            def __call__(self, url):
+                if "wbgetentities" in url and "Q555" in url:
+                    self.calls.append(url)
+                    return json.dumps({"error": {"code": "no-such-entity"}})
+                return super().__call__(url)
+
+        wikidata = Invalid()
+        self.run_places(FakeDeepseek(), wikidata)
+        self.assertEqual(sum("Q555" in u for u in wikidata.calls), 1)
+        self.assertTrue(any("wbsearchentities" in u and "Mount+Sion" in u for u in wikidata.calls))
+
+    def test_a_saved_file_of_the_wrong_shape_is_asked_again(self):
+        self.run_places(FakeDeepseek(), limit=1)
+        path = pj.saved_path(self.out / d.MODEL / "places", "zq81xz")
+        good = json.loads(path.read_text(encoding="utf-8"))
+        for bad in (
+            {k: v for k, v in good.items() if k != "place"},
+            {k: v for k, v in good.items() if k not in ("picks", "reason")},
+            {**good, "place": 7},
+            {**good, "picks": "c1"},
+            [good],
+        ):
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            todo, reused = pj._unsaved(self.plan(), self.out / d.MODEL / "places")
+            self.assertIn("zq81xz", todo)
+            self.assertEqual(reused, 0)
+        path.write_text(json.dumps({**{k: v for k, v in good.items() if k != "picks"}, "rejected": "x"}), "utf-8")
+        self.assertNotIn("zq81xz", pj._unsaved(self.plan(), self.out / d.MODEL / "places")[0])
+
+    def listed(self):
+        return self.out / d.MODEL / pj.NO_CANDIDATE
+
+    def test_a_list_of_the_wrong_shape_does_not_crash_and_is_rebuilt(self):
+        for text in ('["a", "b"]', '[{"place": "x"}]', '{"place": "x"}', "7", "[1"):
+            self.listed().parent.mkdir(parents=True, exist_ok=True)
+            self.listed().write_text(text, encoding="utf-8")
+            self.run_places(FakeDeepseek())
+            self.assertEqual(
+                json.loads(self.listed().read_text(encoding="utf-8")), [{"place": "d-id", "name": "Atlantis"}]
+            )
+            for path in (self.out / d.MODEL / "places").glob("*.json"):
+                path.unlink()
+
+    def test_an_entry_is_dropped_once_the_place_has_an_answer_and_the_list_may_become_empty(self):
+        self.listed().parent.mkdir(parents=True, exist_ok=True)
+        self.listed().write_text(json.dumps([{"place": "b-id", "name": "Mount Sion"}]), encoding="utf-8")
+        counts = self.run_places(FakeDeepseek(), limit=1)
+        self.assertEqual(counts["no candidate"], 0)
+        self.assertEqual(
+            json.loads(self.listed().read_text(encoding="utf-8")), [{"place": "b-id", "name": "Mount Sion"}]
+        )
+        self.run_places(FakeDeepseek())  # b-id is now answered
+        self.assertEqual([e["place"] for e in json.loads(self.listed().read_text(encoding="utf-8"))], ["d-id"])
+        self.only(PLACES[0])
+        self.run_places(FakeDeepseek())
+        self.assertEqual(json.loads(self.listed().read_text(encoding="utf-8")), [])
+
+    def test_a_failing_write_leaves_the_old_list_and_never_hides_the_run_error(self):
+        self.listed().parent.mkdir(parents=True, exist_ok=True)
+        self.listed().write_text(json.dumps([{"place": "old", "name": "Old"}]), encoding="utf-8")
+        self.only(PLACES[0], geocoded("a-id", "Lost"))
+        error = urllib.error.URLError("down")
+        with mock.patch.object(pj.os, "replace", side_effect=OSError("disk full")), self.assertRaises(d.RunError):
+            self.run_places(FakeDeepseek(error, error, error))
+        self.assertEqual(json.loads(self.listed().read_text(encoding="utf-8")), [{"place": "old", "name": "Old"}])
+        with mock.patch.object(pj.os, "replace", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.run_places(FakeDeepseek())
+        self.assertEqual(json.loads(self.listed().read_text(encoding="utf-8")), [{"place": "old", "name": "Old"}])
+
 
 class MainTest(Base):
     def go(self, argv, transport, env, wikidata=None):
@@ -406,6 +477,15 @@ class MainTest(Base):
         self.assertEqual(code, 0)
         self.assertIn("asked 1", out)
         self.assertNotIn(KEY, out + err)
+
+    def test_a_wikidata_failure_is_a_clean_message_not_a_traceback(self):
+        with (
+            mock.patch.object(pj, "WIKIDATA_FOLDER", self.wd),
+            mock.patch.object(pj, "job_for", side_effect=pj.wikidata.WikidataError("Atlantis: down")),
+        ):
+            code, _, err = self.go([], FakeDeepseek(), {d.KEY_NAME: KEY}, FakeWikidata())
+        self.assertEqual(code, 1)
+        self.assertIn("error: Atlantis: down", err)
 
     def test_a_missing_key_is_an_error_and_no_call(self):
         fake = FakeDeepseek()

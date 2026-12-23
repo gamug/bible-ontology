@@ -32,6 +32,7 @@ CACHE = Path("build/wikidata")
 RETRIES = 3
 SEARCH_LIMIT = 5
 MAX_WAIT = 30.0
+TRANSIENT = frozenset({"maxlag", "ratelimited", "readonly", "internal_api_error_DBConnectionError"})
 
 Transport = Callable[[str], str]
 
@@ -98,7 +99,11 @@ def _get(url: str, what: str, folder: Path, transport: Transport, sleep: Callabl
             if not isinstance(data, dict):
                 raise TypeError("the reply is not a JSON object")
             if "error" in data:
-                raise ValueError(f"the API answered with an error ({data['error'].get('code', '')})")
+                error = data["error"]
+                code = str(error.get("code", "")) if isinstance(error, dict) else ""
+                if code not in TRANSIENT:  # an invalid id, a missing entity: asking again gives the same answer
+                    raise WikidataRefused(f"{what}: the API refused the call ({code}); it is not retried")
+                raise ValueError(f"the API answered with an error ({code})")
         except (
             urllib.error.URLError,
             http.client.HTTPException,
