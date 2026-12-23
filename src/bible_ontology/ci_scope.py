@@ -11,8 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-# A document is a Markdown file anywhere, anything under .sdd/ or docs/, or config.yaml (rendered into the constitution).
-_DOCUMENT = re.compile(r"(\.md|^config\.yaml|^\.sdd/.*|^docs/.*)$")
+# A document is a Markdown file anywhere or config.yaml (rendered into the constitution); any other file is code or data.
+_DOCUMENT = re.compile(r"(\.md|^config\.yaml)$")
 
 
 def is_docs_only(paths: list[str]) -> bool:
