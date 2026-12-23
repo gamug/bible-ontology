@@ -18,7 +18,7 @@ This Work Item implements `FR-019` (Could Have): each conversion or validation s
 
 ### TASK-116 - Add the command table and a test that keeps it complete
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-024
 - **Depends on:** none
 - **Acceptance criteria:** AC-FR019-01
