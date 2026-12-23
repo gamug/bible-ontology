@@ -32,7 +32,7 @@ This Work Item builds the release manifest of `FR-018` as `releases/<tag>.json`,
 - **Depends on:** TASK-111
 - **Acceptance criteria:** AC-FR018-01
 - **Tier:** medium (reads the converters and `adr-013`, `adr-028` and `adr-030` to find the AI-written kinds)
-- **Action:** Test first, with a small invented build folder: `shard_records(build)` lists every `<source>/<kind>-<NNNN>.ttl` with its path, size in bytes and SHA-256, sorted by path, and marks as AI-written the `description` shard of `tipnr` and every shard of the sources `name-match-ai` and `place-match-ai` (both are keys of `sources.toml`; the Developer confirms the `description` kind in the code and in `adr-013`, `adr-028` and `adr-030`, and reports it). A source folder with no `<source>.done` file, or that is not in `sources.toml`, stops the run with its name. Hashing shows a progress bar and takes only seconds; a rerun gives the same list.
+- **Action:** Test first, with a small invented build folder: `shard_records(build)` lists every `<source>/<kind>-<NNNN>.ttl` with its path, size in bytes and SHA-256, sorted by path, and marks as AI-written the `description` shard of `tipnr` and every shard of the sources `name-match-ai` and `place-match-ai` (both are keys of `sources.toml`; the Developer confirms the `description` kind in the code and in `adr-013`, `adr-028` and `adr-030`, and reports it). A source folder with no `<source>.done` file beside it in the build folder, or that is not in `sources.toml`, stops the run with its name. Hashing shows a progress bar and takes only seconds; a rerun gives the same list.
 
 ### TASK-113 - Record the accepted risks and the dataset revision field
 
