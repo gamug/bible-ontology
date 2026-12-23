@@ -165,7 +165,10 @@ def _save_cache(path: Path, shards: dict) -> None:
 def _tbox(ontology: Path) -> dict[str, int]:
     """{term IRI: characters of its label and comment} for the `bo:` classes and properties of ontology/*.ttl."""
     graph = rdflib.Graph()
-    for path in sorted(Path(ontology).glob("*.ttl")):
+    files = sorted(Path(ontology).glob("*.ttl"))
+    if not files:
+        raise ManifestError(f"{ontology}: no Turtle file of the ontology is there")
+    for path in files:
         graph.parse(path, format="turtle")
     rows = {}
     for subject in set(graph.subjects(RDF.type, None)):
@@ -199,7 +202,7 @@ def measure_retrieval(build, ontology=None, keys=None) -> list[dict]:
         for record in progress.track(records, "[size] retrieval", "shard"):
             path, digest = record["path"], record["sha256"]
             old = cache.get(path)
-            if isinstance(old, dict) and old.get("sha256") == digest:
+            if isinstance(old, dict) and old.get("sha256") == digest and isinstance(old.get("classes"), dict):
                 classes = old["classes"]
             else:
                 shard = build / path

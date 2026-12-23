@@ -258,6 +258,17 @@ class RetrievalTest(RetrievalBase):
         )
         self.assertEqual(self.by_class()["bo:SearchTopic"]["chars"], 16 + 2)
 
+    def test_a_cache_entry_without_classes_is_parsed_again_and_a_folder_without_turtle_is_refused(self):
+        self.by_class()
+        side = next(self.build.glob("retrieval*.json"))
+        data = json.loads(side.read_text(encoding="utf-8"))
+        del data["shards"]["gamma/searchtopic-0001.ttl"]["classes"]
+        side.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self.by_class()["bo:SearchTopic"]["rows"], 1)
+        (self.ontology / "t.ttl").unlink()
+        with self.assertRaises(dataset_size.ManifestError):
+            self.by_class()
+
     def test_a_shard_that_cannot_hold_the_classes_is_not_parsed(self):
         calls = []
         real = dataset_size._parse_shard
