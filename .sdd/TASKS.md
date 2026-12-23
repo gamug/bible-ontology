@@ -32,11 +32,11 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 
 ### TASK-094 — The suggestion claim and its shape
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-027
 - **Depends on:** TASK-093
 - **Acceptance criteria:** AC-FR022-01
-- **Action:** Test first with invented fixtures (added to `fixture_cases.py`): a `NameMatch` claim with method `ai-suggested` passes only with `aiGenerated true`, a model, a date and a reason, and fails without any of them; a suggestion needs a candidate claim for the same pair; the deterministic claims still pass unchanged. Then add the term and the shape to the ontology and shapes files.
+- **Action:** Test first with invented fixtures (added to `fixture_cases.py`): a `NameMatch` claim with method `ai-suggested` passes only with `aiGenerated true`, a model, a date and a reason, and fails without any of them; the AI fields are refused on a match of any other method; the deterministic claims still pass unchanged. That a pick is one of the heading's candidates is checked by the answer parser (TASK-095), because a shape sees one shard and the candidates are in another. Then add the term and the shape to the ontology and shapes files.
 
 ### TASK-095 — The question and the answer
 

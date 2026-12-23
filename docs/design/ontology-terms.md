@@ -95,14 +95,15 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `votes` | `Claim` | integer | OpenBible cross-reference votes |
 | `score` | `Claim` | decimal | OpenBible topical score; on the arc only |
 | `noVerseInSource` | `Claim` | boolean | True when the source gives no backing passage; verses are never invented |
-| `method` | `NameMatch` | string | `exact-normalised` or `alias` |
+| `method` | `NameMatch` | string | `exact-normalised`, `alias` or `ai-suggested` (adr-028) |
+| `aiReason` | `NameMatch` | string | The model's reason for an `ai-suggested` match (adr-028) |
 | `ambiguous` | `NameMatch` | boolean | True when several candidates exist |
 | `candidateCount` | `NameMatch` | integer | Number of TIPNR candidates |
 | `subjectNumbering`, `objectNumbering` | `AlignmentClaim` | string | Numbering tradition of each end: `english`, `hebrew`, `latin` or `greek` (adr-024) |
 | `sourceName`, `pinnedVersion`, `licence`, `attribution`, `sourceUrl`, `changeNote` | `Source` | string | Provenance fields every arc inherits through `source` (`FR-006`, adr-014) |
-| `aiGenerated` | `AiDescription` | boolean | Always true |
+| `aiGenerated` | `AiDescription`, `NameMatch` | boolean | Always true |
 | `aiField` | `AiDescription` | string | `Brief`, `Short`, `Article`, or `Briefest` |
-| `aiModel`, `generatedOn` | `AiDescription` | string, date | Stated by the TIPNR header; `unknown` otherwise (adr-013) |
+| `aiModel`, `generatedOn` | `AiDescription`, `NameMatch` | string, date | On a description: stated by the TIPNR header, `unknown` otherwise (adr-013). On a match: the model and date of the suggestion (adr-028) |
 | `descriptionText` | `AiDescription` | string | The AI-written text, kept apart from all arcs |
 
 ## 5. Annotation properties

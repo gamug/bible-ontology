@@ -28,10 +28,10 @@ DATATYPE_PROPERTIES = {
     "confidence": ({"Location"}, DECIMAL, True),
     "wikidataId": ({"Place", "Location"}, STRING, False),
     "tipnrTag": ({"Location"}, STRING, False),
-    "aiGenerated": ({"AiDescription"}, BOOLEAN, True),
+    "aiGenerated": ({"AiDescription", "NameMatch"}, BOOLEAN, True),
     "aiField": ({"AiDescription"}, STRING, True),
-    "aiModel": ({"AiDescription"}, STRING, True),
-    "generatedOn": ({"AiDescription"}, STRING, True),
+    "aiModel": ({"AiDescription", "NameMatch"}, STRING, True),
+    "generatedOn": ({"AiDescription", "NameMatch"}, STRING, True),
     "descriptionText": ({"AiDescription"}, STRING, True),
 }
 
@@ -88,7 +88,7 @@ class OntologyEntitiesTest(unittest.TestCase):
                 self.assertEqual((BO[term], RDF.type, OWL.FunctionalProperty) in self.graph, functional)
 
     def test_only_topic_classes_are_forward_references(self):
-        """Topic and SearchTopic are declared in topics.ttl (TASK-027); nothing else may dangle."""
+        """Topic and SearchTopic are declared in topics.ttl (TASK-027) and NameMatch in edges.ttl (adr-028); nothing else may dangle."""
         declared_classes = set(self.graph.subjects(RDF.type, OWL.Class))
         used = set()
         for prop in (RDFS.domain, RDFS.range):
@@ -97,7 +97,7 @@ class OntologyEntitiesTest(unittest.TestCase):
                     used |= set(Collection(self.graph, self.graph.value(node, OWL.unionOf)))
                 elif str(node).startswith(str(BO)):
                     used.add(node)
-        self.assertEqual(used - declared_classes, {BO.Topic, BO.SearchTopic})
+        self.assertEqual(used - declared_classes, {BO.Topic, BO.SearchTopic, BO.NameMatch})
         for term in ("sourceTag", "labelEn"):
             self.assertIn("topics.ttl", str(self.graph.value(BO[term], RDFS.comment)))
 
