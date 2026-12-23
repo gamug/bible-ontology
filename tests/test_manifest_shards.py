@@ -148,6 +148,22 @@ class ShardRecordsTest(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "alpha/claim-0001.ttl"):
             self.records()
 
+    def test_a_stopped_run_keeps_the_counts_of_the_shards_it_did_not_reach(self):
+        self.shard("alpha", "claim-0001.ttl", 1)
+        self.shard("alpha", "claim-0002.ttl", 2)
+        self.records()
+        saved = json.loads((self.build / "alpha.triples.json").read_text(encoding="utf-8"))
+        (self.build / "alpha" / "claim-0001.ttl").write_text("this is not turtle {", encoding="utf-8")
+        with self.assertRaises(ManifestError):
+            self.records()
+        after = json.loads((self.build / "alpha.triples.json").read_text(encoding="utf-8"))
+        self.assertEqual(after["claim-0002.ttl"], saved["claim-0002.ttl"])
+        (self.build / "alpha" / "claim-0002.ttl").unlink()
+        (self.build / "alpha" / "claim-0001.ttl").write_text(turtle(1), encoding="utf-8")
+        self.records()
+        final = json.loads((self.build / "alpha.triples.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(final), {"claim-0001.ttl"})
+
 
 if __name__ == "__main__":
     unittest.main()

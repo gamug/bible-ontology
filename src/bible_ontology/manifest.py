@@ -89,7 +89,7 @@ def shard_records(build: Path, keys=None) -> list[dict]:
                 try:
                     count = _count_triples(path)
                 except (SyntaxError, ValueError, OSError) as error:
-                    raise ManifestError(f"{source}/{path.name}: not valid Turtle ({error})") from None
+                    raise ManifestError(f"{source}/{path.name}: cannot be read as Turtle ({error})") from None
             fresh[source][path.name] = {"sha256": digest, "rdflib": version, "triples": count}
             kind = _SHARD.fullmatch(path.name).group(1)
             records.append(
@@ -102,7 +102,11 @@ def shard_records(build: Path, keys=None) -> list[dict]:
                 }
             )
     finally:
+        present = {(source, path.name) for source, path in shards}
         for source, data in fresh.items():
+            # A stopped run keeps the older entries of shards it did not reach, so the next run resumes.
+            kept = {n: e for n, e in sidecars[source].items() if (source, n) in present and n not in data}
+            data = {**kept, **data}
             if data and json.dumps(data, sort_keys=True) != saved[source]:
                 _save_sidecar(build / f"{source}.triples.json", data)
     return sorted(records, key=lambda r: r["path"])
