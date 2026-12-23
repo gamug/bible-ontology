@@ -64,8 +64,12 @@ class LoaderTest(unittest.TestCase):
                 load(text)
 
 
-DERIVED = ("name-match", "name-match-ai")
-DERIVED_FROM = ("tipnr", "nave")
+DERIVED_FROM = {
+    "name-match": ("tipnr", "nave"),
+    "name-match-ai": ("tipnr", "nave"),
+    "place-match": ("tipnr", "geocoding"),
+}
+DERIVED = tuple(DERIVED_FROM)
 
 
 class CommittedPinsTest(unittest.TestCase):
@@ -82,6 +86,7 @@ class CommittedPinsTest(unittest.TestCase):
                 "geocoding": ["ancient.jsonl", "modern.jsonl", "source.jsonl"],
                 "name-match": ["tipnr.txt", "NavesTopicalDictionary.csv"],
                 "name-match-ai": ["tipnr.txt", "NavesTopicalDictionary.csv"],
+                "place-match": ["tipnr.txt", "ancient.jsonl", "modern.jsonl", "source.jsonl"],
             },
         )
 
@@ -98,8 +103,8 @@ class CommittedPinsTest(unittest.TestCase):
 
     def test_the_derived_source_repeats_the_pins_it_is_derived_from(self):
         pins = load_pins()
-        origins = [pins[name] for name in DERIVED_FROM]
-        for name in DERIVED:
+        for name, origin_names in DERIVED_FROM.items():
+            origins = [pins[origin] for origin in origin_names]
             derived = pins[name]
             self.assertEqual(
                 sorted(derived.files, key=lambda f: f.name),
