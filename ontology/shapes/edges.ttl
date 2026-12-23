@@ -155,7 +155,8 @@ bos:VotesOnlyCrossReference a sh:NodeShape ;
 bos:NameMatch a sh:NodeShape ;
     sh:targetClass bo:NameMatch ;
     sh:property bos:nameMatchSubject , bos:nameMatchTarget , bos:method , bos:ambiguous ,
-        bos:candidateCount , bos:nameMatchNoObject , bos:nameMatchNoPredicate .
+        bos:candidateCount , bos:nameMatchNoObject , bos:nameMatchNoPredicate ,
+        bos:matchAiGenerated , bos:matchAiModel , bos:matchGeneratedOn , bos:matchAiReason .
 
 bos:nameMatchSubject a sh:PropertyShape ;
     sh:path bo:claimSubject ; sh:minCount 1 ; sh:class bo:Topic .
@@ -165,7 +166,7 @@ bos:nameMatchTarget a sh:PropertyShape ;
     sh:or ( [ sh:class bo:Person ] [ sh:class bo:Group ] [ sh:class bo:Place ] [ sh:class bo:OtherName ] ) .
 
 bos:method a sh:PropertyShape ;
-    sh:path bo:method ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "exact-normalised" "alias" ) .
+    sh:path bo:method ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "exact-normalised" "alias" "ai-suggested" ) .
 
 bos:ambiguous a sh:PropertyShape ;
     sh:path bo:ambiguous ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean .
@@ -178,6 +179,51 @@ bos:nameMatchNoObject a sh:PropertyShape ;
 
 bos:nameMatchNoPredicate a sh:PropertyShape ;
     sh:path bo:claimPredicate ; sh:maxCount 0 .
+
+# An AI suggestion is a name match with method ai-suggested. It says which model and when, and why (adr-028).
+
+bos:matchAiGenerated a sh:PropertyShape ;
+    sh:path bo:aiGenerated ; sh:maxCount 1 ; sh:in ( true ) .
+
+bos:matchAiModel a sh:PropertyShape ;
+    sh:path bo:aiModel ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:matchGeneratedOn a sh:PropertyShape ;
+    sh:path bo:generatedOn ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:matchAiReason a sh:PropertyShape ;
+    sh:path bo:aiReason ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:AiSuggestionComplete a sh:NodeShape ;
+    sh:targetClass bo:NameMatch ;
+    sh:sparql [
+        sh:message "an ai-suggested match needs aiGenerated true, a model, a date and a reason." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:method "ai-suggested" .
+                FILTER (
+                    NOT EXISTS { $this bo:aiGenerated true } ||
+                    NOT EXISTS { $this bo:aiModel ?m } ||
+                    NOT EXISTS { $this bo:generatedOn ?d } ||
+                    NOT EXISTS { $this bo:aiReason ?r }
+                )
+            }
+        """ ;
+    ] .
+
+bos:AiFieldsOnlyOnSuggestion a sh:NodeShape ;
+    sh:targetClass bo:NameMatch ;
+    sh:sparql [
+        sh:message "the AI fields belong only on a match whose method is ai-suggested." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                { $this bo:aiGenerated ?x } UNION { $this bo:aiModel ?x } UNION { $this bo:generatedOn ?x } UNION { $this bo:aiReason ?x } .
+                FILTER NOT EXISTS { $this bo:method "ai-suggested" }
+            }
+        """ ;
+    ] .
 
 bos:AmbiguousExactly a sh:NodeShape ;
     sh:targetClass bo:NameMatch ;
@@ -210,7 +256,7 @@ bos:MarkerOnlyFamily a sh:NodeShape ;
     ] .
 
 bos:NameMatchTyped a sh:NodeShape ;
-    sh:targetSubjectsOf bo:method , bo:ambiguous , bo:candidateCount , bo:nameMatchTarget ;
+    sh:targetSubjectsOf bo:method , bo:ambiguous , bo:candidateCount , bo:nameMatchTarget , bo:aiReason ;
     sh:class bo:NameMatch .
 
 # The annotations that mark chains. No depth limit has a value yet; it is decided when the graph is

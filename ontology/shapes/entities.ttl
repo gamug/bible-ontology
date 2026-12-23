@@ -188,4 +188,4 @@ bos:aiSource a sh:PropertyShape ;
 
 bos:AiDescriptionTyped a sh:NodeShape ;
     sh:targetSubjectsOf bo:aiGenerated , bo:aiField , bo:aiModel , bo:generatedOn , bo:describes , bo:descriptionText ;
-    sh:class bo:AiDescription .
+    sh:or ( [ sh:class bo:AiDescription ] [ sh:class bo:NameMatch ] ) .

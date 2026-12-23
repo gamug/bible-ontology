@@ -6,8 +6,8 @@ from shacl_helper import FIXTURES
 
 from bible_ontology.fixture_cases import CASES
 
-# Cases the six test modules held before the table moved (adr-027).
-HELD = {"core": 41, "edges": 77, "entities": 102, "passage": 71, "provenance": 29, "topics": 43}
+# Cases in the table: the six test modules held 363 before it moved (adr-027); edges gained 10 (adr-028).
+HELD = {"core": 41, "edges": 87, "entities": 102, "passage": 71, "provenance": 29, "topics": 43}
 
 
 class FixtureCasesTest(unittest.TestCase):

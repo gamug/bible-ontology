@@ -95,7 +95,7 @@ bo:crossReference a owl:ObjectProperty ;
 
 bo:method a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "method"@en ;
-    rdfs:comment "How a name match was found: exact-normalised or alias."@en ;
+    rdfs:comment "How a name match was found: exact-normalised, alias, or ai-suggested when an AI model picked it from the candidates (adr-012, adr-028)."@en ;
     rdfs:domain bo:NameMatch ;
     rdfs:range xsd:string .
 
@@ -110,3 +110,9 @@ bo:candidateCount a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:comment "The number of TIPNR candidates found for the match."@en ;
     rdfs:domain bo:NameMatch ;
     rdfs:range xsd:integer .
+
+bo:aiReason a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "AI reason"@en ;
+    rdfs:comment "The model's one-line reason for an ai-suggested name match (adr-028)."@en ;
+    rdfs:domain bo:NameMatch ;
+    rdfs:range xsd:string .

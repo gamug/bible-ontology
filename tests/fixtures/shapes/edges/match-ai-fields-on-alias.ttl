@@ -1,0 +1,10 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:NameMatch ;
+    bo:claimSubject ex:topic ;
+    bo:method "alias" ;
+    bo:ambiguous false ;
+    bo:candidateCount 1 ;
+    bo:nameMatchTarget ex:person ;
+    bo:aiModel "deepseek-flash" .
