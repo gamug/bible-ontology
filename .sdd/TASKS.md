@@ -6,33 +6,9 @@ Task register for the hierarchy `FR-001 > WI > Task` defined in [`PLAN.md`](./PL
 
 Every Work Item and task carries a checkbox: `[ ]` is open and `[x]` means done. A Work Item is checked only when every task under it is checked, in the same change as its last task. Work Items added here carry the same boxes and follow the same rule.
 
-Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-024, WI-026, WI-027, WI-028, WI-029 and WI-030 are complete and recorded there; their task text stays in the git history.
+Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-024, WI-026, WI-027, WI-028, WI-029, WI-030 and WI-031 are complete and recorded there; their task text stays in the git history.
 
 WI-025 has no tasks yet; it now uploads both datasets and waits for WI-032 (the owner's decision of 2026-12-23). The owner asked that its tests use a small invented sample dataset; how the tagged-release CI gets the real built files (it cannot build the graph or run the GPU) is still open and is asked when WI-025 is planned.
-
-## WI-031 - Size estimate of the Hugging Face datasets
-
-- [ ] **Done** (checked only when every task below is checked)
-
-This Work Item implements `FR-024` (Must Have): an estimate of the size of both datasets with every assumption stated, written into `docs/design/dataset-size.md`. It depends on WI-023, which is complete. The ontology and triples dataset is measured from the real `build/` (bytes and triples per source, from the same shard records as the release manifest of `adr-034`). The retrieval dataset (`adr-035`, Accepted) is estimated by class: rows counted from the real build and the ontology, 768 dimensions, int8 for the vectors (the owner's decisions of 2026-12-23). A figure that depends on something no document states is written `not decided`: the Parquet and SQLite overhead per row and the effect of int8 output calibration are measured only when WI-032 builds the files. A source with no finished build is listed as `not built`, not as zero. The estimate is a script and a document; it needs no GPU, no model and no network, and uploads nothing.
-
-### TASK-119 - Estimate the size of the ontology and triples dataset
-
-- [x] **Done**
-- **Work Item:** WI-031
-- **Depends on:** none
-- **Acceptance criteria:** AC-FR024-01
-- **Tier:** medium (a reader of shard files and a table)
-- **Action:** Test first, with small invented shards in a temporary folder, `tests/test_dataset_size.py`; then `src/bible_ontology/dataset_size.py` with `python -m bible_ontology.dataset_size --build build [--out docs/design/dataset-size.md]`. It reads the finished shards of a build folder (the same finished-shard rule as `bible_ontology.manifest`, reusing its functions and its triple-count cache `<source>.triples.json`, never re-parsing a shard whose cache entry is current) and returns, per source of `sources.toml`: shard count, bytes, triples and the AI-written part, with a total; a source with no finished build is `not built`. It states its assumptions (the files are uploaded as Turtle as they are, uncompressed; Hugging Face storage overhead and any compression are `not decided`), writes the table to a temporary file renamed at the end, and is idempotent. Run it on the real `build/` and put the result in `docs/design/dataset-size.md` with the date and the number of finished sources. Add a row to the README Commands table (the test `tests/test_commands_documented.py` then passes for the new module). No upload.
-
-### TASK-120 - Estimate the size of the retrieval dataset
-
-- [ ] **Done**
-- **Work Item:** WI-031
-- **Depends on:** TASK-119
-- **Acceptance criteria:** AC-FR024-01
-- **Tier:** medium (counts by class and arithmetic, with unknowns marked)
-- **Action:** Test first, with invented shards and a tiny invented ontology. Extend `dataset_size` with the retrieval estimate by class, counted by parsing the real shards and the ontology, never guessed: AI-written descriptions (`bo:AiDescription`, `bo:descriptionText`), topics and search topics (`bo:Topic`, `bo:SearchTopic`, `bo:labelEn`), TBox terms (the `bo:` classes and properties with their labels and comments). For each class: rows, characters of embedded text, vector dimension 768, int8 bytes per vector (768 by arithmetic) and the vector bytes in total; the name index and passage index sizes are `not decided` (measured by WI-032), and so is the Parquet overhead. List the assumptions (model `multilingual-e5-base`, int8 for the parameters and the output, the text fields counted, the prefix the model expects not counted). Write the result into the same `docs/design/dataset-size.md` beside the first table, and update the `Writes` cell of the README row. No model is loaded, no vector is computed, nothing is uploaded. Tick the task and move WI-031 to `CHANGELOG.md`.
 
 ## WI-032 - Retrieval dataset with vectors
 

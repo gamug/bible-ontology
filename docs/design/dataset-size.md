@@ -25,3 +25,35 @@ Measured on 2026-12-23 by `uv run python -m bible_ontology.dataset_size --build 
 | `place-match` | not built | not built | not built | not built | not built |
 | `place-match-ai` | not built | not built | not built | not built | not built |
 | **Total (built sources)** | 28 | 229,370,892 (218.7 MiB) | 2,916,139 | 0 (0.0 MiB) | 0 |
+
+## Retrieval dataset estimate
+
+Measured on 2026-12-23 by parsing the finished shards of `build/` and the `ontology/*.ttl` files (ADR-035). No model is loaded and no vector is computed: the vector bytes are rows times the dimension.
+
+### Assumptions
+
+- The model is `multilingual-e5-base`, 768 dimensions, with int8 for the parameters and for the output, so one vector is 768 bytes.
+- The text fields counted are `bo:descriptionText` (AI descriptions), `bo:labelEn` (topics and search topics) and the `rdfs:label` and `rdfs:comment` of each `bo:` class and property (TBox terms), as characters of the text.
+- The prefix the model expects ("passage: ") is NOT counted in the characters.
+- A subject found in several shards counts once, so a topic that appears in two sources is one row.
+- A term with no text, or a subject with no text property, has no row. A subject counts only when its type and its text are in the same shard (a topic typed in one shard and labelled in another is missed; not checked across shards).
+- A subject typed as both a topic and a search topic counts in each class, and the total sums the classes.
+- A class whose source has no finished build is shown as 0 and marked: 0 means none built yet, not none planned.
+
+### Table
+
+| Class | Rows | Characters of text | Dimension | int8 bytes per vector | Vector bytes in total |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `bo:AiDescription` (note 1) | 0 | 0 | 768 | 768 | 0 (0.0 MiB) |
+| `bo:Topic` | 29,738 | 660,212 | 768 | 768 | 22,838,784 (21.8 MiB) |
+| `bo:SearchTopic` | 6,714 | 86,954 | 768 | 768 | 5,156,352 (4.9 MiB) |
+| TBox terms | 94 | 9,387 | 768 | 768 | 72,192 (0.1 MiB) |
+| **Total** | 36,546 | 756,553 | 768 | 768 | 28,067,328 (26.8 MiB) |
+
+Note 1: 0 rows because the source is not built for that class, so no finished shard holds it yet. It is not hidden and it is not a measured absence.
+
+### Not decided
+
+- The name index size (SQLite full-text search): not decided, measured by WI-032.
+- The passage index size (SQLite integer ranges): not decided, measured by WI-032.
+- The Parquet overhead (column metadata, compression): not decided, measured by WI-032.
