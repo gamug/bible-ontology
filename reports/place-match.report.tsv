@@ -1,0 +1,299 @@
+line	record	reason	text
+		geocoded places joined by exact tag, left alone	387
+		geocoded places left out	677
+		geocoded places read	1342
+		geocoded places with no candidate	49
+		geocoded places with no tag	170
+		geocoded places with one same-name candidate	665
+		geocoded places with several candidates	71
+		geocoded places written	665
+	a012133	ambiguous: several unjoined TIPNR places have the same name	Aphek@1Ki.20.26-2Ki; Aphek@Jos.12.18-1Sa; Aphek@Jos.13.4-Jdg
+	a031bda	not matched: no unjoined TIPNR place has the same name	Cana@Jos.19.28
+	a040ba5	not matched: no tag; left to the AI step	
+	a0574da	not matched: no tag; left to the AI step	
+	a071cb2	not matched: no tag; left to the AI step	
+	a079b21	not matched: no tag; left to the AI step	
+	a08d4af	not matched: no tag; left to the AI step	
+	a0905b5	ambiguous: several unjoined TIPNR places have the same name	Succoth@Exo.12.37-Num; Succoth@Gen.33.17-Psa
+	a092025	not matched: no tag; left to the AI step	
+	a0a98de	not matched: no unjoined TIPNR place has the same name	Sardis@Oba.1.20
+	a0b5c50	not matched: no tag; left to the AI step	
+	a0c9a06	ambiguous: several unjoined TIPNR places have the same name	Gilgal@2Ki.2.1-; Gilgal@Deu.11.30-Mic
+	a0d1a62	not matched: no tag; left to the AI step	
+	a0d784a	not matched: no tag; left to the AI step	
+	a0f8af9	not matched: no unjoined TIPNR place has the same name	Ramoth-gilead@Gen.31.47
+	a116c5c	not matched: no unjoined TIPNR place has the same name	Javan@Isa.66.19
+	a1230e5	not matched: no tag; left to the AI step	
+	a1303a4	not matched: no tag; left to the AI step	
+	a15bdfd	not matched: no tag; left to the AI step	
+	a197f19	not matched: no tag; left to the AI step	
+	a1a57d0	ambiguous: several unjoined TIPNR places have the same name	Kir@1Sa.22.3-Jer; Kir@2Ki.16.9-Amo
+	a1ae20f	not matched: no tag; left to the AI step	
+	a1c0469	not matched: no tag; left to the AI step	
+	a1d5a28	not matched: no tag; left to the AI step	
+	a1f363e	not matched: no unjoined TIPNR place has the same name	Hinnom_Valley@Jos.15.8
+	a204528	not matched: no unjoined TIPNR place has the same name	Tiberias@Jos.19.35
+	a2109c3	not matched: no tag; left to the AI step	
+	a2270e4	ambiguous: several unjoined TIPNR places have the same name	Achzib@Gen.38.5-Mic; Achzib@Jos.19.29-Jdg
+	a231f80	not matched: no tag; left to the AI step	
+	a244929	not matched: no tag; left to the AI step	
+	a249453	not matched: no tag; left to the AI step	
+	a260ff1	not matched: no tag; left to the AI step	
+	a26aa94	not matched: no unjoined TIPNR place has the same name	Crete@Deu.2.23
+	a26c8f2	not matched: no tag; left to the AI step	
+	a2715db	not matched: no tag; left to the AI step	
+	a2735ff	not matched: no unjoined TIPNR place has the same name	Esau@Gen.36.40
+	a276d01	not matched: no tag; left to the AI step	
+	a294859	not matched: no tag; left to the AI step	
+	a2a77d2	not matched: no unjoined TIPNR place has the same name	Neiel@Jos.19.27
+	a2a8df0	not matched: no unjoined TIPNR place has the same name	Beth-shan@1Sa.31.10
+	a2b2564	not matched: no tag; left to the AI step	
+	a2b389a	not matched: no tag; left to the AI step	
+	a2bb265	not matched: no tag; left to the AI step	
+	a2bb5ef	not matched: no tag; left to the AI step	
+	a2d7b73	not matched: no tag; left to the AI step	
+	a2ebfdf	not matched: no tag; left to the AI step	
+	a2f0f05	ambiguous: several unjoined TIPNR places have the same name	Gibeah@Jos.15.57-2Ch; Gibeah@Jos.18.28-Hos
+	a2fe63c	not matched: no unjoined TIPNR place has the same name	Ramoth-gilead@Gen.31.47
+	a305f43	not matched: no tag; left to the AI step	
+	a3088c2	ambiguous: several unjoined TIPNR places have the same name	Hazor@Jer.49.28-; Hazor@Jos.11.1-2Ki
+	a30b045	not matched: no unjoined TIPNR place has the same name	El-bethel@Gen.35.7
+	a31913c	not matched: no tag; left to the AI step	
+	a329990	not matched: no unjoined TIPNR place has the same name	Crete@Deu.2.23
+	a33d53e	not matched: no tag; left to the AI step	
+	a3498b5	not matched: no tag; left to the AI step	
+	a3587ba	not matched: no tag; left to the AI step	
+	a359997	not matched: no tag; left to the AI step	
+	a373106	ambiguous: several unjoined TIPNR places have the same name	Kanah@Jos.16.8-; Kanah@Jos.19.28-Jhn
+	a378ddd	not matched: no tag; left to the AI step	
+	a37c8e6	not matched: no unjoined TIPNR place has the same name	Hinnom_Valley@Jos.15.8
+	a380434	not matched: no tag; left to the AI step	
+	a38776a	not matched: no tag; left to the AI step	
+	a397042	ambiguous: several unjoined TIPNR places have the same name	Bethel@Gen.12.8-Zec; Bethel@Jos.19.4-1Ch
+	a3b5b53	ambiguous: several unjoined TIPNR places have the same name	Beth-shemesh@Jos.15.10-2Ch; Beth-shemesh@Jos.19.38-Jdg
+	a3b7885	not matched: no tag; left to the AI step	
+	a3bba31	ambiguous: several unjoined TIPNR places have the same name	Gibeah@Jos.15.57-2Ch; Gibeah@Jos.18.28-Hos
+	a3cefc6	not matched: no tag; left to the AI step	
+	a3d6e81	not matched: no tag; left to the AI step	
+	a3e21c6	not matched: no tag; left to the AI step	
+	a3e66cd	not matched: no tag; left to the AI step	
+	a3e94bd	ambiguous: several unjoined TIPNR places have the same name	Libnah@Jos.10.29-Jer; Libnah@Num.33.20-
+	a422f1c	not matched: no tag; left to the AI step	
+	a4492a0	not matched: no unjoined TIPNR place has the same name	Javan@Isa.66.19
+	a44cac9	ambiguous: several unjoined TIPNR places have the same name	Achzib@Gen.38.5-Mic; Achzib@Jos.19.29-Jdg
+	a45acc3	ambiguous: several unjoined TIPNR places have the same name	Rimmon@Jdg.20.45-; Rimmon@Jos.15.32-1Ch
+	a47f86c	ambiguous: several unjoined TIPNR places have the same name	Etam@1Ch.4.3-; Etam@Jdg.15.8-
+	a49037e	not matched: no tag; left to the AI step	
+	a49cd82	not matched: no tag; left to the AI step	
+	a4aa78a	not matched: no tag; left to the AI step	
+	a4b500d	not matched: no unjoined TIPNR place has the same name	Avva@2Ki.17.24
+	a4b8b4d	not matched: no tag; left to the AI step	
+	a4c6f72	not matched: no tag; left to the AI step	
+	a4cf129	ambiguous: several unjoined TIPNR places have the same name	Aphek@1Ki.20.26-2Ki; Aphek@Jos.12.18-1Sa; Aphek@Jos.13.4-Jdg
+	a4fa255	not matched: no unjoined TIPNR place has the same name	Kadesh-barnea@Num.32.8
+	a505743	not matched: no tag; left to the AI step	
+	a507da9	not matched: no tag; left to the AI step	
+	a513646	not matched: no tag; left to the AI step	
+	a51d1fa	not matched: no unjoined TIPNR place has the same name	Abel-shittim@Num.33.49
+	a51e3b0	not matched: no tag; left to the AI step	
+	a527d04	not matched: no tag; left to the AI step	
+	a529e92	not matched: no tag; left to the AI step	
+	a532b99	not matched: no tag; left to the AI step	
+	a538831	not matched: no unjoined TIPNR place has the same name	Cuth@2Ki.17.30
+	a53b82d	ambiguous: several unjoined TIPNR places have the same name	Ophrah@Jos.18.23-Mic; Ophrah@Jos.19.19-Jdg
+	a542fc2	not matched: no tag; left to the AI step	
+	a549c0f	not matched: no tag; left to the AI step	
+	a54fdd6	not matched: no tag; left to the AI step	
+	a559399	not matched: no tag; left to the AI step	
+	a55cec0	not matched: no unjoined TIPNR place has the same name	Bethuel@1Ch.4.30
+	a55d681	not matched: no tag; left to the AI step	
+	a562fcc	not matched: no unjoined TIPNR place has the same name	Galilee_Sea@Num.34.11
+	a5709da	not matched: no tag; left to the AI step	
+	a576db3	not matched: no tag; left to the AI step	
+	a5948b2	not matched: no tag; left to the AI step	
+	a5eafe1	not matched: no tag; left to the AI step	
+	a5f9092	not matched: no tag; left to the AI step	
+	a607415	not matched: no tag; left to the AI step	
+	a60f092	ambiguous: several unjoined TIPNR places have the same name	Goshen@Gen.45.10-Exo; Goshen@Jos.10.41-
+	a6163e0	not matched: no unjoined TIPNR place has the same name	Zephath@Jdg.1.17
+	a61d405	not matched: no tag; left to the AI step	
+	a620b14	ambiguous: several unjoined TIPNR places have the same name	Aroer@Deu.2.36-Jer; Aroer@Num.32.34-Isa
+	a6309c7	ambiguous: several unjoined TIPNR places have the same name	Ophrah@Jos.18.23-Mic; Ophrah@Jos.19.19-Jdg
+	a6399b3	ambiguous: several unjoined TIPNR places have the same name	Gilgal@2Ki.2.1-; Gilgal@Deu.11.30-Mic
+	a63c21e	not matched: no tag; left to the AI step	
+	a63c954	not matched: no unjoined TIPNR place has the same name	Ramoth-gilead@Gen.31.47
+	a64f355	not matched: no tag; left to the AI step	
+	a654e6d	not matched: no tag; left to the AI step	
+	a65db0f	ambiguous: several unjoined TIPNR places have the same name	Meribah@Exo.17.7-Psa; Meribah@Num.20.13-Ezk
+	a68d1a9	not matched: no tag; left to the AI step	
+	a694ea2	not matched: no unjoined TIPNR place has the same name	Ramoth-gilead@Gen.31.47
+	a6ac675	not matched: no tag; left to the AI step	
+	a6bb890	not matched: no tag; left to the AI step	
+	a6bd641	not matched: no tag; left to the AI step	
+	a6c704a	ambiguous: several unjoined TIPNR places have the same name	Antioch@Act.13.14-2Ti; Antioch@Act.6.5-Gal
+	a6c8205	not matched: no tag; left to the AI step	
+	a6e831d	not matched: no tag; left to the AI step	
+	a6ef6a9	not matched: no tag; left to the AI step	
+	a6f33c5	ambiguous: several unjoined TIPNR places have the same name	Hazor@Jer.49.28-; Hazor@Jos.11.1-2Ki
+	a6fc60d	ambiguous: several unjoined TIPNR places have the same name	Aphek@1Ki.20.26-2Ki; Aphek@Jos.12.18-1Sa; Aphek@Jos.13.4-Jdg
+	a70e38b	not matched: no tag; left to the AI step	
+	a72819f	not matched: no tag; left to the AI step	
+	a72ca28	not matched: no tag; left to the AI step	
+	a737810	not matched: no tag; left to the AI step	
+	a7409b9	ambiguous: several unjoined TIPNR places have the same name	Eden@2Ki.19.12-Ezk; Eden@Gen.2.8-Jol
+	a78592e	not matched: no tag; left to the AI step	
+	a78e845	not matched: no tag; left to the AI step	
+	a7aafda	not matched: no tag; left to the AI step	
+	a7b2e63	not matched: no tag; left to the AI step	
+	a7b6270	not matched: no tag; left to the AI step	
+	a7cdf52	not matched: no tag; left to the AI step	
+	a7de69e	not matched: no unjoined TIPNR place has the same name	Gennesaret@Mat.14.34
+	a7e3a59	not matched: no tag; left to the AI step	
+	a80bf37	not matched: no tag; left to the AI step	
+	a816ed9	not matched: no tag; left to the AI step	
+	a818a40	not matched: no tag; left to the AI step	
+	a81a10a	ambiguous: several unjoined TIPNR places have the same name	Goshen@Gen.45.10-Exo; Goshen@Jos.10.41-
+	a81ab85	not matched: no tag; left to the AI step	
+	a84a509	ambiguous: several unjoined TIPNR places have the same name	Gilgal@2Ki.2.1-; Gilgal@Deu.11.30-Mic
+	a84f426	not matched: no tag; left to the AI step	
+	a8518f1	not matched: no tag; left to the AI step	
+	a8527ba	not matched: no tag; left to the AI step	
+	a859268	ambiguous: several unjoined TIPNR places have the same name	Bethel@Gen.12.8-Zec; Bethel@Jos.19.4-1Ch
+	a85cbab	ambiguous: several unjoined TIPNR places have the same name	Beth-shemesh@Jos.15.10-2Ch; Beth-shemesh@Jos.19.38-Jdg
+	a86d49f	not matched: no tag; left to the AI step	
+	a86d7c7	not matched: no tag; left to the AI step	
+	a8778a3	not matched: no tag; left to the AI step	
+	a88310a	not matched: no unjoined TIPNR place has the same name	Beyond_the_River@Ezr.4.10
+	a88331e	not matched: no tag; left to the AI step	
+	a887a2d	not matched: no tag; left to the AI step	
+	a89511f	ambiguous: several unjoined TIPNR places have the same name	Ain@Jos.15.32-Neh; Ain@Num.34.11-Zec
+	a8bb3d8	not matched: no tag; left to the AI step	
+	a8c207b	not matched: no tag; left to the AI step	
+	a8d18cf	not matched: no tag; left to the AI step	
+	a8da370	ambiguous: several unjoined TIPNR places have the same name	Ain@Jos.15.32-Neh; Ain@Num.34.11-Zec
+	a8eaad5	not matched: no tag; left to the AI step	
+	a8ec7ba	not matched: no unjoined TIPNR place has the same name	Paddan-aram@Gen.25.20
+	a9042c4	not matched: no tag; left to the AI step	
+	a919ab0	ambiguous: several unjoined TIPNR places have the same name	Ataroth@Jos.16.2-; Ataroth@Num.32.3-
+	a92de65	not matched: no unjoined TIPNR place has the same name	Bethul@Jos.19.4
+	a93f8b6	not matched: no tag; left to the AI step	
+	a95147f	not matched: no tag; left to the AI step	
+	a95a37b	ambiguous: several unjoined TIPNR places have the same name	Ophrah@Jos.18.23-Mic; Ophrah@Jos.19.19-Jdg
+	a9664ba	not matched: no tag; left to the AI step	
+	a966bdf	not matched: no tag; left to the AI step	
+	a97126d	ambiguous: several unjoined TIPNR places have the same name	Gilgal@2Ki.2.1-; Gilgal@Deu.11.30-Mic
+	a979444	not matched: no tag; left to the AI step	
+	a9796ee	not matched: no tag; left to the AI step	
+	a97b595	ambiguous: several unjoined TIPNR places have the same name	Libnah@Jos.10.29-Jer; Libnah@Num.33.20-
+	a9ac5f9	not matched: no unjoined TIPNR place has the same name	Avva@2Ki.17.24
+	a9de8b7	not matched: no unjoined TIPNR place has the same name	Leb-kamai@Jer.51.1
+	aa01373	not matched: no tag; left to the AI step	
+	aa10f27	not matched: no tag; left to the AI step	
+	aa23a3e	not matched: no tag; left to the AI step	
+	aa24ad4	not matched: no tag; left to the AI step	
+	aa24fbf	ambiguous: several unjoined TIPNR places have the same name	Succoth@Exo.12.37-Num; Succoth@Gen.33.17-Psa
+	aa28709	ambiguous: several unjoined TIPNR places have the same name	Succoth@Exo.12.37-Num; Succoth@Gen.33.17-Psa
+	aa4589b	not matched: no tag; left to the AI step	
+	aa4fca2	not matched: no tag; left to the AI step	
+	aa56bd1	not matched: no tag; left to the AI step	
+	aa9e265	not matched: no unjoined TIPNR place has the same name	Ituraea@Luk.3.1
+	aaa3eca	not matched: no tag; left to the AI step	
+	aab4a5f	not matched: no unjoined TIPNR place has the same name	Sardis@Oba.1.20
+	aab527c	not matched: no tag; left to the AI step	
+	aabf84a	not matched: no tag; left to the AI step	
+	aac5280	not matched: no tag; left to the AI step	
+	aacc081	not matched: no tag; left to the AI step	
+	aaf998e	ambiguous: several unjoined TIPNR places have the same name	Ataroth@Jos.16.2-; Ataroth@Num.32.3-
+	ab270f6	not matched: no tag; left to the AI step	
+	ab28e2e	ambiguous: several unjoined TIPNR places have the same name	Ain@Jos.15.32-Neh; Ain@Num.34.11-Zec
+	ab41e6b	ambiguous: several unjoined TIPNR places have the same name	Achzib@Gen.38.5-Mic; Achzib@Jos.19.29-Jdg
+	ab45bd3	not matched: no tag; left to the AI step	
+	ab55371	ambiguous: several unjoined TIPNR places have the same name	Kir@1Sa.22.3-Jer; Kir@2Ki.16.9-Amo
+	ab56b36	not matched: no tag; left to the AI step	
+	ab571de	not matched: no unjoined TIPNR place has the same name	Neiel@Jos.19.27
+	ab5bd29	ambiguous: several unjoined TIPNR places have the same name	Nebo@Ezr.2.29-Neh; Nebo@Num.32.3-Jer
+	ab66f81	not matched: no tag; left to the AI step	
+	ab6a417	not matched: no tag; left to the AI step	
+	ab7c40f	not matched: no tag; left to the AI step	
+	ab92800	ambiguous: several unjoined TIPNR places have the same name	Kir@1Sa.22.3-Jer; Kir@2Ki.16.9-Amo
+	ab94aea	ambiguous: several unjoined TIPNR places have the same name	Gilgal@2Ki.2.1-; Gilgal@Deu.11.30-Mic
+	ab9a5ec	not matched: no tag; left to the AI step	
+	abb1e21	not matched: no tag; left to the AI step	
+	abc9a1d	ambiguous: several unjoined TIPNR places have the same name	Ataroth@Jos.16.2-; Ataroth@Num.32.3-
+	abcc0cf	ambiguous: several unjoined TIPNR places have the same name	Bethel@Gen.12.8-Zec; Bethel@Jos.19.4-1Ch
+	abd2a8d	not matched: no tag; left to the AI step	
+	abd637f	ambiguous: several unjoined TIPNR places have the same name	Ophrah@Jos.18.23-Mic; Ophrah@Jos.19.19-Jdg
+	abee1b4	not matched: no tag; left to the AI step	
+	abef753	not matched: no tag; left to the AI step	
+	abf5daf	not matched: no tag; left to the AI step	
+	ac24f5f	ambiguous: several unjoined TIPNR places have the same name	Gibeah@Jos.15.57-2Ch; Gibeah@Jos.18.28-Hos
+	ac25f34	ambiguous: several unjoined TIPNR places have the same name	Gibeah@Jos.15.57-2Ch; Gibeah@Jos.18.28-Hos
+	ac2cef0	not matched: no unjoined TIPNR place has the same name	Kadesh-barnea@Num.32.8
+	ac3233c	not matched: no unjoined TIPNR place has the same name	Cana@Jos.19.28
+	ac4f712	ambiguous: several unjoined TIPNR places have the same name	Aphek@1Ki.20.26-2Ki; Aphek@Jos.12.18-1Sa; Aphek@Jos.13.4-Jdg
+	ac4ff01	not matched: no tag; left to the AI step	
+	ac51ba3	ambiguous: several unjoined TIPNR places have the same name	Nebo@Ezr.2.29-Neh; Nebo@Num.32.3-Jer
+	ac5ba1a	not matched: no unjoined TIPNR place has the same name	Senaah@Ezr.2.35
+	ac644e9	not matched: no tag; left to the AI step	
+	ac6b210	not matched: no tag; left to the AI step	
+	ac6cefa	not matched: no tag; left to the AI step	
+	ac702f1	ambiguous: several unjoined TIPNR places have the same name	Kir@1Sa.22.3-Jer; Kir@2Ki.16.9-Amo
+	ac71e65	not matched: no unjoined TIPNR place has the same name	Philistine@Gen.21.32
+	ac99af3	not matched: no tag; left to the AI step	
+	ac9a77c	not matched: no tag; left to the AI step	
+	ac9adc9	not matched: no unjoined TIPNR place has the same name	Tiberias@Jos.19.35
+	acae7cb	not matched: no tag; left to the AI step	
+	accdd09	ambiguous: several unjoined TIPNR places have the same name	Nebo@Ezr.2.29-Neh; Nebo@Num.32.3-Jer
+	acd64ca	not matched: no tag; left to the AI step	
+	acea44c	not matched: no tag; left to the AI step	
+	acf15b3	not matched: no tag; left to the AI step	
+	acf57c5	not matched: no tag; left to the AI step	
+	acfe0a6	not matched: no tag; left to the AI step	
+	ad05040	not matched: no tag; left to the AI step	
+	ad0520f	not matched: no unjoined TIPNR place has the same name	Put@Isa.66.19
+	ad0d82f	ambiguous: several unjoined TIPNR places have the same name	Achzib@Gen.38.5-Mic; Achzib@Jos.19.29-Jdg
+	ad14500	not matched: no tag; left to the AI step	
+	ad15169	not matched: no tag; left to the AI step	
+	ad1c917	not matched: no tag; left to the AI step	
+	ad27541	not matched: no unjoined TIPNR place has the same name	Ramoth-gilead@Gen.31.47
+	ad3e63c	ambiguous: several unjoined TIPNR places have the same name	Goshen@Gen.45.10-Exo; Goshen@Jos.10.41-
+	ad42cdc	not matched: no tag; left to the AI step	
+	ad5c4a1	ambiguous: several unjoined TIPNR places have the same name	Hazor@Jer.49.28-; Hazor@Jos.11.1-2Ki
+	ad6cc26	ambiguous: several unjoined TIPNR places have the same name	Beth-shemesh@Jos.15.10-2Ch; Beth-shemesh@Jos.19.38-Jdg
+	ad81b79	not matched: no unjoined TIPNR place has the same name	Hinnom_Valley@Jos.15.8
+	ad876c2	not matched: no tag; left to the AI step	
+	ad94cc9	ambiguous: several unjoined TIPNR places have the same name	Jezreel@Jos.15.56-2Sa; Jezreel@Jos.19.18-Hos
+	ada25df	not matched: no unjoined TIPNR place has the same name	Zephath@Jdg.1.17
+	ada6b64	not matched: no unjoined TIPNR place has the same name	Gadara@Mat.8.28
+	adb1dcf	not matched: no tag; left to the AI step	
+	adb6f6b	not matched: no tag; left to the AI step	
+	adbc931	ambiguous: several unjoined TIPNR places have the same name	Ain@Jos.15.32-Neh; Ain@Num.34.11-Zec
+	adc3294	not matched: no tag; left to the AI step	
+	addc3e7	not matched: no tag; left to the AI step	
+	ade3503	not matched: no tag; left to the AI step	
+	adeff6d	not matched: no tag; left to the AI step	
+	ae04aa8	not matched: no tag; left to the AI step	
+	ae05348	ambiguous: several unjoined TIPNR places have the same name	Etam@1Ch.4.3-; Etam@Jdg.15.8-
+	ae0bf4a	not matched: no tag; left to the AI step	
+	ae41ab4	ambiguous: several unjoined TIPNR places have the same name	Antioch@Act.13.14-2Ti; Antioch@Act.6.5-Gal
+	ae44746	not matched: no tag; left to the AI step	
+	ae46bcd	ambiguous: several unjoined TIPNR places have the same name	Aphek@1Ki.20.26-2Ki; Aphek@Jos.12.18-1Sa; Aphek@Jos.13.4-Jdg
+	ae46f2e	not matched: no tag; left to the AI step	
+	ae67841	not matched: no unjoined TIPNR place has the same name	Uzzah@2Sa.6.3
+	ae71673	not matched: no unjoined TIPNR place has the same name	Shiloah@Isa.8.6
+	ae981db	not matched: no tag; left to the AI step	
+	aea5552	ambiguous: several unjoined TIPNR places have the same name	Gilgal@2Ki.2.1-; Gilgal@Deu.11.30-Mic
+	aeb5f24	ambiguous: several unjoined TIPNR places have the same name	Bethel@Gen.12.8-Zec; Bethel@Jos.19.4-1Ch
+	aed8df9	ambiguous: several unjoined TIPNR places have the same name	Gilgal@2Ki.2.1-; Gilgal@Deu.11.30-Mic
+	aeea26d	ambiguous: several unjoined TIPNR places have the same name	Beth-shemesh@Jos.15.10-2Ch; Beth-shemesh@Jos.19.38-Jdg
+	af0ac29	not matched: no tag; left to the AI step	
+	af3ccdf	ambiguous: several unjoined TIPNR places have the same name	Bethel@Gen.12.8-Zec; Bethel@Jos.19.4-1Ch
+	af3daeb	ambiguous: several unjoined TIPNR places have the same name	Eden@2Ki.19.12-Ezk; Eden@Gen.2.8-Jol
+	af64fb3	not matched: no unjoined TIPNR place has the same name	Abel-shittim@Num.33.49
+	af725b1	not matched: no unjoined TIPNR place has the same name	Shinar@Gen.10.10
+	af74969	ambiguous: several unjoined TIPNR places have the same name	Aroer@Deu.2.36-Jer; Aroer@Num.32.34-Isa
+	af75e9e	not matched: no tag; left to the AI step	
+	af92088	not matched: no unjoined TIPNR place has the same name	Jabesh-gilead@Jdg.21.8
+	afb265c	ambiguous: several unjoined TIPNR places have the same name	Ain@Jos.15.32-Neh; Ain@Num.34.11-Zec
+	afed46a	not matched: no unjoined TIPNR place has the same name	Gadara@Mat.8.28
+	aff43ac	not matched: no tag; left to the AI step	

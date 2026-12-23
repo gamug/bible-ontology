@@ -34,7 +34,7 @@ This Work Item writes a `PlaceMatch` claim for each geocoded place that has no T
 
 ### TASK-102 — The same-name converter and its report
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-029
 - **Depends on:** TASK-101
 - **Acceptance criteria:** AC-FR023-01

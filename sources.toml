@@ -129,3 +129,33 @@ sha256 = "d595b9163d32a400bb0ef96b27a6de58335a63da840b82531fe9f5e1d16a318c"
 name = "NavesTopicalDictionary.csv"
 url = "https://raw.githubusercontent.com/BradyStephenson/bible-data/720a8da6d220ff676e424c468069c7d67be2ca49/NavesTopicalDictionary.csv"
 sha256 = "84f54e0c90293ed0674589cb417fa11a7dab572716735e5d626cc58645f1d49b"
+
+# Derived: the place-match bridge (adr-030) reads the files pinned above for tipnr and geocoding and nothing else.
+# Its files must stay equal to theirs (a test checks it).
+[sources.place-match]
+name = "OpenBible geocoded places to TIPNR place name matches"
+version = "tipnr 5de0a47f35f0fc13dfe1430d104e5db8a4285f9c; geocoding 7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f"
+licence = "CC BY 4.0"
+attribution = "STEP Bible (www.STEPBible.org), based on work at Tyndale House Cambridge; source: STEPBible.github.io/STEPBible-Data; OpenBible.info Bible Geocoding Data (www.openbible.info/geo)"
+source_url = "https://github.com/gamug/bible-ontology"
+change_note = "Derived by this repository: a geocoded place that has no TIPNR place by exact tag is linked to the one unjoined TIPNR place of the same name, as a labelled match by same name only that is never an identity."
+
+[[sources.place-match.files]]
+name = "tipnr.txt"
+url = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/5de0a47f35f0fc13dfe1430d104e5db8a4285f9c/Proper%20Nouns/TIPNR%20-%20Translators%20Individualised%20Proper%20Names%20with%20all%20References%20-%20STEPBible.org%20CC%20BY.txt"
+sha256 = "d595b9163d32a400bb0ef96b27a6de58335a63da840b82531fe9f5e1d16a318c"
+
+[[sources.place-match.files]]
+name = "ancient.jsonl"
+url = "https://raw.githubusercontent.com/openbibleinfo/Bible-Geocoding-Data/7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f/data/ancient.jsonl"
+sha256 = "b8187aa4737e8517ccc090f765d2be11da4c548cd2a59d3cdcb62e952cb8c0f2"
+
+[[sources.place-match.files]]
+name = "modern.jsonl"
+url = "https://raw.githubusercontent.com/openbibleinfo/Bible-Geocoding-Data/7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f/data/modern.jsonl"
+sha256 = "da731f6e110bac4ea66a9f037a0a31cfb11c4f1efc1206aa9e109092b2c60087"
+
+[[sources.place-match.files]]
+name = "source.jsonl"
+url = "https://raw.githubusercontent.com/openbibleinfo/Bible-Geocoding-Data/7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f/data/source.jsonl"
+sha256 = "b93709cfd947430a3befe3a02a82787ef589c3223c903f4f234adaa46727856a"

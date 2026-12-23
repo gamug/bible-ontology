@@ -21,7 +21,7 @@ from bible_ontology.fetch import CACHE
 from bible_ontology.pins import load_pins
 
 _PACKAGE = Path(__file__).parent
-ORDER = ("tipnr", "nave", "cross-references", "topic-scores", "geocoding", "name-match", "tvtms")
+ORDER = ("tipnr", "nave", "cross-references", "topic-scores", "geocoding", "name-match", "place-match", "tvtms")
 
 
 def _clock(seconds: float) -> str:
