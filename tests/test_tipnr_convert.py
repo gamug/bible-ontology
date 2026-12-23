@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from output_bytes import folder_bytes
 from rdflib import Graph
 from tipnr_text import document, form, person, place, row, zorin
 
@@ -107,6 +108,6 @@ class ConvertTest(unittest.TestCase):
     def test_the_same_file_gives_the_same_bytes(self):
         text = document(zorin(), ["PLACE", place(), form(unique="Oreb@Gen.1.1", refs="Gen.1.1")])
         self.run_command(text)
-        first = {p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        first = folder_bytes(self.out)
         self.run_command(text)
-        self.assertEqual({p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}, first)
+        self.assertEqual(folder_bytes(self.out), first)

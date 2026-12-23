@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from geo_text import ancient, modern, sources
+from output_bytes import folder_bytes
 from rdflib import OWL, RDF, Graph, Literal, URIRef
 from tipnr_text import document, person, place
 
@@ -344,7 +345,7 @@ class PlaceMatchAiTest(unittest.TestCase):
         for number in (1, 2):
             out = self.root / f"out{number}"
             self.assertEqual(self.command("place-match-ai", out, cache), 0)
-            runs.append({str(p.relative_to(out)): p.read_bytes() for p in out.rglob("*") if p.is_file()})
+            runs.append(folder_bytes(out))
         self.assertEqual(runs[0], runs[1])
         self.assertIn("place-match-ai.report.tsv", " ".join(runs[0]))
 

@@ -18,7 +18,7 @@ This Work Item proves that a rerun of any converter on the same pinned sources, 
 
 ### TASK-107 - Pin the rerun rule for every converter
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-021
 - **Depends on:** none
 - **Acceptance criteria:** AC-FR016-01

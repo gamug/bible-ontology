@@ -9,6 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from openbible_text import table
+from output_bytes import folder_bytes
 from rdflib import Graph
 
 from bible_ontology.convert import CONVERTERS, main
@@ -111,9 +112,9 @@ class ConvertTest(unittest.TestCase):
     def test_the_same_file_gives_the_same_bytes(self):
         text = table(("Gen.1.1", "Gen.1.2", 20), ("Gen.1.5", "Exod.1.1-Exod.1.3", 44))
         self.run_command(text)
-        first = {p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        first = folder_bytes(self.out)
         self.run_command(text)
-        self.assertEqual({p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}, first)
+        self.assertEqual(folder_bytes(self.out), first)
 
     def test_a_file_that_is_not_the_table_stops_with_a_message(self):
         code, _, err = self.run_command("Verse\tVotes\nGen.1.1\t3\n")

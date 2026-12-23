@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from nave_text import document as nave_document
+from output_bytes import folder_bytes
 from rdflib import OWL, RDF, Graph, Literal
 from tipnr_text import document as tipnr_document
 from tipnr_text import form, person
@@ -137,6 +138,45 @@ class SuggestionsTest(unittest.TestCase):
             ),
             ("2", "1", "1"),
         )
+
+    def run_main(self, out, cache):
+        folder = cache / "name-match-ai"
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, text in self.files.items():
+            (folder / name).write_text(text, encoding="utf-8", newline="")
+        with (
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+            mock.patch.dict(CONVERTERS, {"name-match-ai": lambda p, s: convert(p, s, self.answers)}),
+        ):
+            return main(
+                ["name-match-ai", "--out", str(out), "--cache", str(cache), "--jobs", "1"],
+                pins={"name-match-ai": pin("name-match-ai", self.files)},
+            )
+
+    def test_two_runs_with_the_same_answers_give_the_same_bytes(self):
+        self.save("ABDON", ["c1", "c2"], reason="Two judges.")
+        self.save("ABDI", [], reason="None fits.")
+        cache = self.root / "cache"
+        runs = []
+        for number in (1, 2):
+            out = self.root / f"out{number}"
+            self.assertEqual(self.run_main(out, cache), 0)
+            runs.append(folder_bytes(out))
+        self.assertEqual(runs[0], runs[1])
+        names = set(runs[0])
+        self.assertIn("name-match-ai.report.tsv", names)
+        self.assertTrue({"name-match-ai/match-0001.ttl", "name-match-ai/endpoint-0001.ttl"} <= names)
+
+    def test_the_order_of_the_picks_in_an_answer_does_not_change_the_bytes(self):
+        cache = self.root / "cache"
+        runs = []
+        for number, picks in enumerate((["c1", "c2"], ["c2", "c1"]), 1):
+            self.save("ABDON", picks)
+            out = self.root / f"out{number}"
+            self.assertEqual(self.run_main(out, cache), 0)
+            runs.append(folder_bytes(out))
+        self.assertEqual(runs[0], runs[1])
 
     def test_the_converter_is_registered(self):
         self.assertIs(CONVERTERS["name-match-ai"].__module__.endswith("suggestions"), True)

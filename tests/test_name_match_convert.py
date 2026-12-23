@@ -10,6 +10,7 @@ from unittest import mock
 
 from nave_text import document as nave_document
 from nave_text import lines
+from output_bytes import folder_bytes
 from rdflib import OWL, Graph, Literal
 from tipnr_text import document as tipnr_document
 from tipnr_text import form, person
@@ -134,9 +135,9 @@ class ConvertTest(unittest.TestCase):
     def test_the_same_files_give_the_same_bytes(self):
         text = entries(("ABDON", "-A judge"), ("ZEAL", "-A"))
         self.run_command(text)
-        first = {p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        first = folder_bytes(self.out)
         self.run_command(text)
-        self.assertEqual({p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}, first)
+        self.assertEqual(folder_bytes(self.out), first)
 
 
 if __name__ == "__main__":
