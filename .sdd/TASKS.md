@@ -40,11 +40,11 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 
 ### TASK-095 — The question and the answer
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-027
 - **Depends on:** TASK-094
 - **Acceptance criteria:** AC-FR022-01
-- **Action:** Add `src/bible_ontology/disambiguate.py` with pure functions, test first with invented headings: the question holds the heading, the first lines of the Nave's entry with no verse reference, and each candidate's tag, kind and description; the answer parser accepts `{"picks": [...], "reason": ...}`, accepts an empty list, rejects a pick that is not a candidate, and rejects text that is not that JSON, each with a reason.
+- **Action:** Add `src/bible_ontology/disambiguate.py` with pure functions, test first with invented headings: the question holds the heading, the first lines of the Nave's entry with no verse reference, and each candidate's opaque id (c1, c2, never the TIPNR tag, which carries a verse reference), kind and descriptions; the answer parser accepts `{"picks": [...], "reason": ...}`, accepts an empty list, rejects a pick that is not a candidate, and rejects a reason over 300 characters and text that is not that JSON, each with a reason.
 
 ### TASK-096 — The resumable run
 
