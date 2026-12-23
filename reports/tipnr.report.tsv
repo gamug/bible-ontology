@@ -1,4 +1,8 @@
 line	record	reason	text
+		TIPNR AI description fields left out	1487
+		TIPNR AI description fields left out: @Briefest is empty	1487
+		TIPNR AI description fields read	16992
+		TIPNR AI description fields written	15505
 		TIPNR name forms left out	10
 		TIPNR name forms read	5590
 		TIPNR name forms written	5580
@@ -12,7 +16,6 @@ line	record	reason	text
 		TIPNR verse references read	32867
 		TIPNR verse references written	32701
 		not imported from any record: @Ambiguity link to the other record that shares the name	
-		not imported from any record: AI description fields (@Briefest, @Brief, @Short, @Article), planned for WI-022	
 		not imported from any record: OpenBible name and description columns	
 		not imported from any record: generated summary sentence (column 8), left out by the change note	
 		not imported from any record: significance, unique name and eStrong's number of each form line	
