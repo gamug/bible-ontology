@@ -5,8 +5,6 @@ project:
   kind: Ontology and graph-content tooling repository (Turtle ontology, SHACL shapes, Python conversion and publishing scripts)
   excluded_components:
   - graph database
-  - vector store
-  - SQLite build and index-builder
   - Android application
   - Bible text of any version
   - raw third-party source files
@@ -74,7 +72,7 @@ code_git:
   direct_commits_to_integration_branch: 'no'
   unrelated_work_on_inflight_pr: goes to a new branch after asking the user
 governance:
-  version: 1.1.2
+  version: 1.2.0
   ratified: '2026-12-21'
   last_amended: '2026-12-23'
   amendment_log_source: .sdd/CHANGELOG.md
