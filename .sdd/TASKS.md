@@ -8,4 +8,64 @@ Every Work Item and task carries a checkbox: `[ ]` is open and `[x]` means done.
 
 Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-020 (FR-001 to FR-015) are complete and recorded there; their task text stays in the git history.
 
-No Work Item is in progress. WI-021 onwards have no tasks yet.
+WI-027 is in progress. WI-021 to WI-026 have no tasks yet.
+
+## WI-027 — AI-suggested name-match disambiguation
+
+- [ ] **Done** (checked only when every task below is checked)
+
+This Work Item adds labelled DeepSeek suggestions for the 599 ambiguous Nave's headings (FR-022). The deterministic claims stay as they are.
+
+Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `adr-028`):
+
+- DeepSeek is used and its key is `LLM_API_KEY` in the local `.env`; `CLAUDE.md` now allows reading `.env` for it.
+- What is sent per heading: the heading, the first lines of its Nave's entry without verse references, and each candidate's TIPNR tag, kind and short description.
+- Each pick is a separate claim marked AI-suggested with model, date and reason; no identity is asserted.
+
+### TASK-093 — Record `adr-028`, the requirement and the task list
+
+- [x] **Done**
+- **Work Item:** WI-027
+- **Depends on:** TASK-092
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** Add `adr-028` to `adr.md` (Accepted by the owner on 2026-12-22), FR-022 and WI-027 to `SPEC.md` and `PLAN.md`, `LLM_API_KEY` to `.env.example`, the `.env` allowance to `CLAUDE.md`, and these tasks to this file.
+
+### TASK-094 — The suggestion claim and its shape
+
+- [ ] **Done**
+- **Work Item:** WI-027
+- **Depends on:** TASK-093
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** Test first with invented fixtures (added to `fixture_cases.py`): a `NameMatch` claim with method `ai-suggested` passes only with `aiGenerated true`, a model, a date and a reason, and fails without any of them; a suggestion needs a candidate claim for the same pair; the deterministic claims still pass unchanged. Then add the term and the shape to the ontology and shapes files.
+
+### TASK-095 — The question and the answer
+
+- [ ] **Done**
+- **Work Item:** WI-027
+- **Depends on:** TASK-094
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** Add `src/bible_ontology/disambiguate.py` with pure functions, test first with invented headings: the question holds the heading, the first lines of the Nave's entry with no verse reference, and each candidate's tag, kind and description; the answer parser accepts `{"picks": [...], "reason": ...}`, accepts an empty list, rejects a pick that is not a candidate, and rejects text that is not that JSON, each with a reason.
+
+### TASK-096 — The resumable run
+
+- [ ] **Done**
+- **Work Item:** WI-027
+- **Depends on:** TASK-095
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** Add the command `python -m bible_ontology.disambiguate [--limit N] [--dry-run] [--model NAME]`, test first with a fake transport and no network: it loads `LLM_API_KEY` from the environment or `.env` and never prints, logs or saves it (a test greps the output, the cache and the errors for the value); it saves one answer per heading, skips saved ones on a rerun, shows a bar, retries a failed call a few times and then stops with the heading named; `--dry-run` sends nothing; `--limit` stops after N headings.
+
+### TASK-097 — Write the suggestions and the report
+
+- [ ] **Done**
+- **Work Item:** WI-027
+- **Depends on:** TASK-096
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** Test first: the saved answers become `ai-suggested` claims in their own shard with a Source node that says AI-written, the model and the date, the deterministic shard is byte-identical before and after, and the shard passes every shapes file; a report lists the headings with no pick and the rejected picks with their reasons, and the counts reconcile (`adr-025`).
+
+### TASK-098 — The real run and close
+
+- [ ] **Done**
+- **Work Item:** WI-027
+- **Depends on:** TASK-097
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** The owner runs `--limit 20` and then the full run on the 599 headings (the script, not me, reads the key); I check the shard against the shapes, commit the report, record the counts and the cost in `.sdd/CHANGELOG.md`, remove this section and close the Work Item. Nothing is uploaded to Hugging Face.

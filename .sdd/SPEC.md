@@ -174,6 +174,14 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 - **Traceability:** UC-003, UC-004 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR021-01
 
+### FR-022 — AI-suggested name-match disambiguation
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN a Nave's heading matches several TIPNR names, the disambiguation script shall write each model pick as a separate name-match claim marked as AI-suggested with its model, date and reason, shall keep the deterministic claims unchanged, and shall never assert identity.
+- **Priority:** Should Have
+- **Traceability:** UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR022-01
+
 ## Acceptance criteria
 
 Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
@@ -460,6 +468,16 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
+- **AC-FR022-01:**
+
+  ```gherkin
+  SCENARIO: AI-suggested name-match disambiguation
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-027 is complete
+    THEN wHEN a Nave's heading matches several TIPNR names, the disambiguation script shall write each model pick as a separate name-match claim marked as AI-suggested with its model, date and reason, shall keep the deterministic claims unchanged, and shall never assert identity.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -483,6 +501,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-019 contains WI-024.
 - FR-020 contains WI-025.
 - FR-021 contains WI-026.
+- FR-022 contains WI-027.
 - WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
 - Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
 - Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).

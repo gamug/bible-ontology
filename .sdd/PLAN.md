@@ -288,6 +288,16 @@ Implement FR-021: The repository shall contain no secret value: the Hugging Face
 
 **Exit criteria:** AC-FR021-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
 
+### WI-027 — AI-suggested name-match disambiguation
+
+**Parent:** FR-022  
+**Depends on:** WI-017, WI-009  
+**Acceptance criteria:** AC-FR022-01
+
+Implement FR-022: WHEN a Nave's heading matches several TIPNR names, the disambiguation script shall write each model pick as a separate name-match claim marked as AI-suggested with its model, date and reason, shall keep the deterministic claims unchanged, and shall never assert identity.
+
+**Exit criteria:** AC-FR022-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.

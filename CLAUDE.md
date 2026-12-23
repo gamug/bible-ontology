@@ -13,7 +13,7 @@ The design of an open Bible knowledge graph: the OWL 2 ontology and SHACL shapes
 
 ## Rules that are easy to get wrong
 
-- Never read, print, log, or commit `.env` or any secret value. `HF_TOKEN` lives only in the local `.env` and in the CI secret store. Any upload to Hugging Face needs the owner's explicit approval.
+- Never print, log, or commit a secret value, and never commit `.env`. `HF_TOKEN` lives only in the local `.env` and in the CI secret store. Any upload to Hugging Face needs the owner's explicit approval. The owner allowed reading `.env` on 2026-12-22 so a script can load `LLM_API_KEY` for the DeepSeek disambiguation (`adr-028`): read only the variable names or let the script load the value, and never show a value in output, a log, a cache file or a commit. Anything sent to DeepSeek is only the source data `adr-028` lists.
 - Never commit raw third-party source files. Test fixtures are small invented data.
 - Commit subjects: `type(scope): imperative summary [FR-002][WI-007][TASK-017]`. Changes go through pull requests; leave the working tree on the pushed PR branch.
 - Architecture changes need an Accepted ADR in `adr.md` first. Do not write ontology Turtle or graph content until the ADRs named in the constitution's project constraints are Accepted.
