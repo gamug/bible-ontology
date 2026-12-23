@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from rdflib import RDF, Graph, Literal
+from rdflib import RDF, Graph, Literal, URIRef
 
 from bible_ontology.claims import add_place_match
 from bible_ontology.geocoding import FILES
@@ -98,20 +98,25 @@ def find_place_matches(
     return matches, items, counts
 
 
-def add_matches(matches: Iterable[PlaceMatch], source: Source, kinds: MutableMapping[str, Graph]) -> None:
-    """Add a claim for each match (kind `match`) and the TIPNR place it points at (kind `endpoint`).
+def add_end(ends: Graph, record: Record) -> URIRef:
+    """Write the TIPNR place a claim points at, with its type, `sourceTag` and `labelEn`; return its node.
 
-    The place repeats the type, `sourceTag` and `labelEn` that the TIPNR source writes, so that the shards of this
-    source are checked alone. Nothing links the two ends but the claim.
+    The place repeats what the TIPNR source writes, so that the shards of a source are checked alone. Nothing links
+    the two ends but the claim.
     """
+    target = entity_node(record)
+    for cls in entity_classes(record):
+        ends.add((target, RDF.type, cls))
+    ends.add((target, BO.sourceTag, Literal(record.tag)))
+    ends.add((target, BO.labelEn, Literal(entity_label(record))))
+    return target
+
+
+def add_matches(matches: Iterable[PlaceMatch], source: Source, kinds: MutableMapping[str, Graph]) -> None:
+    """Add a claim for each match (kind `match`) and the TIPNR place it points at (kind `endpoint`)."""
     claims, ends = (kinds.setdefault(name, Graph()) for name in ("match", "endpoint"))
     for match in track(sorted(matches, key=lambda m: m.place_id), "[1/4] place-match: write claims", "match"):
-        target = entity_node(match.record)
-        for cls in entity_classes(match.record):
-            ends.add((target, RDF.type, cls))
-        ends.add((target, BO.sourceTag, Literal(match.record.tag)))
-        ends.add((target, BO.labelEn, Literal(entity_label(match.record))))
-        add_place_match(claims, source, match.place_id, target)
+        add_place_match(claims, source, match.place_id, add_end(ends, match.record))
 
 
 def convert(paths: Mapping[str, Path], source: Source) -> Converted:
