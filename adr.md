@@ -811,3 +811,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 keeps the long silent stages the owner objected to; option 3 does not show progress.
 - **Traceability**: `FR-014`, `FR-016`; WI-019
 - **External Docs**: https://tqdm.github.io/
+
+### `adr-027`: A CI gate that validates the changed Turtle files
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-015` asks continuous integration to validate every changed ontology, shape and fixture file against the SHACL shapes. Today the shape tests run inside pytest and no step names the changed files. The fixtures are fragments joined with `base.ttl`, and what each one must report lives in a `CASES` table inside each `tests/test_shapes_*.py` module, not in the file name. The owner answered on 2026-12-22 how the gate should judge each kind of file.
+- **Decision Drivers**:
+  - **Business goal**: a pull request that breaks a Turtle file is stopped by a named CI step that lists the file and the rule
+  - **Technical constraint**: the gate runs on the files the pull request changes, as `FR-015` states; one source of truth for what a fixture must report
+  - **Quality attribute**: the gate and pytest can never disagree about a fixture
+- **Considered Options**:
+  1. Add `bible_ontology.validate_ttl`, run by a CI step: it takes the changed `.ttl` files from `git diff` against the pull request base, parses each, checks ontology files against all shapes files, checks shape files as well-formed SHACL, and judges each fixture against a shared table of expected results; move the `CASES` tables into one data module that the gate and the tests import
+  2. Always validate every `.ttl` file, ignoring the diff
+  3. Leave the checks to pytest and add a step that only parses the changed files
+- **Decision**: Adopt option 1. A fixture is run with its folder's `base.ttl` on the shapes file of that folder and its result is compared with the shared table; a changed fixture with no entry in the table fails the gate, and so does a fixture whose result differs. The tests import the same table so the two cannot drift. `--all` checks every file by hand. The step is added to the workflow after pytest, in the order fixed by `config.yaml` (`quality.ci_gate_order`). Nothing is uploaded.
+- **Consequences (Positive)**: The CI log names each changed file and the rule it broke; one table decides what a fixture must report.
+- **Consequences (Trade-offs)**: The `CASES` tables move out of the test modules; a new fixture needs its table entry in the same pull request.
+- **Mitigation**: the existing shape tests keep running against the moved tables, so no case is lost; a test counts the cases before and after the move.
+- **Rejected Options**: Option 2 is slower and goes beyond `FR-015`; option 3 would not check what each fixture must report.
+- **Traceability**: `FR-015`; WI-020
+- **External Docs**: https://www.w3.org/TR/shacl/
