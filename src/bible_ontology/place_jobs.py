@@ -16,6 +16,7 @@ identity (adr-012).
 
 import argparse
 import json
+import os
 import sys
 import time
 from collections.abc import Callable, Mapping
@@ -140,8 +141,9 @@ def _entities(
     if info.wikidata:
         try:
             return (wikidata.entity(info.wikidata, folder, transport=transport, sleep=sleep),)
-        except wikidata.WikidataError:
-            pass  # the identifier is not found or refused: the search by name is the only way left
+        except wikidata.WikidataRefused:
+            pass  # the identifier is missing or refused: the search by name is the only way left
+        # any other failure (the network, a full disk) is not caught: the run stops and can be resumed
     return wikidata.search(info.name, folder, transport=transport, sleep=sleep)
 
 
@@ -199,10 +201,26 @@ def saved_path(folder: Path, place_id: str) -> Path:
     return d.saved_path(folder, place_id)
 
 
+def _write(path: Path, data: object) -> None:
+    """Write JSON through a temporary file and replace, so a stop never leaves half a file."""
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _is_saved(path: Path) -> bool:
+    """A saved answer that is readable; a damaged file counts as not saved, so the place is asked again."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and "place" in data and ("picks" in data or "rejected" in data)
+
+
 def _unsaved(plan: Plan, folder: Path) -> tuple[list[str], int]:
     todo = []
     for place_id in [*sorted(plan.group_a), *sorted(plan.group_b)]:
-        if not saved_path(folder, place_id).is_file():
+        if not _is_saved(saved_path(folder, place_id)):
             todo.append(place_id)
     return todo, len(plan.group_a) + len(plan.group_b) - len(todo)
 
@@ -226,42 +244,47 @@ def run(
     counts = {"asked": 0, "reused": reused, "rejected": 0, "no candidate": 0}
     none: dict[str, str] = {}
     listed = base / NO_CANDIDATE
-    if listed.is_file():
+    try:
         none = {e["place"]: e["name"] for e in json.loads(listed.read_text(encoding="utf-8"))}
-    for place_id in track(todo, "[1/1] disambiguate places", "place"):
-        if limit is not None and counts["asked"] >= limit:
-            break
-        job = job_for(plan, place_id, wikidata_folder or WIKIDATA_FOLDER, wikidata_transport or wikidata.fetch, sleep)
-        if job is None:
-            none[place_id] = plan.infos[place_id].name
-            counts["no candidate"] += 1
-            continue
-        messages = question(job)
-        for _ in range(d.REASKS + 1):
-            text = d._call(messages, job.info.name, transport, model, key, sleep)
-            try:
-                answer, refused = d.parse_answer(text, frozenset(job.tags)), None
+    except (OSError, ValueError, KeyError, TypeError):
+        pass  # no list yet, or a damaged one: it is built again from the places that still have no candidate
+    try:
+        for place_id in track(todo, "[1/1] disambiguate places", "place"):
+            if limit is not None and counts["asked"] >= limit:
                 break
-            except d.AnswerError as error:
-                answer, refused = None, str(error)
-        saved: dict[str, object] = {
-            "heading": job.info.name,
-            "place": place_id,
-            "model": model,
-            "date": _date.today().isoformat(),
-            "tags": dict(job.tags),
-            "raw": text,
-        }
-        if answer is None:
-            saved["rejected"] = refused
-            counts["rejected"] += 1
-        else:
-            saved.update(picks=list(answer.picks), reason=answer.reason)
-        saved_path(folder, place_id).write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
-        counts["asked"] += 1
-    if none:
-        entries = [{"place": p, "name": n} for p, n in sorted(none.items())]
-        listed.write_text(json.dumps(entries, ensure_ascii=False, indent=1), encoding="utf-8")
+            job = job_for(
+                plan, place_id, wikidata_folder or WIKIDATA_FOLDER, wikidata_transport or wikidata.fetch, sleep
+            )
+            if job is None:
+                none[place_id] = plan.infos[place_id].name
+                counts["no candidate"] += 1
+                continue
+            messages = question(job)
+            for _ in range(d.REASKS + 1):
+                text = d._call(messages, job.info.name, transport, model, key, sleep)
+                try:
+                    answer, refused = d.parse_answer(text, frozenset(job.tags)), None
+                    break
+                except d.AnswerError as error:
+                    answer, refused = None, str(error)
+            saved: dict[str, object] = {
+                "heading": job.info.name,
+                "place": place_id,
+                "model": model,
+                "date": _date.today().isoformat(),
+                "tags": dict(job.tags),
+                "raw": text,
+            }
+            if answer is None:
+                saved["rejected"] = refused
+                counts["rejected"] += 1
+            else:
+                saved.update(picks=list(answer.picks), reason=answer.reason)
+            _write(saved_path(folder, place_id), saved)
+            counts["asked"] += 1
+    finally:  # the list is kept also when the run stops on an error, so that no place is lost from it
+        if none:
+            _write(listed, [{"place": p, "name": n} for p, n in sorted(none.items())])
     return counts
 
 

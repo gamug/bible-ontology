@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
 import urllib.error
@@ -77,8 +78,11 @@ ENTITIES = {
     "Q555": ("Zion", "hill in Jerusalem", ["Sion"]),
     "Q1": ("Nothing", "a thing", []),
     "Q2": ("Zion Hill", "ridge in Jerusalem", ["Zion"]),
+    "Q3": ("Zion Again", "the same ridge", ["Zion"]),
+    "Q5": ("Zion", "a hill", []),
+    "Q6": ("Hebron", "a town", []),
 }
-SEARCHES = {"Ziyon": ["Q1", "Q2"], "Atlantis": []}
+SEARCHES = {"Ziyon": ["Q1", "Q2"], "Atlantis": [], "Dup": ["Q2", "Q3"], "Order": ["Q5", "Q6"]}
 
 
 class FakeWikidata:
@@ -144,6 +148,11 @@ class Base(unittest.TestCase):
             sleep=lambda _: None,
             **kwargs,
         )
+
+    def only(self, *places):
+        """Replace the geocoded places of the fixture."""
+        path = self.root / "sources" / "place-match" / "ancient.jsonl"
+        path.write_text("".join(places), encoding="utf-8", newline="")
 
     def prompt(self, deepseek, index=0):
         return deepseek.calls[index][0][1]["content"]
@@ -227,6 +236,7 @@ class PlaceTest(Base):
         self.assertEqual(saved["heading"], "Salem")
         self.assertEqual(saved["tags"], {"c1": "Salem@Gen.14.18", "c2": "Salem@Psa.76.2"})
         self.assertEqual((saved["picks"], saved["model"]), (["c1", "c2"], d.MODEL))
+        self.assertEqual(saved["raw"], '{"picks": ["c1", "c2"], "reason": "both"}')
         self.assertTrue({"date", "raw", "reason"} <= set(saved))
         self.assertEqual(list((self.out / d.MODEL).glob("*.json")), [self.out / d.MODEL / "places-no-candidate.json"])
 
@@ -284,6 +294,90 @@ class PlaceTest(Base):
         fake = FakeDeepseek()
         self.run_places(fake, Gone())
         self.assertEqual(len(fake.calls), 2)  # Mount Sion has no hit for its name, so only the others are asked
+
+    def test_saves_are_atomic_and_leave_no_temporary_file(self):
+        with mock.patch.object(pj.os, "replace", wraps=os.replace) as replace:
+            self.run_places(FakeDeepseek())
+        targets = {Path(c.args[1]).name for c in replace.call_args_list if self.out in Path(c.args[1]).parents}
+        self.assertIn(pj.NO_CANDIDATE, targets)
+        self.assertEqual(len(targets), 4)
+        self.assertEqual(list(self.out.rglob("*.tmp")), [])
+
+    def test_an_unparsable_saved_answer_is_asked_again(self):
+        self.run_places(FakeDeepseek(), limit=1)
+        path = pj.saved_path(self.out / d.MODEL / "places", "zq81xz")
+        path.write_text('{"heading": "Sal', encoding="utf-8")
+        fake = FakeDeepseek()
+        counts = self.run_places(fake, limit=1)
+        self.assertEqual((counts["asked"], counts["reused"]), (1, 0))
+        self.assertIn("picks", json.loads(path.read_text(encoding="utf-8")))
+
+    def test_the_no_candidate_list_is_written_when_the_run_stops(self):
+        self.only(PLACES[0], geocoded("a-id", "Lost"), PLACES[1])
+        error = urllib.error.URLError("down")
+        with self.assertRaises(d.RunError):
+            self.run_places(FakeDeepseek('{"picks": [], "reason": "none"}', error, error, error))
+        listed = json.loads((self.out / d.MODEL / pj.NO_CANDIDATE).read_text(encoding="utf-8"))
+        self.assertEqual(listed, [{"place": "a-id", "name": "Lost"}])
+
+    def test_a_failed_entity_call_stops_the_run_and_does_not_search(self):
+        class Down(FakeWikidata):
+            def __call__(self, url):
+                if "wbgetentities" in url and "Q555" in url:
+                    raise urllib.error.URLError("down")
+                return super().__call__(url)
+
+        wikidata = Down()
+        with self.assertRaises(d.RunError):
+            self.run_places(FakeDeepseek(), wikidata)
+        self.assertFalse(any("wbsearchentities" in u for u in wikidata.calls))
+
+    def test_a_refused_entity_falls_back_to_the_search(self):
+        class Refused(FakeWikidata):
+            def __call__(self, url):
+                if "wbgetentities" in url and "Q555" in url:
+                    raise urllib.error.HTTPError(url, 404, "no", None, None)  # type: ignore[arg-type]
+                return super().__call__(url)
+
+        wikidata = Refused()
+        self.run_places(FakeDeepseek(), wikidata)
+        self.assertTrue(any("wbsearchentities" in u and "Mount+Sion" in u for u in wikidata.calls))
+
+    def test_a_candidate_is_sent_with_at_most_ten_verses(self):
+        many = "; ".join(f"Gen.2.{n}" for n in range(1, 13))
+        folder = self.root / "sources" / "place-match"
+        (folder / "tipnr.txt").write_text(
+            document(*RECORDS, tipnr_place("Zion@Gen.99.9=H9011", "Another", many)), encoding="utf-8", newline=""
+        )
+        fake = FakeDeepseek()
+        self.run_places(fake)
+        line = next(
+            line for i in range(len(fake.calls)) for line in self.prompt(fake, i).splitlines() if "Gen.2.1," in line
+        )
+        self.assertTrue(line.endswith(", ".join(f"Gen.2.{n}" for n in range(1, 11))))
+
+    def test_an_unlisted_pick_inside_the_numbered_range_is_rejected(self):
+        bad = '{"picks": ["c3"], "reason": "x"}'
+        counts = self.run_places(FakeDeepseek(bad, bad, bad), limit=1)
+        self.assertEqual(counts["rejected"], 1)
+
+    def test_an_entity_that_gives_no_new_candidate_is_not_shown(self):
+        self.only(geocoded("d-id", "Dup"))
+        fake = FakeDeepseek()
+        self.run_places(fake)
+        self.assertIn("Wikidata: Zion Hill - ridge in Jerusalem\n", self.prompt(fake))
+        self.assertNotIn("Zion Again", self.prompt(fake))
+
+    def test_candidates_are_in_tag_order_whatever_the_order_of_the_entities(self):
+        self.only(geocoded("d-id", "Order"))
+        fake = FakeDeepseek()
+        self.run_places(fake)
+        lines = [line for line in self.prompt(fake).splitlines() if line.startswith("c")]
+        self.assertEqual([line.split(",")[0] for line in lines], ["c1: Hebron", "c2: Zion"])
+        self.assertEqual(
+            json.loads(pj.saved_path(self.out / d.MODEL / "places", "d-id").read_text(encoding="utf-8"))["tags"],
+            {"c1": "Hebron@Gen.23.2", "c2": "Zion@2Sa.5.7"},
+        )
 
 
 class MainTest(Base):

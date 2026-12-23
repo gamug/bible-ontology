@@ -40,6 +40,10 @@ class WikidataError(RuntimeError):
     """A lookup failed; the message names the identifier or the place name."""
 
 
+class WikidataRefused(WikidataError):
+    """Wikidata refused the call (a 4xx reply other than 429) or has no such entity: retrying will not help."""
+
+
 @dataclass(frozen=True)
 class Entity:
     id: str
@@ -106,7 +110,7 @@ def _get(url: str, what: str, folder: Path, transport: Transport, sleep: Callabl
         ) as error:
             last = str(error)
             if isinstance(error, urllib.error.HTTPError) and 400 <= error.code < 500 and error.code != 429:
-                raise WikidataError(f"{what}: the call was refused ({last}); it is not retried") from error
+                raise WikidataRefused(f"{what}: the call was refused ({last}); it is not retried") from error
             if attempt + 1 < RETRIES:
                 sleep(_wait(error, attempt))
             continue
@@ -163,7 +167,7 @@ def entity(
     """The English label, description and aliases of one Wikidata identifier."""
     got = _entities([qid], qid, folder, transport, sleep)
     if qid not in got:
-        raise WikidataError(f"{qid}: Wikidata has no such entity")
+        raise WikidataRefused(f"{qid}: Wikidata has no such entity")
     return got[qid]
 
 
