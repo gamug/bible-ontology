@@ -304,6 +304,15 @@ class RetryTest(Base):
                     self.entity(fake)
                 self.assertEqual(len(fake.urls), 1)
 
+    def test_an_error_value_that_is_not_an_object_is_retried_and_ends_as_a_plain_error(self):
+        for value in ("text", []):
+            with self.subTest(value=value):
+                fake = Fake(*[json.dumps({"error": value})] * 3)
+                with self.assertRaises(w.WikidataError) as caught:
+                    self.entity(fake)
+                self.assertNotIsInstance(caught.exception, w.WikidataRefused)
+                self.assertEqual(len(fake.urls), 3)
+
     def test_the_permanent_codes_are_the_invalid_request_ones(self):
         self.assertEqual(
             w.PERMANENT,

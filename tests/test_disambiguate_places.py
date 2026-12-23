@@ -343,7 +343,9 @@ class PlaceTest(Base):
             self.run_places(FakeDeepseek(), Busy())
         self.assertIn("cirrussearch-too-busy-error", str(caught.exception))
         self.assertNotIn("not retried", str(caught.exception))
-        for saved in self.wd.glob("*.json"):  # an error reply is never saved, so the retry asks again
+        files = list(self.wd.glob("*.json"))
+        self.assertTrue(files)  # the replies before the busy one are saved, so the check below is not vacuous
+        for saved in files:  # an error reply is never saved, so the retry asks again
             self.assertNotIn("error", json.loads(saved.read_text(encoding="utf-8")))
 
     def test_a_refused_entity_falls_back_to_the_search(self):
