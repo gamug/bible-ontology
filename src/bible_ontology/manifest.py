@@ -1,8 +1,10 @@
 """The release manifest (adr-034): the records of sources.toml, the shards and the accepted risks."""
 
+import argparse
 import json
 import os
 import re
+import sys
 import tomllib
 from hashlib import sha256
 from pathlib import Path
@@ -176,5 +178,114 @@ def dataset_metadata(path=None, keys=None) -> dict:
 
 
 def revision_is_unset(manifest: dict) -> bool:
-    """True while the manifest's `datasetRevision` is null; TASK-114's check reports it."""
+    """True while the manifest's `datasetRevision` is null or missing; WI-025's release check refuses it."""
     return manifest.get("datasetRevision") is None
+
+
+RELEASES = Path(__file__).resolve().parents[2] / "releases"
+_TAG = re.compile(r"[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?")
+
+
+def _tag(tag: str) -> str:
+    """A tag becomes a file name, so it is letters, digits, `.`, `_` and `-`, and does not start or end with a dot."""
+    if not isinstance(tag, str) or not _TAG.fullmatch(tag):
+        raise ManifestError(f"tag {tag!r}: a tag is letters, digits, . _ - only, and does not start or end with a dot")
+    return tag
+
+
+def build_manifest(tag, build, *, pins=None, metadata=None) -> dict:
+    """Join the source records, the shard records and the metadata into one manifest (adr-034)."""
+    tag = _tag(tag)
+    pins = load_pins() if pins is None else pins
+    shards = shard_records(build, list(pins))
+    totals = dict.fromkeys(pins, 0)
+    for shard in shards:
+        totals[shard["path"].split("/", 1)[0]] += shard["triples"]
+    sources = [{**record, "triples": totals[record["key"]]} for record in source_records(pins)]
+    return {
+        "tag": tag,
+        **dataset_metadata(metadata, list(pins)),
+        "datasetRevision": DATASET_REVISION,
+        "risks": risk_records(metadata, list(pins)),
+        "sources": sources,
+        "shards": shards,
+        "totalTriples": sum(totals.values()),
+    }
+
+
+def check(manifest: dict, build=None, *, pins=None) -> None:
+    """Raise ManifestError on the first rule broken. Without `build`, the shard hashes are not compared to files."""
+    pins = load_pins() if pins is None else pins
+    if "datasetRevision" not in manifest:
+        raise ManifestError("the manifest has no datasetRevision key (a null value is allowed, a missing key is not)")
+    records = {s.get("key"): s for s in manifest.get("sources", [])}
+    for key in sorted(pins):
+        record = records.get(key)
+        if record is None:
+            raise ManifestError(f"{key}: the source of sources.toml is missing from the manifest")
+        for field in ("licence", "attribution"):
+            value = record.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ManifestError(f"{key}: the source has no {field}")
+    sums = dict.fromkeys(records, 0)
+    for shard in manifest.get("shards", []):
+        path = shard.get("path", "")
+        source = path.split("/", 1)[0]
+        if source not in sums:
+            raise ManifestError(f"{path}: the shard belongs to no source of the manifest")
+        if not isinstance(shard.get("triples"), int):
+            raise ManifestError(f"{path}: the shard has no triple count")
+        sums[source] += shard["triples"]
+        if build is not None:
+            try:
+                actual = sha256((Path(build) / path).read_bytes()).hexdigest()
+            except OSError as error:
+                raise ManifestError(f"{path}: the shard file cannot be read ({error})") from None
+            if actual != shard.get("sha256"):
+                raise ManifestError(f"{path}: the hash does not match the file")
+    for key, record in records.items():
+        if record.get("triples") != sums[key]:
+            raise ManifestError(
+                f"{key}: the triple count {record.get('triples')} is not the sum of its shards, {sums[key]}"
+            )
+    if manifest.get("totalTriples") != sum(sums.values()):
+        raise ManifestError(
+            f"the total {manifest.get('totalTriples')} is not the sum of the shards, {sum(sums.values())}"
+        )
+
+
+def write_manifest(tag, build, out, *, pins=None, metadata=None) -> Path:
+    """Build, check and write `<out>/<tag>.json`: a temporary file renamed at the end, so a stop leaves no half file."""
+    tag = _tag(tag)
+    pins = load_pins() if pins is None else pins
+    data = build_manifest(tag, build, pins=pins, metadata=metadata)
+    check(data, build, pins=pins)
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"{tag}.json"
+    temp = out / f".{tag}.json.tmp"
+    temp.write_text(
+        json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
+    os.replace(temp, path)
+    return path
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="bible_ontology.manifest", description="Write the release manifest.")
+    parser.add_argument("--tag", required=True, help="the release tag; it becomes <out>/<tag>.json")
+    parser.add_argument("--build", default="build", help="the build folder of finished shards")
+    parser.add_argument("--out", default=str(RELEASES), help="the folder the manifest is written to")
+    args = parser.parse_args(argv)
+    progress.enable(True)
+    try:
+        path = write_manifest(args.tag, Path(args.build), Path(args.out))
+    except ManifestError as error:
+        print(f"manifest: {error}", file=sys.stderr)
+        return 1
+    print(f"manifest: wrote {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
