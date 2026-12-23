@@ -306,7 +306,8 @@ class RetryTest(Base):
 
     def test_the_permanent_codes_are_the_invalid_request_ones(self):
         self.assertEqual(
-            w.PERMANENT, {"invalid-id", "no-such-entity", "badvalue", "param-missing", "unknown_action", "badid"}
+            w.PERMANENT,
+            {"invalid-id", "no-such-entity", "badvalue", "param-missing", "unknown_action", "badid", "missingparam"},
         )
 
     def http_error(self, code, retry_after=None):

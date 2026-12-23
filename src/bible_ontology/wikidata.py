@@ -34,7 +34,9 @@ SEARCH_LIMIT = 5
 MAX_WAIT = 30.0
 # API error codes that say the request itself is wrong: asking again gives the same answer. Every other code (a busy
 # search backend, maxlag, a rate limit, a code never seen) is treated as transient and retried.
-PERMANENT = frozenset({"invalid-id", "no-such-entity", "badvalue", "param-missing", "unknown_action", "badid"})
+PERMANENT = frozenset(
+    {"invalid-id", "no-such-entity", "badvalue", "param-missing", "unknown_action", "badid", "missingparam"}
+)
 
 Transport = Callable[[str], str]
 
