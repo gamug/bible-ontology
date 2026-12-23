@@ -40,7 +40,7 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 
 ### TASK-091 — The validation command
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-020
 - **Depends on:** TASK-090
 - **Acceptance criteria:** AC-FR015-01
