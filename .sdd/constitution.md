@@ -15,8 +15,6 @@ Governing principles for **bible-ontology** under a specification-driven develop
 - The configured runtime, language version, and package manager are locked. Lockfiles must be versioned and enforced by CI for every dependency installation or build.
 - **Service type**: Ontology and graph-content tooling repository (Turtle ontology, SHACL shapes, Python conversion and publishing scripts). Excluded components: 
   - graph database 
-  - vector store 
-  - SQLite build and index-builder 
   - Android application 
   - Bible text of any version 
   - raw third-party source files 
@@ -183,7 +181,7 @@ This constitution supersedes ad-hoc convention when the two conflict.
 - Reviewers cite the conflicting section when rejecting non-compliant work.
 - The rendered constitution records its version, effective date, and governance status from the approved project configuration.
 
-**Version**: 1.1.2  
+**Version**: 1.2.0  
 **Ratified**: 2026-12-21  
 **Last Amended**: 2026-12-23  
 
