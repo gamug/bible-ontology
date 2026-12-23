@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Built from pieces so that this file does not match its own patterns.
 HF_SHAPE = re.compile("hf" + "_" + "[A-Za-z0-9]{30,}")
 SK_SHAPE = re.compile("sk" + "-" + "[A-Za-z0-9]{20,}")
-KEY_LINE = re.compile(r"^\s*(?:export\s+)?(HF_TOKEN|LLM_API_KEY)\s*[:=]\s*(.*)$", re.MULTILINE)
+KEY_LINE = re.compile(r"^\s*(?:export\s+)?(HF_TOKEN|LLM_API_KEY)[ \t]*[:=][ \t]*(.*)$", re.MULTILINE)
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -55,26 +55,39 @@ def test_cache_folders_are_ignored(folder):
     assert is_ignored(folder), f"{folder} is not ignored by Git"
 
 
+def placeholder_problems(text: str) -> list[str]:
+    """Names in .env.example text whose value is not a placeholder, plus a note if a name is missing."""
+    values = {name: value.strip().strip("\"'") for name, value in KEY_LINE.findall(text)}
+    problems = [] if set(values) == {"HF_TOKEN", "LLM_API_KEY"} else ["names"]
+    for name, value in values.items():
+        placeholder = value == "" or any(word in value.lower() for word in ("your", "placeholder", "<"))
+        if not placeholder or has_token_shape(value):
+            problems.append(name)
+    return problems
+
+
+def token_offenders(root: Path, names: list[str]) -> list[str]:
+    """Files among names (relative to root) that are UTF-8 text with a token shape."""
+    offenders = []
+    for name in names:
+        try:
+            text = (root / name).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if has_token_shape(text):
+            offenders.append(name)
+    return offenders
+
+
 def test_env_example_has_only_placeholders():
     assert ".env.example" in tracked()
     text = read_text(".env.example")
     assert text is not None
-    values = {name: value.strip().strip("\"'") for name, value in KEY_LINE.findall(text)}
-    assert set(values) == {"HF_TOKEN", "LLM_API_KEY"}, ".env.example must name HF_TOKEN and LLM_API_KEY"
-    for name, value in values.items():
-        placeholder = value == "" or any(word in value.lower() for word in ("your", "placeholder", "<"))
-        assert placeholder, f".env.example: {name} has a value that is not a placeholder"
-        assert not has_token_shape(value), f".env.example: {name} looks like a real key"
+    assert placeholder_problems(text) == [], "`.env.example` must name HF_TOKEN and LLM_API_KEY with placeholders only"
 
 
 def test_no_tracked_file_holds_a_token():
-    offenders = []
-    for name in tracked():
-        text = read_text(name)
-        if text is None:
-            continue
-        if has_token_shape(text):
-            offenders.append(name)
+    offenders = token_offenders(ROOT, tracked())
     assert not offenders, f"token-shaped text in: {', '.join(offenders)}"
 
 
@@ -125,3 +138,19 @@ def test_workflow_check_flags_a_literal_value(text):
 @pytest.mark.parametrize("text", ["HF_TOKEN: ${{ secrets.HF_TOKEN }}", "HF_TOKEN: ${{secrets.HF_TOKEN}}"])
 def test_workflow_check_allows_reading_the_secret(text):
     assert not LITERAL_HF_TOKEN.search(text)
+
+
+def test_placeholder_rule_accepts_placeholders_and_rejects_values():
+    ok = "HF_TOKEN=\nLLM_API_KEY=your-key-here\n"
+    assert placeholder_problems(ok) == []
+    assert placeholder_problems("HF_TOKEN=abc123\nLLM_API_KEY=\n") == ["HF_TOKEN"]
+    assert placeholder_problems(f"HF_TOKEN={FAKE_HF}\nLLM_API_KEY=\n") == ["HF_TOKEN"]
+    assert placeholder_problems("HF_TOKEN=\n") == ["names"]
+
+
+def test_scan_finds_a_planted_token_and_skips_binary_files(tmp_path):
+    (tmp_path / "clean.txt").write_text("nothing here", encoding="utf-8")
+    (tmp_path / "bad.txt").write_text(f"key {FAKE_HF}", encoding="utf-8")
+    (tmp_path / "blob.bin").write_bytes(b"\xff\xfe" + FAKE_HF.encode())
+    names = ["clean.txt", "bad.txt", "blob.bin", "missing.txt"]
+    assert token_offenders(tmp_path, names) == ["bad.txt"]
