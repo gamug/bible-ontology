@@ -6,7 +6,6 @@ import os
 import sys
 from pathlib import Path
 
-from bible_ontology import progress
 from bible_ontology.manifest import ManifestError, shard_records
 from bible_ontology.pins import load_pins
 
@@ -82,7 +81,8 @@ def render(rows: list[dict], date: str) -> str:
         "- A source with no finished build (no `build/<source>.done`) is `not built`, never zero, and is left out of the total.",
         (
             "- The AI-written part is the shards made from the answers of the model (`name-match-ai`, `place-match-ai` "
-            "and the TIPNR descriptions), as the release manifest marks them (ADR-034)."
+            "and the TIPNR `description` shards), as the release manifest marks them (ADR-034). "
+            "A source with no such shard in the build shows 0, so 0 means none built yet, not none planned."
         ),
         "- Triples are counted by rdflib, one count per shard, kept in `build/<source>.triples.json`.",
         "",
@@ -132,7 +132,6 @@ def main(argv=None, keys=None) -> int:
     if not build.is_dir():
         print(f"dataset_size: {build} is not a folder", file=sys.stderr)
         return 1
-    progress.enable(True)
     try:
         rows = measure(build, keys)
     except ManifestError as error:

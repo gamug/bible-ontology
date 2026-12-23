@@ -1,5 +1,6 @@
 """TASK-119: the size table of the ontology and triples dataset, on invented shards (WI-031)."""
 
+import json
 import os
 import subprocess
 import sys
@@ -74,8 +75,11 @@ class MeasureTest(Base):
 
     def test_a_second_run_reuses_the_cache(self):
         self.rows()
-        self.assertTrue((self.build / "alpha.triples.json").is_file())
-        self.assertEqual(self.rows(), self.rows())
+        side = self.build / "alpha.triples.json"
+        data = json.loads(side.read_text(encoding="utf-8"))
+        data["name-0001.ttl"]["triples"] = 999  # the entry is current (same SHA-256), so it must be reused
+        side.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self.rows()["alpha"]["triples"], 999 + 3)
 
 
 class RenderTest(Base):
@@ -100,7 +104,7 @@ class RenderTest(Base):
         self.assertIn("2026-12-23", text)
         self.assertIn("3 of 4", text)
 
-    def test_the_text_is_not_hard_wrapped_and_says_ADR_in_capitals(self):
+    def test_the_text_says_ADR_in_capitals_and_keeps_each_paragraph_on_one_line(self):
         for line in self.render().splitlines():
             self.assertNotRegex(line, r"\badr-\d")
 
