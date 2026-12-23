@@ -1,0 +1,9 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:PlaceMatch ;
+    bo:geocodedPlaceId "a0009b3" ;
+    bo:method "name-match", "alias" ;
+    bo:ambiguous false ;
+    bo:candidateCount 1 ;
+    bo:placeMatchTarget ex:place .

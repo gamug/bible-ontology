@@ -15,6 +15,7 @@ APPROVED: dict[URIRef, str] = {
         "descentKind": "the source's qualifier of a descent marker",
         "unresolvedTarget": "the raw text of a see-also target that matches no topic",
         "method": "how a name match was made",
+        "geocodedPlaceId": "the OpenBible place id of a geocoded place in a place match (adr-030)",
         "subjectNumbering": "the numbering tradition of an alignment end, one of four words (adr-024)",
         "objectNumbering": "the numbering tradition of an alignment end, one of four words (adr-024)",
         "sourceTag": "the source's stable tag of a record",

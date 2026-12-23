@@ -210,6 +210,75 @@ def add_suggested_match(
     return claim
 
 
+def _place_match_triples(source: Source, place_id: str, target: URIRef, method: str, count: int) -> tuple[URIRef, set]:
+    if not isinstance(place_id, str) or not place_id.strip():
+        raise ClaimError(f"a place match names the geocoded place by its id, got {place_id!r}")
+    if not isinstance(target, URIRef):
+        raise ClaimError(f"a place match points at a TIPNR place IRI, got {target!r}")
+    claim = _claim_iri(source, BO.placeMatchTarget, URIRef(f"{BASE}id/geocoded-place/{place_id}"), str(target))
+    return claim, {
+        (claim, RDF.type, BO.PlaceMatch),
+        (claim, BO.geocodedPlaceId, Literal(place_id)),
+        (claim, BO.placeMatchTarget, target),
+        (claim, BO.source, source_iri(source)),
+        (claim, BO.method, Literal(method)),
+        (claim, BO.ambiguous, Literal(count > 1)),
+        (claim, BO.candidateCount, Literal(count)),
+        (claim, BO.noVerseInSource, Literal(True)),
+    }
+
+
+def _write_place_match(graph: Graph, claim: URIRef, triples: set, place_id: str, target: URIRef) -> URIRef:
+    recorded = set(graph.triples((claim, None, None)))
+    if recorded and recorded != triples:
+        raise ClaimError(f"the match of geocoded place {place_id} to {target} is stated twice, differently")
+    for triple in triples:
+        graph.add(triple)
+    return claim
+
+
+def add_place_match(graph: Graph, source: Source, geocoded_place_id: str, target: URIRef) -> URIRef:
+    """Add a `PlaceMatch` claim from a geocoded place to the one TIPNR place of the same name (adr-030).
+
+    The geocoded place is named by its OpenBible id, a literal, so the claim has no subject node. A match is no
+    shortcut and no identity: there is no triple between the two ends, only the claim. It has method `name-match`,
+    one candidate, and the source gives no verse for it.
+    """
+    claim, triples = _place_match_triples(source, geocoded_place_id, target, "name-match", 1)
+    return _write_place_match(graph, claim, triples, geocoded_place_id, target)
+
+
+def add_suggested_place_match(
+    graph: Graph,
+    source: Source,
+    geocoded_place_id: str,
+    target: URIRef,
+    *,
+    candidate_count: int,
+    model: str,
+    date: str,
+    reason: str,
+) -> URIRef:
+    """Add the claim that a language model suggests a geocoded place may be a TIPNR place (adr-030); never identity.
+
+    It is a `PlaceMatch` with method `ai-suggested`, marked AI-generated, with the model, the date and the model's
+    reason. The place had several candidates, so it is ambiguous.
+    """
+    if type(candidate_count) is not int or candidate_count < 2:
+        raise ClaimError(f"a suggestion is for a place with 2 or more candidates, got {candidate_count!r}")
+    for name, value in (("model", model), ("date", date), ("reason", reason)):
+        if not isinstance(value, str) or not value.strip():
+            raise ClaimError(f"a suggestion has a non-blank {name}, got {value!r}")
+    claim, triples = _place_match_triples(source, geocoded_place_id, target, SUGGESTED, candidate_count)
+    triples |= {
+        (claim, BO.aiGenerated, Literal(True)),
+        (claim, BO.aiModel, Literal(model)),
+        (claim, BO.generatedOn, Literal(date)),
+        (claim, BO.aiReason, Literal(reason)),
+    }
+    return _write_place_match(graph, claim, triples, geocoded_place_id, target)
+
+
 def add_alignment(graph: Graph, source: Source, english: URIRef, other: URIRef, *, object_numbering: str) -> URIRef:
     """Add the claim that `other`, numbered in a tradition, is the text of the English-numbered `english` (adr-024).
 

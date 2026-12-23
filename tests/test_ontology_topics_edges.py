@@ -13,7 +13,7 @@ STRING, BOOLEAN, INTEGER = (URIRef(XSD + n) for n in ("string", "boolean", "inte
 ENTITY = {"Person", "Group", "Place", "OtherName"}
 FILES = ("core", "provenance", "passage", "entities", "topics", "edges")
 
-CLASSES = {"Topic", "SearchTopic", "NameMatch"}
+CLASSES = {"Topic", "SearchTopic", "NameMatch", "PlaceMatch"}
 # object property -> (domain, range, inverse or None, symmetric)
 OBJECT_PROPERTIES = {
     "parentTopic": ({"Topic"}, {"Topic"}, "hasSubtopic", False),
@@ -30,13 +30,15 @@ OBJECT_PROPERTIES = {
     "memberOfTribe": ({"Person"}, {"Group"}, None, False),
     "hasLocation": ({"Place"}, {"Location"}, None, False),
     "nameMatchTarget": ({"NameMatch"}, ENTITY, None, False),
+    "placeMatchTarget": ({"PlaceMatch"}, {"Place"}, None, False),
     "crossReference": ({"Passage"}, {"Passage"}, None, False),
 }
 DATATYPE_PROPERTIES = {
-    "depth": ("Topic", INTEGER),
-    "method": ("NameMatch", STRING),
-    "ambiguous": ("NameMatch", BOOLEAN),
-    "candidateCount": ("NameMatch", INTEGER),
+    "depth": ({"Topic"}, INTEGER),
+    "method": ({"NameMatch", "PlaceMatch"}, STRING),
+    "ambiguous": ({"NameMatch", "PlaceMatch"}, BOOLEAN),
+    "candidateCount": ({"NameMatch", "PlaceMatch"}, INTEGER),
+    "geocodedPlaceId": ({"PlaceMatch"}, STRING),
 }
 ANNOTATIONS = {"chainable", "suggestedMaxDepth"}
 CHAINABLE = {
@@ -79,6 +81,7 @@ class OntologyTopicsEdgesTest(unittest.TestCase):
     def test_declares_the_classes_and_the_match_subclass(self):
         self.assertTrue(CLASSES <= declared(self.graph, OWL.Class))
         self.assertIn((BO.NameMatch, RDFS.subClassOf, BO.Claim), self.graph)
+        self.assertIn((BO.PlaceMatch, RDFS.subClassOf, BO.Claim), self.graph)
 
     def test_declares_properties_and_annotations(self):
         self.assertTrue(set(OBJECT_PROPERTIES) <= declared(self.graph, OWL.ObjectProperty))
@@ -104,7 +107,7 @@ class OntologyTopicsEdgesTest(unittest.TestCase):
     def test_datatype_property_domains_ranges_and_functional(self):
         for term, (domain, rng) in DATATYPE_PROPERTIES.items():
             with self.subTest(term=term):
-                self.assertEqual(self.graph.value(BO[term], RDFS.domain), BO[domain])
+                self.assertEqual(classes_of(self.graph, self.graph.value(BO[term], RDFS.domain)), domain)
                 self.assertEqual(self.graph.value(BO[term], RDFS.range), rng)
                 self.assertIn((BO[term], RDF.type, OWL.FunctionalProperty), self.graph)
 

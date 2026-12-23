@@ -137,7 +137,7 @@ bo:tipnrTag a owl:DatatypeProperty ;
 bo:aiGenerated a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "AI generated"@en ;
     rdfs:comment "Always true. Marks the description as written by an AI model (adr-013)."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:AiDescription bo:NameMatch ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:AiDescription bo:NameMatch bo:PlaceMatch ) ] ;
     rdfs:range xsd:boolean .
 
 bo:aiField a owl:DatatypeProperty, owl:FunctionalProperty ;
@@ -149,13 +149,13 @@ bo:aiField a owl:DatatypeProperty, owl:FunctionalProperty ;
 bo:aiModel a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "AI model"@en ;
     rdfs:comment "The model named by the source header, or unknown when the source does not say (adr-013)."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:AiDescription bo:NameMatch ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:AiDescription bo:NameMatch bo:PlaceMatch ) ] ;
     rdfs:range xsd:string .
 
 bo:generatedOn a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "generated on"@en ;
     rdfs:comment "The generation date named by the source header, kept as text, or unknown when the source does not say (adr-013)."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:AiDescription bo:NameMatch ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:AiDescription bo:NameMatch bo:PlaceMatch ) ] ;
     rdfs:range xsd:string .
 
 bo:descriptionText a owl:DatatypeProperty, owl:FunctionalProperty ;
