@@ -333,3 +333,24 @@ Implement FR-023: WHEN a geocoded place has no TIPNR place by exact tag, the pla
 Implement FR-023: WHEN a geocoded place has several same-name TIPNR places, or none, the place-match script shall write each model pick as a separate place-match claim marked as AI-suggested with its model, date and reason, and shall take the candidates for a place with no same-name place from Wikidata aliases.
 
 **Exit criteria:** AC-FR023-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+
+### WI-031 — Size estimate of the Hugging Face datasets
+
+**Parent:** FR-024  
+**Depends on:** WI-023  
+**Acceptance criteria:** AC-FR024-01
+
+Implement FR-024: estimate the size of the ontology and triples dataset from the real build (shards, bytes and triples per source, as the manifest of WI-023 records them) and of the retrieval dataset of FR-025 (rows, vector dimension, bytes per vector and index sizes per vectorised class), and write the estimate with every assumption (the embedding model and dimension, the text fields counted) into `docs/design`. A figure that depends on a decision no document states is marked `not decided`, not guessed.
+
+**Exit criteria:** AC-FR024-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-032 — Retrieval dataset with vectors
+
+**Parent:** FR-025  
+**Depends on:** WI-031  
+**Acceptance criteria:** AC-FR025-01
+
+Implement FR-025: build and publish the selectively vectorised retrieval dataset (dense vectors for AI-written descriptions, topics and ontology terms; full-text and passage-bound indexes for names and canon structure; no vectors for claims or sources) beside the ontology and triples dataset. It needs the owner's decisions first (embedding model and dimension, the dataset repository, and the scope change it makes to the constitution, which now says the repository holds no vector store); the upload needs the owner's explicit approval.
+
+**Exit criteria:** AC-FR025-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.

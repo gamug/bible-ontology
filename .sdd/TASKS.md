@@ -8,7 +8,7 @@ Every Work Item and task carries a checkbox: `[ ]` is open and `[x]` means done.
 
 Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-022, WI-027, WI-028, WI-029 and WI-030 are complete and recorded there; their task text stays in the git history.
 
-WI-024 to WI-026 have no tasks yet.
+WI-024 to WI-026, WI-031 and WI-032 have no tasks yet.
 
 ## WI-023 - Release manifest
 
