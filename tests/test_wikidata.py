@@ -8,6 +8,7 @@ import unittest
 import urllib.error
 from email.message import Message
 from pathlib import Path
+from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 from bible_ontology import wikidata as w
@@ -160,6 +161,12 @@ class RedirectTest(Base):
         got = self.entity(Fake(self.reply()), "Q9999992")
         self.assertEqual(got, w.Entity("Q9999993", "Merged", "target item", ("Old",)))
 
+    def test_redirects_given_as_a_list_resolve_too(self):
+        text = json.loads(self.reply())
+        text["redirects"] = [text["redirects"]]
+        got = self.entity(Fake(json.dumps(text)), "Q9999992")
+        self.assertEqual(got.id, "Q9999993")
+
     def test_a_merged_item_in_a_search_is_found_once(self):
         fake = Fake(search_text("Q9999992", "Q9999993"), self.reply())
         self.assertEqual([e.id for e in self.search(fake)], ["Q9999993"])
@@ -215,12 +222,13 @@ class AtomicSaveTest(Base):
         self.entity(Fake(entities_text(entity_reply(QID, "Hollow"))))
         self.assertEqual([p.name for p in self.folder.iterdir() if p.suffix != ".json"], [])
 
-    def test_a_failed_write_leaves_no_saved_file(self):
-        from unittest import mock
-
-        with mock.patch("os.replace", side_effect=OSError("disk")), self.assertRaises(OSError):
-            self.entity(Fake(entities_text(entity_reply(QID, "Hollow"))))
-        self.assertEqual(list(self.folder.glob("*.json")), [])
+    def test_a_disk_error_on_save_is_a_wikidata_error_naming_the_id(self):
+        for target in ("os.replace", "pathlib.Path.write_text", "pathlib.Path.mkdir"):
+            with self.subTest(target=target):
+                folder = self.folder / target.replace(".", "_")
+                with mock.patch(target, side_effect=OSError("disk")), self.assertRaisesRegex(w.WikidataError, QID):
+                    w.entity(QID, folder, transport=Fake(entities_text(entity_reply(QID, "Hollow"))))
+                self.assertEqual(list(folder.glob("*.json")) + list(folder.glob("*.tmp")), [])
 
     def test_a_truncated_saved_file_is_fetched_again(self):
         text = entities_text(entity_reply(QID, "Hollow"))
@@ -291,6 +299,26 @@ class RetryTest(Base):
         waits = []
         fake = Fake(self.http_error(503, "Wed, 21 Oct 2026 07:28:00 GMT"), entities_text(entity_reply(QID, "Hollow")))
         w.entity(QID, self.folder, transport=fake, sleep=waits.append)
+        self.assertEqual(waits, [1.0])
+
+    def test_a_negative_retry_after_waits_zero(self):
+        waits = []
+        fake = Fake(self.http_error(429, "-3"), entities_text(entity_reply(QID, "Hollow")))
+        w.entity(QID, self.folder, transport=fake, sleep=waits.append)
+        self.assertEqual(waits, [0.0])
+
+    def test_a_non_finite_retry_after_falls_back_to_the_default_wait(self):
+        for value in ("nan", "inf", "-inf"):
+            with self.subTest(value=value):
+                waits = []
+                fake = Fake(self.http_error(429, value), entities_text(entity_reply(QID, "Hollow")))
+                w.entity(QID, self.folder / value, transport=fake, sleep=waits.append)
+                self.assertEqual(waits, [1.0])
+
+    def test_an_error_without_headers_does_not_crash(self):
+        error = urllib.error.HTTPError("https://example.invalid/", 503, "x", None, io.BytesIO(b""))
+        waits = []
+        w.entity(QID, self.folder, transport=Fake(error, entities_text(entity_reply(QID, "H"))), sleep=waits.append)
         self.assertEqual(waits, [1.0])
 
     def test_a_404_is_not_retried(self):

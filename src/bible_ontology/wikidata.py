@@ -16,6 +16,7 @@ Calls per request: `entity` makes one (`wbgetentities`); `search` makes two (`wb
 import hashlib
 import http.client
 import json
+import math
 import os
 import time
 import urllib.error
@@ -69,11 +70,14 @@ def _saved(path: Path) -> dict | None:
 
 def _wait(error: Exception, attempt: int) -> float:
     """The pause before the next try: a numeric Retry-After (capped) of an HTTP error, else 1 s then 2 s."""
-    if isinstance(error, urllib.error.HTTPError):
+    headers = getattr(error, "headers", None)
+    if isinstance(error, urllib.error.HTTPError) and headers is not None:
         try:
-            return min(max(float(error.headers.get("Retry-After", "")), 0.0), MAX_WAIT)
+            seconds = float(headers.get("Retry-After", ""))
         except (TypeError, ValueError):
-            pass
+            seconds = math.nan
+        if math.isfinite(seconds):
+            return min(max(seconds, 0.0), MAX_WAIT)
     return 2.0**attempt
 
 
@@ -106,10 +110,14 @@ def _get(url: str, what: str, folder: Path, transport: Transport, sleep: Callabl
             if attempt + 1 < RETRIES:
                 sleep(_wait(error, attempt))
             continue
-        folder.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
-        temporary.write_text(text, encoding="utf-8", newline="\n")
-        os.replace(temporary, path)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(text, encoding="utf-8", newline="\n")
+            os.replace(temporary, path)
+        except OSError as error:
+            temporary.unlink(missing_ok=True)
+            raise WikidataError(f"{what}: the reply could not be saved ({error})") from error
         return data
     raise WikidataError(f"{what}: the call failed {RETRIES} times ({last}); run it again to resume")
 
