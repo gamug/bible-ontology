@@ -28,6 +28,7 @@ APPROVED: dict[URIRef, str] = {
         "aiField": "which of four AI fields a description is",
         "aiModel": "the model that wrote a description",
         "generatedOn": "a date, or `unknown`",
+        "aiReason": "the model's one-line reason for a suggested name match; the question holds no verse (adr-028)",
         "descriptionText": "the AI-written description, kept apart from every arc (adr-013)",
         "usfmCode": "a book code",
         "tipnrBookCode": "a book code",
