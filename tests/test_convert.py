@@ -153,7 +153,8 @@ class ConvertTest(unittest.TestCase):
 
     def test_the_registered_converters_are_the_ones_that_exist(self):
         self.assertEqual(
-            set(CONVERTERS), {"tipnr", "nave", "cross-references", "topic-scores", "geocoding", "name-match", "tvtms"}
+            set(CONVERTERS),
+            {"tipnr", "nave", "cross-references", "topic-scores", "geocoding", "name-match", "name-match-ai", "tvtms"},
         )
 
     def test_what_a_converter_skips_is_written_to_a_report_beside_the_shards(self):

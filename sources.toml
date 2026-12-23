@@ -109,3 +109,23 @@ sha256 = "d595b9163d32a400bb0ef96b27a6de58335a63da840b82531fe9f5e1d16a318c"
 name = "NavesTopicalDictionary.csv"
 url = "https://raw.githubusercontent.com/BradyStephenson/bible-data/720a8da6d220ff676e424c468069c7d67be2ca49/NavesTopicalDictionary.csv"
 sha256 = "84f54e0c90293ed0674589cb417fa11a7dab572716735e5d626cc58645f1d49b"
+
+# Derived: the AI-suggested name matches (adr-028) read the same two files as the name-match bridge, plus the answers
+# saved by `python -m bible_ontology.disambiguate`, which are not pinned files. Its files must stay equal to theirs.
+[sources.name-match-ai]
+name = "AI-suggested TIPNR to Nave's name matches"
+version = "tipnr 5de0a47f35f0fc13dfe1430d104e5db8a4285f9c; nave 720a8da6d220ff676e424c468069c7d67be2ca49; suggestions by a language model"
+licence = "CC BY 4.0"
+attribution = "STEP Bible (www.STEPBible.org), based on work at Tyndale House Cambridge; source: STEPBible.github.io/STEPBible-Data; Nave's Topical Bible by Orville J. Nave; digital text from the bible-data repository of Brady Stephenson"
+source_url = "https://github.com/gamug/bible-ontology"
+change_note = "Written by an AI language model, not by the sources: for a Nave's heading with several TIPNR candidates, the model suggests which candidates the heading means, with a reason. Each suggestion is a labelled claim that is never an identity and is kept apart from the deterministic name matches."
+
+[[sources.name-match-ai.files]]
+name = "tipnr.txt"
+url = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/5de0a47f35f0fc13dfe1430d104e5db8a4285f9c/Proper%20Nouns/TIPNR%20-%20Translators%20Individualised%20Proper%20Names%20with%20all%20References%20-%20STEPBible.org%20CC%20BY.txt"
+sha256 = "d595b9163d32a400bb0ef96b27a6de58335a63da840b82531fe9f5e1d16a318c"
+
+[[sources.name-match-ai.files]]
+name = "NavesTopicalDictionary.csv"
+url = "https://raw.githubusercontent.com/BradyStephenson/bible-data/720a8da6d220ff676e424c468069c7d67be2ca49/NavesTopicalDictionary.csv"
+sha256 = "84f54e0c90293ed0674589cb417fa11a7dab572716735e5d626cc58645f1d49b"

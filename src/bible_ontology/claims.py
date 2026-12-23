@@ -10,6 +10,7 @@ from rdflib import RDF, Graph, Literal, URIRef
 from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import Source
 
+SUGGESTED = "ai-suggested"  # the method of a suggestion written by a language model (adr-028)
 MATCH_METHODS = ("exact-normalised", "alias")  # how a name match was found (adr-012)
 NUMBERINGS = ("hebrew", "latin", "greek")  # the traditions an English-numbered passage is aligned to (adr-024)
 
@@ -157,6 +158,53 @@ def add_name_match(
     recorded = set(graph.triples((claim, None, None)))
     if recorded and recorded != triples:
         raise ClaimError(f"the match of {topic} to {target} is stated twice, differently")
+    for triple in triples:
+        graph.add(triple)
+    return claim
+
+
+def add_suggested_match(
+    graph: Graph,
+    source: Source,
+    topic: URIRef,
+    target: URIRef,
+    *,
+    candidate_count: int,
+    model: str,
+    date: str,
+    reason: str,
+) -> URIRef:
+    """Add the claim that a language model suggests `topic` may mean `target` (adr-028); it is never an identity.
+
+    It is a `NameMatch` with method `ai-suggested`, marked AI-generated, with the model, the date and the model's
+    reason. It has no verse, and the heading had several candidates, so it is ambiguous.
+    """
+    for term in (topic, target):
+        if not isinstance(term, URIRef):
+            raise ClaimError(f"a name match links two IRIs, got {term!r}")
+    if type(candidate_count) is not int or candidate_count < 2:
+        raise ClaimError(f"a suggestion is for a heading with 2 or more candidates, got {candidate_count!r}")
+    for name, value in (("model", model), ("date", date), ("reason", reason)):
+        if not isinstance(value, str) or not value.strip():
+            raise ClaimError(f"a suggestion has a non-blank {name}, got {value!r}")
+    claim = _claim_iri(source, BO.nameMatchTarget, topic, str(target))
+    triples = {
+        (claim, RDF.type, BO.NameMatch),
+        (claim, BO.claimSubject, topic),
+        (claim, BO.nameMatchTarget, target),
+        (claim, BO.source, source_iri(source)),
+        (claim, BO.method, Literal(SUGGESTED)),
+        (claim, BO.ambiguous, Literal(True)),
+        (claim, BO.candidateCount, Literal(candidate_count)),
+        (claim, BO.noVerseInSource, Literal(True)),
+        (claim, BO.aiGenerated, Literal(True)),
+        (claim, BO.aiModel, Literal(model)),
+        (claim, BO.generatedOn, Literal(date)),
+        (claim, BO.aiReason, Literal(reason)),
+    }
+    recorded = set(graph.triples((claim, None, None)))
+    if recorded and recorded != triples:
+        raise ClaimError(f"the suggestion of {topic} to {target} is stated twice, differently")
     for triple in triples:
         graph.add(triple)
     return claim
