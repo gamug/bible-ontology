@@ -106,7 +106,7 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `sourceName`, `pinnedVersion`, `licence`, `attribution`, `sourceUrl`, `changeNote` | `Source` | string | Provenance fields every arc inherits through `source` (`FR-006`, adr-014) |
 | `aiGenerated` | `AiDescription`, `NameMatch`, `PlaceMatch` | boolean | Always true |
 | `aiField` | `AiDescription` | string | `Brief`, `Short`, `Article`, or `Briefest` |
-| `aiModel`, `generatedOn` | `AiDescription`, `NameMatch`, `PlaceMatch` | string, date | On a description: stated by the TIPNR header, `unknown` otherwise (adr-013). On a match: the model and date of the suggestion (adr-028) |
+| `aiModel`, `generatedOn` | `AiDescription`, `NameMatch`, `PlaceMatch` | string, date | On a description: stated by the TIPNR header, `unknown` otherwise (adr-013). On a match: the model and date of the suggestion (adr-028, adr-030) |
 | `descriptionText` | `AiDescription` | string | The AI-written text, kept apart from all arcs |
 
 ## 5. Annotation properties

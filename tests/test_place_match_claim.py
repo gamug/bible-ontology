@@ -101,6 +101,12 @@ class PlaceMatchClaimTest(unittest.TestCase):
         with self.assertRaises(ClaimError):
             plain(graph)
 
+    def test_the_place_id_is_trimmed_and_escaped_in_the_node(self):
+        graph, claim = plain(place_id=" a b/c ")
+        self.assertEqual(graph.value(claim, BO.claimSubject), URIRef(f"{BASE}id/geocoded-place/a%20b%2Fc"))
+        self.assertEqual(graph.value(claim, BO.geocodedPlaceId), Literal("a b/c"))
+        self.assertEqual(plain(place_id="a b/c")[1], claim)
+
     def test_what_is_not_a_place_match_is_refused(self):
         for label, kwargs in {
             "blank place id": {"place_id": "  "},

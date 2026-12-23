@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Iterable
 from decimal import Decimal
+from urllib.parse import quote
 
 from rdflib import RDF, Graph, Literal, URIRef
 
@@ -215,7 +216,8 @@ def _place_match_triples(source: Source, place_id: str, target: URIRef, method: 
         raise ClaimError(f"a place match names the geocoded place by its id, got {place_id!r}")
     if not isinstance(target, URIRef):
         raise ClaimError(f"a place match points at a TIPNR place IRI, got {target!r}")
-    node = URIRef(f"{BASE}id/geocoded-place/{place_id}")
+    place_id = place_id.strip()
+    node = URIRef(f"{BASE}id/geocoded-place/{quote(place_id, safe='')}")
     claim = _claim_iri(source, BO.placeMatchTarget, node, str(target))
     return claim, {
         (claim, RDF.type, BO.PlaceMatch),
