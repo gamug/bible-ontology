@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import tomllib
 from hashlib import sha256
 from pathlib import Path
 
@@ -110,3 +111,63 @@ def shard_records(build: Path, keys=None) -> list[dict]:
             if data and json.dumps(data, sort_keys=True) != saved[source]:
                 _save_sidecar(build / f"{source}.triples.json", data)
     return sorted(records, key=lambda r: r["path"])
+
+
+DATASET_REVISION = None  # adr-034: null until WI-025 records the upload revision
+METADATA = Path(__file__).resolve().parents[2] / "releases" / "metadata.toml"
+
+
+def _metadata(path) -> dict:
+    path = Path(METADATA if path is None else path)
+    try:
+        with path.open("rb") as handle:
+            return tomllib.load(handle)
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise ManifestError(f"{path}: cannot be read ({error})") from None
+
+
+def _text(table: dict, field: str) -> str:
+    value = table.get(field)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def risk_records(path=None, keys=None) -> list[dict]:
+    """The accepted risks of releases/metadata.toml, each naming a key of sources.toml or `all` (adr-034)."""
+    allowed = set(load_pins() if keys is None else keys) | {"all"}
+    records = []
+    for index, risk in enumerate(_metadata(path).get("risks", []), start=1):
+        name = _text(risk, "id") or f"risk #{index}"
+        source = _text(risk, "source")
+        if not source:
+            raise ManifestError(f"{name}: the risk has no source")
+        if not _text(risk, "text"):
+            raise ManifestError(f"{name}: the risk has no text")
+        if source not in allowed:
+            raise ManifestError(f"{name}: the source {source} is neither a key of sources.toml nor all")
+        records.append({"id": name, "source": source, "origin": _text(risk, "origin"), "text": _text(risk, "text")})
+    return records
+
+
+def dataset_metadata(path=None, keys=None) -> dict:
+    """The dataset id, the consumer advice and the per-source numbering notes, for the manifest (TASK-114)."""
+    data = _metadata(path)
+    dataset_id = _text(data.get("dataset", {}), "id")
+    if not dataset_id:
+        raise ManifestError("dataset: the metadata has no dataset id")
+    advice = data.get("advice", {})
+    if not _text(advice, "text"):
+        raise ManifestError("advice: the consumer advice has no text")
+    numbering = data.get("numbering", {})
+    for key in sorted(set(load_pins() if keys is None else keys)):
+        if not _text(numbering, key):
+            raise ManifestError(f"{key}: the metadata has no numbering note (write `not stated` if none is stated)")
+    return {
+        "datasetId": dataset_id,
+        "consumerAdvice": {"source": _text(advice, "source"), "text": _text(advice, "text")},
+        "numbering": {key: _text(numbering, key) for key in sorted(numbering)},
+    }
+
+
+def revision_is_unset(manifest: dict) -> bool:
+    """True while the manifest's `datasetRevision` is null; TASK-114's check reports it."""
+    return manifest.get("datasetRevision") is None

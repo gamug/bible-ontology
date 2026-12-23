@@ -36,7 +36,7 @@ This Work Item builds the release manifest of `FR-018` as `releases/<tag>.json`,
 
 ### TASK-113 - Record the accepted risks and the dataset revision field
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-023
 - **Depends on:** TASK-111
 - **Acceptance criteria:** AC-FR018-01
