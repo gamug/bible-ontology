@@ -50,6 +50,17 @@ class ShardRecordsTest(unittest.TestCase):
         self.assertEqual(last["sha256"], sha256(path.read_bytes()).hexdigest())
         self.assertEqual([r["triples"] for r in records], [1, 2, 3])
 
+    def test_sorted_by_path_not_by_folder_name(self):
+        self.shard("alpha", "claim-0001.ttl", 1)
+        self.shard("alpha-x", "claim-0001.ttl", 1)
+        records = shard_records(self.build, ["alpha", "alpha-x"])
+        self.assertEqual([r["path"] for r in records], ["alpha-x/claim-0001.ttl", "alpha/claim-0001.ttl"])
+
+    def test_a_ttl_file_that_is_not_a_shard_is_ignored(self):
+        self.shard("alpha", "claim-0001.ttl", 1)
+        (self.build / "alpha" / "notes.ttl").write_text("not turtle at all {", encoding="utf-8")
+        self.assertEqual([r["path"] for r in self.records()], ["alpha/claim-0001.ttl"])
+
     def test_ai_written_marks(self):
         self.shard("tipnr", "description-0001.ttl", 1)
         self.shard("tipnr", "name-0001.ttl", 1)

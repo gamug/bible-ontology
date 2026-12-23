@@ -74,7 +74,7 @@ def shard_records(build: Path, keys=None) -> list[dict]:
             raise ManifestError(f"{folder.name}: there is no {folder.name}.done beside it, the source did not finish")
     shards = [(f.name, p) for f in folders for p in sorted(f.glob("*.ttl")) if _SHARD.fullmatch(p.name)]
     version = rdflib.__version__
-    sidecars = {name: _sidecar(build / f"{name}.triples.json") for name, _ in {(f.name, 0) for f in folders}}
+    sidecars = {f.name: _sidecar(build / f"{f.name}.triples.json") for f in folders}
     saved = {name: json.dumps(data, sort_keys=True) for name, data in sidecars.items()}
     fresh: dict[str, dict] = {name: {} for name in sidecars}
     records = []
