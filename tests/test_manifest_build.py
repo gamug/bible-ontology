@@ -116,6 +116,16 @@ class BuildTest(Base):
     def test_refuses_source_count_not_sum(self):
         self.refuse(lambda d: d["sources"][0].update(triples=99), pattern="alpha")
 
+    def test_refuses_shard_without_count(self):
+        self.refuse(lambda d: d["shards"][0].pop("triples"), pattern="triple count")
+
+    def test_a_source_with_no_shard_passes_with_zero(self):
+        data = self.built()
+        data["shards"] = [s for s in data["shards"] if not s["path"].startswith("beta/")]
+        data["sources"][1]["triples"] = 0
+        data["totalTriples"] = sum(s["triples"] for s in data["shards"])
+        manifest.check(data, None, pins=self.pins)
+
     def test_refuses_total_not_sum(self):
         self.refuse(lambda d: d.update(totalTriples=1), pattern="total")
 
@@ -158,7 +168,7 @@ class WriteTest(Base):
         self.assertEqual(list(out.iterdir()) if out.exists() else [], [])
 
     def test_bad_tags(self):
-        for tag in ["", "../x", "a/b", "a\\b", ".hidden", "a b", "é", "v1.json/", "a:b"]:
+        for tag in ["", "../x", "a/b", "a\\b", ".hidden", "a b", "é", "v1.json/", "a:b", "v1."]:
             with self.subTest(tag=tag), self.assertRaises(ManifestError):
                 self.write(tag)
         self.assertFalse((self.root / "out").exists())

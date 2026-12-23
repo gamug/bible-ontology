@@ -183,13 +183,13 @@ def revision_is_unset(manifest: dict) -> bool:
 
 
 RELEASES = Path(__file__).resolve().parents[2] / "releases"
-_TAG = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
+_TAG = re.compile(r"[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?")
 
 
 def _tag(tag: str) -> str:
-    """A tag becomes a file name, so it is letters, digits, `.`, `_` and `-`, and does not start with a dot."""
+    """A tag becomes a file name, so it is letters, digits, `.`, `_` and `-`, and does not start or end with a dot."""
     if not isinstance(tag, str) or not _TAG.fullmatch(tag):
-        raise ManifestError(f"tag {tag!r}: a tag is letters, digits, . _ - only, and does not start with a dot")
+        raise ManifestError(f"tag {tag!r}: a tag is letters, digits, . _ - only, and does not start or end with a dot")
     return tag
 
 
@@ -233,6 +233,8 @@ def check(manifest: dict, build=None, *, pins=None) -> None:
         source = path.split("/", 1)[0]
         if source not in sums:
             raise ManifestError(f"{path}: the shard belongs to no source of the manifest")
+        if not isinstance(shard.get("triples"), int):
+            raise ManifestError(f"{path}: the shard has no triple count")
         sums[source] += shard["triples"]
         if build is not None:
             try:

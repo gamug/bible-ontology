@@ -10,7 +10,7 @@ The file is written with sorted keys, one space of indent and a final newline, s
 - `datasetId`, `consumerAdvice` and `numbering`: taken from `releases/metadata.toml`, which is kept by hand. `numbering` has one note per source of `sources.toml`.
 - `datasetRevision`: always `null` for now. The key is present on purpose, so a consumer never reads a missing key as a published revision. WI-025 decides how the revision is recorded after the upload.
 - `risks`: the accepted risks of `releases/metadata.toml`, each naming a source or `all`.
-- `sources`: one record per source of `sources.toml` (name, version, licence, attribution, source URL, change note, input file hashes) and `triples`, the sum of the triple counts of its shards. A source with no shard has `0`.
+- `sources`: one record per source of `sources.toml` (name, version, licence, attribution, source URL, change note, input file hashes) and `triples`, the sum of the triple counts of its shards. A source with no shard has `0` and passes `check`: `adr-034` refuses a source missing from the manifest, not one without shards, so a release of a partial build is possible and its source records show `0`.
 - `shards`: one record per `<source>/<kind>-<NNNN>.ttl` of the build folder, with path, bytes, SHA-256, triple count and whether an AI wrote it.
 - `totalTriples`: the sum of all shard counts.
 
