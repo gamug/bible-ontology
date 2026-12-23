@@ -33,6 +33,7 @@ PLACE_SECTIONS = ("PLACE", "PLACE+PERSON")
 AMBIGUOUS = "ambiguous: several unjoined TIPNR places have the same name"
 UNMATCHED = "not matched: no unjoined TIPNR place has the same name"
 NO_TAG = "not matched: no tag; left to the AI step"
+SHARED = "shared: several geocoded places match this TIPNR place"
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,15 @@ def find_place_matches(
             else:
                 counts["none"] += 1
                 items.append(Item(None, place_id, UNMATCHED, tag))
+    # OpenBible may split one place into several ids, so one TIPNR place can be the target of several claims:
+    # that is reported, not prevented, and it does not change a claim.
+    by_target: dict[str, list[str]] = defaultdict(list)
+    for match in matches:
+        by_target[match.record.tag].append(match.place_id)
+    shared = {tag: ids for tag, ids in by_target.items() if len(ids) > 1}
+    items.extend(Item(None, tag, SHARED, "; ".join(sorted(ids))) for tag, ids in shared.items())
+    counts["shared targets"] = len(shared)
+    counts["shared claims"] = sum(len(ids) for ids in shared.values())
     return matches, items, counts
 
 
@@ -114,5 +124,7 @@ def convert(paths: Mapping[str, Path], source: Source) -> Converted:
         Count("geocoded places with several candidates", str(counts["several"])),
         Count("geocoded places with no candidate", str(counts["none"])),
         Count("geocoded places with no tag", str(counts["no tag"])),
+        Count("TIPNR places matched by more than one geocoded place", str(counts["shared targets"])),
+        Count("geocoded places that match a shared TIPNR place", str(counts["shared claims"])),
     ]
     return Converted(kinds, [*sorted(items, key=lambda i: (i.reason, i.tag or "")), *summary])

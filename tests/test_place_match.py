@@ -9,7 +9,7 @@ from pathlib import Path
 
 from geo_text import ancient, modern, sources
 from rdflib import RDF, Graph, URIRef
-from tipnr_text import document, place
+from tipnr_text import document, place, row
 
 from bible_ontology.convert import CONVERTERS, main
 from bible_ontology.passage import BASE, BO
@@ -17,22 +17,29 @@ from bible_ontology.pins import InputFile, Source
 from bible_ontology.place_match import convert
 
 TIPNR = "tipnr.txt"
+LINK = "https://x/@1.5,2.5,14z"
 RECORDS = [
     ["PLACE", place("Hebron@Gen.23.2=H9001")],  # one unjoined place of the name Hebron
-    ["PLACE", place("Salem@Gen.14.18=H9002")],  # two unjoined places of the name Salem
-    ["PLACE", place("Salem@Psa.76.2=H9003")],
+    ["PLACE", place("Salem@Psa.76.2=H9003")],  # three unjoined places of the name Salem, not in tag order
+    ["PLACE", place("Salem@Gen.99.1=H9008")],
+    ["PLACE", place("Salem@Gen.14.18=H9002")],
     ["PLACE", place("Oreb@Gen.1.1=H9004")],  # joined to a geocoded place by its exact tag
     ["PLACE", place("Oreb@Deu.1.1=H9005")],  # unjoined, of the same name as a joined one
     ["PLACE", place("Zion@2Sa.5.7=H9006")],  # matched by name whatever the case
+    ["PLACE", place("Bethel@Gen.28.19=H9009")],  # matched by a name with spaces around it
+    ["PLACE+PERSON", row("Etam@1Ch.4.3-=H9007", "Etam", "", "", LINK, "", ">", "#s", "Place")],
 ]
 PLACES = (
     ancient("g1", tipnr="Hebron@Gen.9.9"),  # a tag that is no TIPNR place, one candidate by name
-    ancient("g2", tipnr="Salem@Gen.1.1"),  # two candidates
+    ancient("g2", tipnr="Salem@Gen.1.1"),  # three candidates
     ancient("g3", tipnr="Nowhere@Gen.1.1"),  # no candidate
     ancient("g4", tipnr="Oreb@Gen.1.1"),  # an exact-tag join: left alone
     ancient("g5", tipnr="Oreb@Num.5.5"),  # the joined Oreb is no candidate, the other one is
     ancient("g6"),  # no tag
     ancient("g7", tipnr="ZION@Isa.1.1"),  # the case is not compared
+    ancient("g8", tipnr="Etam@Gen.1.1"),  # a place that is also a person is a candidate
+    ancient("g9", tipnr=" Bethel @Gen.1.1"),  # the spaces around the name are not compared
+    ancient("g10", tipnr="Zion@Psa.2.6"),  # the same TIPNR place as g7: reported, not prevented
 )
 
 
@@ -107,7 +114,14 @@ class PlaceMatchTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(
             self.matches(),
-            {"g1": node("Hebron@Gen.23.2"), "g5": node("Oreb@Deu.1.1"), "g7": node("Zion@2Sa.5.7")},
+            {
+                "g1": node("Hebron@Gen.23.2"),
+                "g5": node("Oreb@Deu.1.1"),
+                "g7": node("Zion@2Sa.5.7"),
+                "g8": node("Etam@1Ch.4.3-"),
+                "g9": node("Bethel@Gen.28.19"),
+                "g10": node("Zion@2Sa.5.7"),
+            },
         )
 
     def test_the_claim_is_a_name_match_with_one_candidate_and_the_target_is_written_as_a_place(self):
@@ -127,10 +141,11 @@ class PlaceMatchTest(unittest.TestCase):
             {
                 "g2": [
                     "ambiguous: several unjoined TIPNR places have the same name",
-                    "Salem@Gen.14.18; Salem@Psa.76.2",
+                    "Salem@Gen.14.18; Salem@Gen.99.1; Salem@Psa.76.2",
                 ],
                 "g3": ["not matched: no unjoined TIPNR place has the same name", "Nowhere@Gen.1.1"],
                 "g6": ["not matched: no tag; left to the AI step", ""],
+                "Zion@2Sa.5.7": ["shared: several geocoded places match this TIPNR place", "g10; g7"],
             },
         )
 
@@ -142,9 +157,11 @@ class PlaceMatchTest(unittest.TestCase):
     def test_the_counts_reconcile_and_name_each_group(self):
         self.run_command()
         counts = {r[2]: r[3] for r in self.report() if not r[0] and not r[1]}
-        self.assertEqual(counts["geocoded places read"], "7")
-        self.assertEqual(counts["geocoded places written"], "3")
+        self.assertEqual(counts["geocoded places read"], "10")
+        self.assertEqual(counts["geocoded places written"], "6")
         self.assertEqual(counts["geocoded places left out"], "4")
+        self.assertEqual(counts["TIPNR places matched by more than one geocoded place"], "1")
+        self.assertEqual(counts["geocoded places that match a shared TIPNR place"], "2")
         self.assertEqual(counts["geocoded places joined by exact tag, left alone"], "1")
         self.assertEqual(counts["geocoded places with several candidates"], "1")
         self.assertEqual(counts["geocoded places with no candidate"], "1")

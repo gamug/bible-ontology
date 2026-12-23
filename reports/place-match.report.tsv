@@ -1,12 +1,132 @@
 line	record	reason	text
+		TIPNR places matched by more than one geocoded place	118
 		geocoded places joined by exact tag, left alone	387
 		geocoded places left out	677
 		geocoded places read	1342
+		geocoded places that match a shared TIPNR place	297
 		geocoded places with no candidate	49
 		geocoded places with no tag	170
 		geocoded places with one same-name candidate	665
 		geocoded places with several candidates	71
 		geocoded places written	665
+	Abdon@Jos.19.28-1Ch	shared: several geocoded places match this TIPNR place	a728e07; a72a1ff
+	Acco@Jdg.1.31-Act	shared: several geocoded places match this TIPNR place	a5f4dfc; abc2af0
+	Ahlab@Jos.19.29-Jdg	shared: several geocoded places match this TIPNR place	a36348c; ac6f1a8
+	Ai@Gen.12.8-Isa	shared: several geocoded places match this TIPNR place	a63c70b; a7e13e1; aa884e2; ad053dd
+	Aijalon@Jos.10.12-2Ch	shared: several geocoded places match this TIPNR place	a1c600b; a2e6de9; a2e7975
+	Alemeth@Jos.21.18-1Ch	shared: several geocoded places match this TIPNR place	ad4ad26; ada3369
+	Ammon@Gen.19.38-Zep	shared: several geocoded places match this TIPNR place	a28d652; a6046fa; a7a5f29; ae067b5
+	Arabia@2Sa.23.35-Gal	shared: several geocoded places match this TIPNR place	a0f4ea8; a59f6f5
+	Arad@Num.21.1-Jdg	shared: several geocoded places match this TIPNR place	a4cea2a; abc358b
+	Arnon@Num.21.13-Jer	shared: several geocoded places match this TIPNR place	a4cc324; af4c2cd
+	Arumah@Jdg.9.41-2Ki	shared: several geocoded places match this TIPNR place	a0009b3; af536fb
+	Ashnah@Jos.15.33-	shared: several geocoded places match this TIPNR place	a1e3eff; a9a57b7
+	Ashtaroth@Deu.1.4-1Ch	shared: several geocoded places match this TIPNR place	a293fbf; a6fea11
+	Ashteroth-karnaim@Gen.14.5-Amo	shared: several geocoded places match this TIPNR place	adf5c7b; afe4be0
+	Assyria@Gen.2.14-Zec	shared: several geocoded places match this TIPNR place	a3d1321; a874951
+	Atad@Gen.50.10-	shared: several geocoded places match this TIPNR place	a2f186d; a70ac98
+	Baal-meon@Num.32.3-Ezk	shared: several geocoded places match this TIPNR place	a76f7b7; a78580c; a882ef5
+	Baalath-beer@Jos.15.24-1Ch	shared: several geocoded places match this TIPNR place	a03cc2d; a14325e; a800159; ab049cf
+	Babylon@Gen.10.10-Rev	shared: several geocoded places match this TIPNR place	a217d18; a3f0756; a4b9865; a8394b8; ab58876; ab8fdbc; ae5ede9
+	Bashan@Num.21.33-Zec	shared: several geocoded places match this TIPNR place	aa7a40a; aac759d
+	Beeroth@Jos.9.17-Neh	shared: several geocoded places match this TIPNR place	a046454; a520374
+	Beersheba@Gen.21.14-Amo	shared: several geocoded places match this TIPNR place	a075d61; ad2f6c2
+	Bene-jaakan@Num.33.31-Deu	shared: several geocoded places match this TIPNR place	a0fe2be; a280f83
+	Berothah@2Sa.8.8-Ezk	shared: several geocoded places match this TIPNR place	a14b9f1; a70f9d3; a942d07
+	Beth-aven@Jos.7.2-Hos	shared: several geocoded places match this TIPNR place	a03cb21; a696a95
+	Beth-horon_Lower@Jos.10.10-2Ch	shared: several geocoded places match this TIPNR place	a094036; a75b45e
+	Beth-nimrah@Num.32.36-Jos	shared: several geocoded places match this TIPNR place	a314731; af66b89
+	Beth-rehob@Num.13.21-2Sa	shared: several geocoded places match this TIPNR place	ad44b24; ae4cd38
+	Bethany@Mat.21.17-Jhn	shared: several geocoded places match this TIPNR place	a0d1977; a4f35bc; a6e060d
+	Bethlehem@Gen.35.16-Jhn	shared: several geocoded places match this TIPNR place	a112427; a9ea180; ab1a343; af4e985; af6c09e
+	Bethsaida@Mat.11.21-Jhn	shared: several geocoded places match this TIPNR place	a91b732; a9fc13a
+	Bezer@Deu.4.43-Jer	shared: several geocoded places match this TIPNR place	a0cd098; a8adc43
+	Brook_of_Egypt@Num.34.5-Ezk	shared: several geocoded places match this TIPNR place	a475518; a7a59b4
+	Calneh@Gen.10.10-Amo	shared: several geocoded places match this TIPNR place	a7be664; ae83efa; aee80af
+	Carmel@Jos.12.22-Nam	shared: several geocoded places match this TIPNR place	a053f15; a446973
+	Chesulloth@Jos.19.12-1Ch	shared: several geocoded places match this TIPNR place	a898f06; ac3d92d; af614df
+	Cush@Gen.2.13-Act	shared: several geocoded places match this TIPNR place	a74ee0d; ac5a1ec
+	Cyprus@Num.24.24-Act	shared: several geocoded places match this TIPNR place	a2e7601; a71d65f; aeb46a8
+	Dimnah@Jos.19.13-1Ch	shared: several geocoded places match this TIPNR place	a655b28; a813f22; a971a54
+	Ebal_Mount@Deu.11.29-Jer	shared: several geocoded places match this TIPNR place	a884255; a93ed69; aa5cc66; ac0d1a5
+	Ebenezer@1Sa.4.1-	shared: several geocoded places match this TIPNR place	aadaf09; abfdefc
+	Edrei@Num.21.33-Jos	shared: several geocoded places match this TIPNR place	a85eb38; aaa6f7a
+	En-gannim@Jos.19.21-1Ch	shared: several geocoded places match this TIPNR place	a8eae19; ad13f27
+	Engedi@Gen.14.7-Ezk	shared: several geocoded places match this TIPNR place	a4d6a38; a51df0e
+	Ephron_Mount@Jos.15.9-	shared: several geocoded places match this TIPNR place	a75aff4; a9a6f72
+	Ether@Jos.15.42-	shared: several geocoded places match this TIPNR place	a16596e; a82f7b4
+	Euphrates@Gen.2.14-Rev	shared: several geocoded places match this TIPNR place	a3bb384; a62dec4; a669096
+	Galilee@Jos.12.23-Act	shared: several geocoded places match this TIPNR place	a4e39f6; a9cf1e8
+	Gath@Jos.11.22-Mic	shared: several geocoded places match this TIPNR place	a0a52ec; a0ac467; a18873f; a2e1bc0
+	Gaza@Gen.10.19-Act	shared: several geocoded places match this TIPNR place	aa8edd2; aba3717
+	Geba@Jos.18.24-Zec	shared: several geocoded places match this TIPNR place	a264254; a33cfcc; ae14b1d
+	Gebal@Jos.13.5-Ezk	shared: several geocoded places match this TIPNR place	a59b2e2; a9a2541
+	Gederah@Jos.15.36-1Ch	shared: several geocoded places match this TIPNR place	a0a5b78; a12012d; a52e310
+	Gedor@Jos.12.13-1Ch	shared: several geocoded places match this TIPNR place	a47678a; aa9be2b; af054ba
+	Gezer@Jos.10.33-1Ch	shared: several geocoded places match this TIPNR place	aea4530; aed6538
+	Gibeon@Jos.9.3-Ezk	shared: several geocoded places match this TIPNR place	a2d3ca1; a849ca2; a8c579d; aede336; af0ee3a
+	Gihon@Gen.2.13-2Ch	shared: several geocoded places match this TIPNR place	a2a303c; a71d79b
+	Gilead@Gen.31.21-Zec	shared: several geocoded places match this TIPNR place	a19ec8c; ae73b90
+	Hamath@Num.13.21-Zec	shared: several geocoded places match this TIPNR place	a5eb047; aa9c505; ac62cbc
+	Hammath@Jos.19.28-1Ch	shared: several geocoded places match this TIPNR place	a2d6bfc; a62236c; a7d3e84; a9d4f8e
+	Harod@Jdg.7.1-1Ch	shared: several geocoded places match this TIPNR place	ae3cace; afd8b40
+	Havilah@Gen.25.18-1Sa	shared: several geocoded places match this TIPNR place	a1d9047; ac5e5c4
+	Helkath@Jos.19.25-1Ch	shared: several geocoded places match this TIPNR place	a1d1918; a5c4318
+	Hermon_Mount@Num.34.7-Ezk	shared: several geocoded places match this TIPNR place	a304bb7; a341fe8; ac8955e; ad27e17; ae12e43
+	Holy_Place@Exo.26.33-Heb	shared: several geocoded places match this TIPNR place	a13cde9; ab60a74
+	Hor_Mount@Num.20.22-Deu	shared: several geocoded places match this TIPNR place	a62fa2d; ad8027f
+	Horonaim@2Sa.13.34-Jer	shared: several geocoded places match this TIPNR place	a159029; a9dd823
+	Ibleam@Jos.17.11-1Ch	shared: several geocoded places match this TIPNR place	a878d66; ab33b54; ac959b2
+	Jerusalem@Gen.14.18-Rev	shared: several geocoded places match this TIPNR place	a012194; a15257a; a403c45; a8754c4; aad7e4e; abd9596; af20c46
+	Jokneam@Jos.12.22-1Ki	shared: several geocoded places match this TIPNR place	a5c92e1; ab2e402
+	Jordan@Gen.13.10-Jhn	shared: several geocoded places match this TIPNR place	aa54aa4; ae686c9
+	Judea@Ezr.9.9-1Th	shared: several geocoded places match this TIPNR place	a149f13; ab86a69
+	Kedesh@Jos.12.22-1Ch	shared: several geocoded places match this TIPNR place	a321cb8; a48191b; a662eed; ad74690
+	Kenath@Num.21.30-1Ch	shared: several geocoded places match this TIPNR place	a4f650b; a9bf50d; aed6b0e
+	Kibzaim@Jos.21.22-1Ch	shared: several geocoded places match this TIPNR place	a5187a4; aaa8b2e
+	Kidron@2Sa.15.23-Jhn	shared: several geocoded places match this TIPNR place	a324282; a553110
+	Kiriath-jearim@Jos.9.17-Jer	shared: several geocoded places match this TIPNR place	a66f19c; a8fe6a4; a9bba61; ac2f5ea
+	Kiriathaim@Gen.14.5-Amo	shared: several geocoded places match this TIPNR place	a2d84de; ad54201
+	Kishion@Jos.19.20-1Ch	shared: several geocoded places match this TIPNR place	a20364a; adb5ae4
+	Kitron@Jos.19.15-Jdg	shared: several geocoded places match this TIPNR place	a6536c9; ac0f6e7; ae5cc46
+	Lasha@Gen.10.19-Num	shared: several geocoded places match this TIPNR place	a8dafd6; adaef13
+	Lo-debar@Jos.13.26-Amo	shared: several geocoded places match this TIPNR place	a376eed; ac6416d
+	Madmannah@Jos.15.31-1Ch	shared: several geocoded places match this TIPNR place	a8661e2; a87f8f5
+	Magadan@Mat.15.39-Jhn	shared: several geocoded places match this TIPNR place	ad14067; ae8d09d
+	Mahaneh-dan@Jdg.13.25-	shared: several geocoded places match this TIPNR place	a67325d; ab3fd96
+	Manahath@Jdg.20.43-1Ch	shared: several geocoded places match this TIPNR place	a6e2c95; ab4d194
+	Maon@Jos.15.55-1Sa	shared: several geocoded places match this TIPNR place	a6845b1; ae11a0d
+	Megiddo@Jos.12.21-Rev	shared: several geocoded places match this TIPNR place	a105543; a8554e3
+	Migdol@Exo.14.2-Ezk	shared: several geocoded places match this TIPNR place	a15973c; a411283; aa6d1bd
+	Migron@1Sa.14.2-Isa	shared: several geocoded places match this TIPNR place	a4335ba; ade6a96
+	Mizpah@Jos.18.26-Jhn	shared: several geocoded places match this TIPNR place	a54ef72; a736f6c; a90f6e1; af3d9fc; afc2466
+	Mizpeh_Valley@Jos.11.3-	shared: several geocoded places match this TIPNR place	aad0fa0; ae32196
+	Moab@Gen.19.37b-Zep	shared: several geocoded places match this TIPNR place	a6c0a5f; aa0b1d6
+	Moriah_Mount@Gen.22.2-2Ch	shared: several geocoded places match this TIPNR place	aac1fcf; adaf385
+	Naaran@Jos.16.7-1Ch	shared: several geocoded places match this TIPNR place	a179865; a9f5289
+	Nebo_Mount@Num.27.12-Jer	shared: several geocoded places match this TIPNR place	aa8275b; aefaa2d
+	Negeb@Gen.12.9-Zec	shared: several geocoded places match this TIPNR place	a1cb244; a2d4170
+	On@Gen.41.45-Ezk	shared: several geocoded places match this TIPNR place	acd9137; adca4b1
+	Ramah@Jos.18.25-Mat	shared: several geocoded places match this TIPNR place	a6d57ed; a75be6f; aaa4c6e
+	Red_Sea@Exo.10.19-Heb	shared: several geocoded places match this TIPNR place	a3ba698; a3d18b2; a55c970; ad64d75
+	Samaria@1Ki.13.32-Act	shared: several geocoded places match this TIPNR place	a041bb3; a282dce
+	Sela@Jdg.1.36-Isa	shared: several geocoded places match this TIPNR place	a6343cc; a98b02e; af8ce6a
+	Sharuhen@Jos.15.32-1Ch	shared: several geocoded places match this TIPNR place	a488856; a887d36; a8fe47a
+	Shechem@Gen.12.6-Act	shared: several geocoded places match this TIPNR place	a939939; adf74d4
+	Shimron@Jos.11.1-	shared: several geocoded places match this TIPNR place	a072bae; ae20466
+	Sinai@Exo.3.1-Gal	shared: several geocoded places match this TIPNR place	a9bb03e; abfba2a
+	Socoh@Jos.15.35-2Ch	shared: several geocoded places match this TIPNR place	a39a6b9; a64ff72
+	Syria@Jdg.10.6-Gal	shared: several geocoded places match this TIPNR place	a159fa4; a890adf
+	Taanach@Jos.12.21-1Ch	shared: several geocoded places match this TIPNR place	a2a145b; a6f05f6
+	Tadmor@1Ki.9.18-2Ch	shared: several geocoded places match this TIPNR place	ab066d7; ad797fe
+	Tappuah@Jos.12.17-	shared: several geocoded places match this TIPNR place	a03be2e; ad6b2b7
+	Tarshish@1Ki.10.22-Jon	shared: several geocoded places match this TIPNR place	a5f43dd; af79c1d
+	Timnah@Gen.38.12-2Ch	shared: several geocoded places match this TIPNR place	a17c178; a21f909
+	Zarethan@Jos.3.16-2Ch	shared: several geocoded places match this TIPNR place	a0bccbd; a6dc035; afa84ca
+	Zemaraim@Jos.18.22-2Ch	shared: several geocoded places match this TIPNR place	a5a92d1; a811a10
+	Zered@Num.21.12-Deu	shared: several geocoded places match this TIPNR place	aaa2177; ab5161f
+	Ziph@Jos.15.55-Psa	shared: several geocoded places match this TIPNR place	a50057d; a9b852f
+	Zoar@Gen.13.10-Jer	shared: several geocoded places match this TIPNR place	a74c453; aacfcda
 	a012133	ambiguous: several unjoined TIPNR places have the same name	Aphek@1Ki.20.26-2Ki; Aphek@Jos.12.18-1Sa; Aphek@Jos.13.4-Jdg
 	a031bda	not matched: no unjoined TIPNR place has the same name	Cana@Jos.19.28
 	a040ba5	not matched: no tag; left to the AI step	
