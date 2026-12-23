@@ -57,11 +57,22 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(fake.calls), 2)
 
     def test_an_unusable_answer_is_saved_as_rejected_and_not_asked_again(self):
-        counts = self.go(Fake('{"picks": ["c9"], "reason": "x"}'), [job("A")])
+        bad = '{"picks": ["c9"], "reason": "x"}'
+        counts = self.go(Fake(bad, bad, bad), [job("A")])
         self.assertEqual(counts["rejected"], 1)
         again = Fake()
         self.go(again, [job("A")])
         self.assertEqual(again.calls, [])
+
+    def test_an_unreadable_answer_is_asked_again_and_the_good_one_kept(self):
+        fake = Fake("{picks: [c1]}")
+        counts = self.go(fake, [job("A")])
+        self.assertEqual((len(fake.calls), counts["rejected"]), (2, 0))
+
+    def test_an_answer_unreadable_every_time_is_saved_as_refused(self):
+        fake = Fake("no", "no", "no")
+        counts = self.go(fake, [job("A")])
+        self.assertEqual((len(fake.calls), counts["rejected"]), (d.REASKS + 1, 1))
 
     def test_a_failed_call_is_retried_then_stops_naming_the_heading_without_the_key(self):
         error = urllib.error.URLError(f"down {PLACEHOLDER}")
