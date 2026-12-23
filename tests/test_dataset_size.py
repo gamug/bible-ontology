@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bible_ontology import dataset_size
+from bible_ontology import dataset_size, manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "@prefix ex: <http://example.org/> .\n"
@@ -80,6 +80,14 @@ class MeasureTest(Base):
         data["name-0001.ttl"]["triples"] = 999  # the entry is current (same SHA-256), so it must be reused
         side.write_text(json.dumps(data), encoding="utf-8")
         self.assertEqual(self.rows()["alpha"]["triples"], 999 + 3)
+
+
+class FinishedOnlyTest(Base):
+    def test_the_default_still_refuses_an_unfinished_folder_and_finished_only_skips_it(self):
+        with self.assertRaises(manifest.ManifestError):
+            manifest.shard_records(self.build, KEYS)
+        names = {r["path"].split("/")[0] for r in manifest.shard_records(self.build, KEYS, finished_only=True)}
+        self.assertNotIn("gamma", names)
 
 
 class RenderTest(Base):

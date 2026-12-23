@@ -6,7 +6,7 @@ Measured on 2026-12-23 by `uv run python -m bible_ontology.dataset_size --build 
 
 - The shards are uploaded as Turtle, as they are in `build/`, uncompressed.
 - Hugging Face storage overhead and any compression are not decided.
-- A source with no finished build (no `build/<source>.done`) is `not built`, never zero, and is left out of the total.
+- A source with no finished build (no `build/<source>.done`) or with no shard is `not built`, never zero, and is left out of the total.
 - The AI-written part is the shards made from the answers of the model (`name-match-ai`, `place-match-ai` and the TIPNR `description` shards), as the release manifest marks them (ADR-034). A source with no such shard in the build shows 0, so 0 means none built yet, not none planned.
 - Triples are counted by rdflib, one count per shard, kept in `build/<source>.triples.json`.
 
