@@ -842,3 +842,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 is slower and goes beyond `FR-015`; option 3 would not check what each fixture must report.
 - **Traceability**: `FR-015`; WI-020
 - **External Docs**: https://www.w3.org/TR/shacl/
+
+### `adr-028`: DeepSeek suggestions for ambiguous name matches, kept separate and labelled
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: 599 of the 2,208 matched Nave's headings have several TIPNR candidates (`adr-012`, `adr-023`; the real run of WI-019). The deterministic rule keeps every candidate marked ambiguous and may not use verse overlap. The owner decided on 2026-12-22 to use DeepSeek to disambiguate, with the key in the local `.env` as `LLM_API_KEY`, to send each heading with the first lines of its Nave's entry and the TIPNR description of each candidate, and to keep the answers as labelled suggestion claims. The owner also allowed reading `.env` for this and asked for the `CLAUDE.md` rule to say so.
+- **Decision Drivers**:
+  - **Business goal**: fewer headings left with several candidates, without losing the audit trail
+  - **Technical constraint**: no identity is asserted (`adr-012`); AI output stays separate, labelled and removable (`adr-013`); no secret value is printed, logged, cached or committed
+  - **Quality attribute**: a run that is stopped resumes, and every answer is saved so nothing is paid for twice
+- **Considered Options**:
+  1. `python -m bible_ontology.disambiguate` asks DeepSeek once per ambiguous heading, validates that every pick is one of the heading's candidates, saves each answer, and writes each pick as a separate `NameMatch` claim marked AI-suggested with model, date and reason, in its own shard; the deterministic claims stay unchanged
+  2. Write the answers to a worksheet only, for the owner to review before anything enters the graph
+  3. Replace the ambiguous claims with the model's pick
+- **Decision**: Adopt option 1, as the owner chose on 2026-12-22. What is sent per heading is the heading, the first lines of its Nave's entry without verse references, and for each candidate the TIPNR tag, kind and short description; nothing about the owner or the repository. The call is `https://api.deepseek.com/chat/completions` with the model `deepseek-flash` (an option), temperature 0 and a JSON answer `{"picks": [tags], "reason": text}`; an empty list means none of them. A pick outside the candidates is rejected and listed. The script loads `LLM_API_KEY` itself, from the environment or the local `.env`, and never prints it. Answers are saved one per heading under `build/` so a stopped run resumes and a rerun costs nothing; a bar shows progress; `--limit` runs a trial and `--dry-run` sends nothing. The claims use the AI properties of `adr-013` and a new `method` value `ai-suggested`, with a shape that requires model, date and reason. Nothing is uploaded to Hugging Face.
+- **Consequences (Positive)**: Ambiguous headings get a reviewable suggestion; the graph can drop every suggestion without touching another arc; each answer is cached.
+- **Consequences (Trade-offs)**: An outside service sees Nave's and TIPNR text (Nave's is public domain, TIPNR is CC BY 4.0); the answers can be wrong and a rerun on another model date can differ; the repository holds a new use of a secret.
+- **Mitigation**: A suggestion is never identity and is marked AI-suggested with its reason; a pick outside the candidates is rejected; the cache and the reports hold tags and reasons, never the key; the release manifest lists the shard as AI-written.
+- **Rejected Options**: Option 2 delays the use of the answers the owner asked for (the claims can still be reviewed afterwards); option 3 hides the candidates and the audit trail that `adr-012` relies on.
+- **Traceability**: `FR-012`, `FR-017`, `FR-021`, `FR-022`; WI-027
+- **External Docs**: https://api-docs.deepseek.com/
