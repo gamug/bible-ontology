@@ -63,7 +63,7 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 | `seeAlso` | `Topic` | `Topic` | none | Nave's cross-reference; unresolved targets carry the raw text instead |
 | `topicPassage` | `Topic` | `Passage` | none | The verses attached to a Nave's line |
 | `nameMatchTarget` | `NameMatch` | entity | none | The TIPNR side of a match; the Nave's side is `claimSubject` |
-| `placeMatchTarget` | `PlaceMatch` | `Place` | none | The TIPNR side of a place match; the geocoded side is `geocodedPlaceId` |
+| `placeMatchTarget` | `PlaceMatch` | `Place` | none | The TIPNR side of a place match; the geocoded side is the claim subject, a node minted from the OpenBible place id (`.../id/geocoded-place/<id>`), also kept readable in `geocodedPlaceId`. The node has no type and no other triple; a later task links the `Location` nodes to it |
 | `crossReference` | `Passage` | `Passage` | none | OpenBible arc with 10 or more votes, target as from-to bounds |
 | `relevantTo` | `SearchTopic` | `Passage` | none | OpenBible topical passage arc |
 
@@ -98,7 +98,7 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `score` | `Claim` | decimal | OpenBible topical score; on the arc only |
 | `noVerseInSource` | `Claim` | boolean | True when the source gives no backing passage; verses are never invented |
 | `geocodedPlaceId` | `PlaceMatch` | string | The OpenBible place id of the geocoded side of a place match (adr-030) |
-| `method` | `NameMatch`, `PlaceMatch` | string | On a name match: `exact-normalised`, `alias` or `ai-suggested` (adr-028). On a place match: `name-match` or `ai-suggested` (adr-030) |
+| `method` | `NameMatch`, `PlaceMatch` | string | On a name match: `exact-normalised`, `alias` or `ai-suggested` (adr-028). On a place match: `name-match` (one candidate) or `ai-suggested` (adr-030) |
 | `aiReason` | `NameMatch`, `PlaceMatch` | string | The model's reason for an `ai-suggested` match (adr-028, adr-030) |
 | `ambiguous` | `NameMatch`, `PlaceMatch` | boolean | True when several candidates exist |
 | `candidateCount` | `NameMatch`, `PlaceMatch` | integer | Number of TIPNR candidates |

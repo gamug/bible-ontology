@@ -215,9 +215,11 @@ def _place_match_triples(source: Source, place_id: str, target: URIRef, method: 
         raise ClaimError(f"a place match names the geocoded place by its id, got {place_id!r}")
     if not isinstance(target, URIRef):
         raise ClaimError(f"a place match points at a TIPNR place IRI, got {target!r}")
-    claim = _claim_iri(source, BO.placeMatchTarget, URIRef(f"{BASE}id/geocoded-place/{place_id}"), str(target))
+    node = URIRef(f"{BASE}id/geocoded-place/{place_id}")
+    claim = _claim_iri(source, BO.placeMatchTarget, node, str(target))
     return claim, {
         (claim, RDF.type, BO.PlaceMatch),
+        (claim, BO.claimSubject, node),
         (claim, BO.geocodedPlaceId, Literal(place_id)),
         (claim, BO.placeMatchTarget, target),
         (claim, BO.source, source_iri(source)),
@@ -240,8 +242,8 @@ def _write_place_match(graph: Graph, claim: URIRef, triples: set, place_id: str,
 def add_place_match(graph: Graph, source: Source, geocoded_place_id: str, target: URIRef) -> URIRef:
     """Add a `PlaceMatch` claim from a geocoded place to the one TIPNR place of the same name (adr-030).
 
-    The geocoded place is named by its OpenBible id, a literal, so the claim has no subject node. A match is no
-    shortcut and no identity: there is no triple between the two ends, only the claim. It has method `name-match`,
+    The geocoded place is a node minted from its OpenBible id and is the claim subject; the id is also kept on the
+    claim. A match is no shortcut and no identity: there is no triple between the two ends, only the claim. It has method `name-match`,
     one candidate, and the source gives no verse for it.
     """
     claim, triples = _place_match_triples(source, geocoded_place_id, target, "name-match", 1)
@@ -262,10 +264,10 @@ def add_suggested_place_match(
     """Add the claim that a language model suggests a geocoded place may be a TIPNR place (adr-030); never identity.
 
     It is a `PlaceMatch` with method `ai-suggested`, marked AI-generated, with the model, the date and the model's
-    reason. The place had several candidates, so it is ambiguous.
+    reason. It is ambiguous when the place had several candidates; the Wikidata-alias path may give just one.
     """
-    if type(candidate_count) is not int or candidate_count < 2:
-        raise ClaimError(f"a suggestion is for a place with 2 or more candidates, got {candidate_count!r}")
+    if type(candidate_count) is not int or candidate_count < 1:
+        raise ClaimError(f"a suggestion is for a place with 1 or more candidates, got {candidate_count!r}")
     for name, value in (("model", model), ("date", date), ("reason", reason)):
         if not isinstance(value, str) or not value.strip():
             raise ClaimError(f"a suggestion has a non-blank {name}, got {value!r}")

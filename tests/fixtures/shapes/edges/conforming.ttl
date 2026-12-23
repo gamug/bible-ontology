@@ -117,12 +117,14 @@ ex:m9 a bo:NameMatch ;
     bo:candidateCount 3 ;
     bo:nameMatchTarget ex:person .
 ex:pm0 a bo:PlaceMatch ;
+    bo:claimSubject ex:geocoded ;
     bo:geocodedPlaceId "a0009b3" ;
     bo:method "name-match" ;
     bo:ambiguous false ;
     bo:candidateCount 1 ;
     bo:placeMatchTarget ex:place .
 ex:pm1 a bo:PlaceMatch ;
+    bo:claimSubject ex:geocoded ;
     bo:geocodedPlaceId "a0009b4" ;
     bo:method "ai-suggested" ;
     bo:ambiguous true ;

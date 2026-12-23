@@ -91,7 +91,7 @@ bo:nameMatchTarget a owl:ObjectProperty, owl:FunctionalProperty ;
 
 bo:placeMatchTarget a owl:ObjectProperty, owl:FunctionalProperty ;
     rdfs:label "place match target"@en ;
-    rdfs:comment "The TIPNR place of a place match, one per claim (adr-030). The geocoded side is the geocoded place id."@en ;
+    rdfs:comment "The TIPNR place of a place match, one per claim (adr-030). The geocoded side is the claim subject, a node minted from the geocoded place id."@en ;
     rdfs:domain bo:PlaceMatch ;
     rdfs:range bo:Place .
 

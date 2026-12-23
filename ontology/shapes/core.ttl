@@ -25,21 +25,7 @@ bos:Claim a sh:NodeShape ;
         bos:marker , bos:descentKind , bos:votes , bos:score , bos:noVerseInSource , bos:unresolvedTarget .
 
 bos:claimSubject a sh:PropertyShape ;
-    sh:path bo:claimSubject ; sh:maxCount 1 ; sh:nodeKind sh:BlankNodeOrIRI .
-
-# Every claim has a subject, except a PlaceMatch: its geocoded side is an id, not a node (adr-030).
-bos:ClaimSubjectRequired a sh:NodeShape ;
-    sh:targetClass bo:Claim ;
-    sh:sparql [
-        sh:message "A claim needs claimSubject unless it is a PlaceMatch." ;
-        sh:prefixes bos: ;
-        sh:select """
-            SELECT $this WHERE {
-                FILTER NOT EXISTS { $this a bo:PlaceMatch }
-                FILTER NOT EXISTS { $this bo:claimSubject ?s }
-            }
-        """ ;
-    ] .
+    sh:path bo:claimSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:BlankNodeOrIRI .
 
 # Not every claim has a predicate: a NameMatch stands for no shortcut (see ClaimObjectRequired).
 bos:claimPredicate a sh:PropertyShape ;

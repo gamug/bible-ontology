@@ -4,16 +4,17 @@ import unittest
 from dataclasses import replace
 
 from pyshacl import validate
-from rdflib import OWL, RDF, SKOS, Graph, Literal, Namespace
+from rdflib import OWL, RDF, SKOS, Graph, Literal, Namespace, URIRef
 from shacl_helper import ONTOLOGY
 
 from bible_ontology.claims import ClaimError, add_place_match, add_source, add_suggested_place_match
-from bible_ontology.passage import BO
+from bible_ontology.passage import BASE, BO
 from bible_ontology.pins import load_pins
 
 EX = Namespace("https://example.org/fixture/")
 SOURCE = load_pins()["name-match"]  # any pinned source stands in; the real one is added with the converter
 PLACE_ID = "a0001zz"  # an invented id
+NODE = URIRef(f"{BASE}id/geocoded-place/{PLACE_ID}")
 
 
 def plain(graph=None, place_id=PLACE_ID, target=EX.place, source=SOURCE):
@@ -28,12 +29,13 @@ def suggested(graph=None, place_id=PLACE_ID, target=EX.place, source=SOURCE, **k
 
 
 class PlaceMatchClaimTest(unittest.TestCase):
-    def test_a_name_match_is_one_claim_with_the_place_id_the_target_and_no_verse(self):
+    def test_a_name_match_is_one_claim_with_the_place_node_id_target_and_no_verse(self):
         graph, claim = plain()
         self.assertEqual(
             set(graph.predicate_objects(claim)),
             {
                 (RDF.type, BO.PlaceMatch),
+                (BO.claimSubject, NODE),
                 (BO.geocodedPlaceId, Literal(PLACE_ID)),
                 (BO.placeMatchTarget, EX.place),
                 (BO.source, add_source(Graph(), SOURCE)),
@@ -55,6 +57,16 @@ class PlaceMatchClaimTest(unittest.TestCase):
         self.assertEqual(graph.value(claim, BO.generatedOn), Literal("2026-12-22"))
         self.assertEqual(graph.value(claim, BO.aiReason), Literal("The verses fit one."))
         self.assertEqual(graph.value(claim, BO.noVerseInSource), Literal(True))
+
+    def test_a_suggestion_may_have_a_single_candidate_and_is_then_not_ambiguous(self):
+        graph, claim = suggested(candidate_count=1)
+        self.assertEqual(graph.value(claim, BO.ambiguous), Literal(False))
+        self.assertEqual(graph.value(claim, BO.candidateCount), Literal(1))
+
+    def test_the_geocoded_place_node_is_the_claim_subject_and_has_no_other_triple(self):
+        graph, claim = plain()
+        self.assertEqual(graph.value(claim, BO.claimSubject), NODE)
+        self.assertEqual(list(graph.predicate_objects(NODE)), [])
 
     def test_a_claim_stands_for_no_shortcut_and_no_identity(self):
         for make in (plain, suggested):
@@ -78,12 +90,12 @@ class PlaceMatchClaimTest(unittest.TestCase):
     def test_the_same_claim_twice_is_one_claim_and_a_different_statement_of_it_is_refused(self):
         graph, claim = plain()
         plain(graph)
-        self.assertEqual(len(list(graph.triples((claim, None, None)))), 8)
+        self.assertEqual(len(list(graph.triples((claim, None, None)))), 9)
         with self.assertRaises(ClaimError):
             suggested(graph)
         graph, claim = suggested()
         suggested(graph)
-        self.assertEqual(len(list(graph.triples((claim, None, None)))), 12)
+        self.assertEqual(len(list(graph.triples((claim, None, None)))), 13)
         with self.assertRaises(ClaimError):
             suggested(graph, reason="Another reason.")
         with self.assertRaises(ClaimError):
@@ -103,7 +115,7 @@ class PlaceMatchClaimTest(unittest.TestCase):
 
     def test_what_is_not_a_suggestion_is_refused(self):
         for label, kwargs in {
-            "a single candidate": {"candidate_count": 1},
+            "no candidate": {"candidate_count": 0},
             "a flag for a count": {"candidate_count": True},
             "a text count": {"candidate_count": "2"},
             "blank model": {"model": " "},

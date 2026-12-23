@@ -2,6 +2,7 @@
 @prefix ex: <https://example.org/fixture/> .
 
 ex:x a bo:PlaceMatch ;
+    bo:claimSubject ex:geocoded ;
     bo:geocodedPlaceId "a0009b3" ;
     bo:method "name-match" ;
     bo:candidateCount 1 ;

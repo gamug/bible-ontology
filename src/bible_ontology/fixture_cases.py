@@ -6,7 +6,7 @@ WARNING = "Warning"
 # Each fixture breaks one rule; the value is exactly what must be reported.
 CORE = {
     "conforming": set(),
-    "missing-subject": {("ClaimSubjectRequired", VIOLATION)},
+    "missing-subject": {("claimSubject", VIOLATION)},
     "missing-predicate": {("ClaimPredicateRequired", VIOLATION)},
     "missing-object": {("ClaimObjectRequired", VIOLATION)},
     "missing-source": {("source", VIOLATION)},
@@ -24,6 +24,7 @@ CORE = {
     "unresolved": {("ClaimUnresolvedTarget", WARNING)},
     "unresolved-with-object": {("ClaimUnresolvedHasNoObject", VIOLATION), ("ClaimUnresolvedTarget", WARNING)},
     "undeclared-property": {("Claim", VIOLATION)},
+    "place-has-sameAs": {("Claim", VIOLATION)},
     "literal-object": {("claimObject", VIOLATION)},
     "untyped-claim": {("ClaimTyped", VIOLATION)},
     # A subclass of Claim is checked too: the shortcut ex:passage bo:alignsTo ex:other is missing.
@@ -152,7 +153,7 @@ EDGES = {
     "place-missing-ambiguous": {("ambiguous", VIOLATION)},
     "place-missing-candidateCount": {("candidateCount", VIOLATION)},
     "place-ambiguous-single": {("AmbiguousExactly", VIOLATION)},
-    "place-unflagged-several": {("AmbiguousExactly", VIOLATION)},
+    "place-unflagged-several": {("AmbiguousExactly", VIOLATION), ("PlaceNameMatchSingle", VIOLATION)},
     "place-ai-missing-flag": {("AiSuggestionComplete", VIOLATION)},
     "place-ai-flag-false": {("AiSuggestionComplete", VIOLATION), ("matchAiGenerated", VIOLATION)},
     "place-ai-missing-model": {("AiSuggestionComplete", VIOLATION)},
@@ -160,7 +161,8 @@ EDGES = {
     "place-ai-missing-reason": {("AiSuggestionComplete", VIOLATION)},
     "place-ai-blank-reason": {("matchAiReason", VIOLATION)},
     "place-ai-fields-on-name-match": {("AiFieldsOnlyOnSuggestion", VIOLATION)},
-    "place-has-subject": {("placeMatchNoSubject", VIOLATION)},
+    "place-has-nameMatchTarget": {("placeMatchNoNameMatchTarget", VIOLATION)},
+    "place-name-match-several": {("PlaceNameMatchSingle", VIOLATION)},
     "place-has-object": {("nameMatchNoObject", VIOLATION)},
     "place-has-predicate": {("nameMatchNoPredicate", VIOLATION)},
     "placeMatchTarget-on-plain-claim": {("PlaceMatchTyped", VIOLATION)},

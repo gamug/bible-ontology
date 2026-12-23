@@ -181,13 +181,13 @@ bos:nameMatchNoPredicate a sh:PropertyShape ;
     sh:path bo:claimPredicate ; sh:maxCount 0 .
 
 # Place matches (adr-030). The geocoded side is its OpenBible place id and the TIPNR side is placeMatchTarget. A match
-# is never identity and stands for no shortcut. It has no subject, object or predicate node, and the method, count,
+# is never identity and stands for no shortcut. Its subject is the node of the geocoded place; it has no object or predicate node, and the method, count,
 # ambiguity and AI rules are those of a name match, with the method values name-match and ai-suggested.
 
 bos:PlaceMatch a sh:NodeShape ;
     sh:targetClass bo:PlaceMatch ;
     sh:property bos:geocodedPlaceId , bos:placeMatchTarget , bos:placeMatchMethod , bos:ambiguous ,
-        bos:candidateCount , bos:placeMatchNoSubject , bos:nameMatchNoObject , bos:nameMatchNoPredicate ,
+        bos:candidateCount , bos:placeMatchNoNameMatchTarget , bos:nameMatchNoObject , bos:nameMatchNoPredicate ,
         bos:matchAiGenerated , bos:matchAiModel , bos:matchGeneratedOn , bos:matchAiReason .
 
 bos:geocodedPlaceId a sh:PropertyShape ;
@@ -199,8 +199,21 @@ bos:placeMatchTarget a sh:PropertyShape ;
 bos:placeMatchMethod a sh:PropertyShape ;
     sh:path bo:method ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "name-match" "ai-suggested" ) .
 
-bos:placeMatchNoSubject a sh:PropertyShape ;
-    sh:path bo:claimSubject ; sh:maxCount 0 .
+bos:placeMatchNoNameMatchTarget a sh:PropertyShape ;
+    sh:path bo:nameMatchTarget ; sh:maxCount 0 .
+
+bos:PlaceNameMatchSingle a sh:NodeShape ;
+    sh:targetClass bo:PlaceMatch ;
+    sh:sparql [
+        sh:message "a name-match place match has exactly one candidate." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:method "name-match" ; bo:candidateCount ?count .
+                FILTER (?count != 1)
+            }
+        """ ;
+    ] .
 
 # An AI suggestion is a name match with method ai-suggested. It says which model and when, and why (adr-028).
 
