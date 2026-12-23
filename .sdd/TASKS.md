@@ -30,7 +30,7 @@ This Work Item proves that a rerun of any converter on the same pinned sources, 
 - **Work Item:** WI-021
 - **Depends on:** TASK-107
 - **Acceptance criteria:** AC-FR016-01
-- **Action:** Test first: run each converter on its fixture in two subprocesses with different `PYTHONHASHSEED` values and from different working folders, and compare all bytes; assert that no shard or report holds `\r` or a platform path separator. Confirm that `adr-009` covers the determinism rule, or ask the owner. Run every real converter twice on the pinned inputs on this machine, compare the hashes, record the result, and move WI-021 to `CHANGELOG.md`.
+- **Action:** Test first: run each converter on its fixture in two subprocesses with different `PYTHONHASHSEED` values and from different working folders, and compare all bytes; assert that no shard or report holds `\r` or a platform path separator. Confirm that an Accepted ADR (`adr-009` names byte-identical rerun as a driver) covers the determinism rule, or ask the owner. Run every real converter twice on the pinned inputs on this machine, compare the hashes, record the result, and move WI-021 to `CHANGELOG.md`.
 
 ## WI-022 - AI-labelled TIPNR descriptions
 
@@ -52,4 +52,4 @@ This Work Item writes the AI-written TIPNR descriptions (`@Brief`, `@Short`, `@A
 - **Work Item:** WI-022
 - **Depends on:** TASK-109
 - **Acceptance criteria:** AC-FR017-01
-- **Action:** Test first: with the description shard deleted every other shard is byte-identical and the rest of the graph passes every shape; no arc or shape refers to an `AiDescription` except `describes` from it; shape fixtures cover a description without model, without date and with `aiGenerated false`. Update `docs/design/ontology-terms.md`, run the real conversion, commit the report and move WI-022 to `CHANGELOG.md`. The release manifest stays with WI-023.
+- **Action:** Test first: with the description shard deleted every other shard is byte-identical and the rest of the graph passes every shape (checked on the real output as well as fixtures); no arc or shape refers to an `AiDescription` except `describes` from it; shape fixtures cover a description without model, without date and with `aiGenerated false`. Update `docs/design/ontology-terms.md`, run the real conversion, commit the report and move WI-022 to `CHANGELOG.md`. The release manifest stays with WI-023.
