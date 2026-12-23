@@ -58,8 +58,20 @@ def _cell(value: object) -> str:
     return text.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
 
 
+TEXT_LIMIT = 200  # characters of source text kept in a report line (adr-025: no stretch of the source)
+
+
+def _excerpt(value: object) -> str:
+    text = "" if value is None else str(value)
+    if len(text) <= TEXT_LIMIT:
+        return text
+    return f"{text[:TEXT_LIMIT]}... ({len(text) - TEXT_LIMIT} more characters)"
+
+
 def report_text(skipped: Iterable[Skipped]) -> str:
     """A tab-separated table, one row per item, in an order that does not depend on the importer's."""
-    rows = sorted((_cell(item.line), _cell(item.tag), _cell(item.reason), _cell(item.text)) for item in skipped)
+    rows = sorted(
+        (_cell(item.line), _cell(item.tag), _cell(item.reason), _cell(_excerpt(item.text))) for item in skipped
+    )
     rows.sort(key=lambda row: (int(row[0]) if row[0] else -1, row[1], row[2], row[3]))
     return "\n".join("\t".join(row) for row in [("line", "record", "reason", "text"), *rows]) + "\n"

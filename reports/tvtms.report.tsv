@@ -1,0 +1,889 @@
+line	record	reason	text
+		TVTMS cells left out	1313
+		TVTMS cells left out: the same alignment is already written	2
+		TVTMS cells read	2444
+		TVTMS cells written	1131
+		cells equal to the English cell, so no arc	1098
+		rows marked # not read	16
+166	Gen.2:24--3:1	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg NETS)
+171	Gen.5:31--6:1	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+171	Gen.5:31--6:1	column not read: it is not English, Hebrew, Latin or Greek	LatinUndivided
+176	Gen.5:31--6:1	cell not written: the cell is a subverse	latin: Gen.5:31.1
+177	Gen.5:31--6:1	cell not written: the cell is a subverse	greek: Gen.6:1.1
+177	Gen.5:31--6:1	cell not written: the cell is a subverse	latin: Gen.5:31.2
+178	Gen.5:31--6:1	cell not written: the cell is a subverse	greek: Gen.6:1.2
+187	Gen.36:43--37:2	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)
+194	Gen.49:32-33	cell not written: the cell is Absent	latin: Absent
+200	Gen.50:22-26	cell not written: the cell is Absent	latin: Absent [=Gen.50:22]
+224	Exo.25:6-25:35	column not read: it is not English, Hebrew, Latin or Greek	Greek (NETS)
+224	Exo.25:6-25:35	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+230	Exo.28:22-28:43	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+234	Exo.28:22-28:43	cell not written: the cell is a subverse	greek: Exo.28:22.0
+235	Exo.28:22-28:43	cell not written: the cell is a subverse	greek: Exo.28:22.1-6
+239	Exo.35:8-35:27	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (NETS)*
+239	Exo.35:8-35:27	column not read: it is not English, Hebrew, Latin or Greek	Greek3 (Brenton)
+243	Exo.35:8-35:27	cell not written: the cell has a verse in brackets	greek: Exo.35:8 [Empty]
+250	Exo.35:8-35:27	cell not written: the cell has a verse in brackets	greek: Exo.35:15 [Empty]
+253	Exo.35:8-35:27	cell not written: the cell has a verse in brackets	greek: Exo.35:18 [Empty]
+256	Exo.36:8-36:38	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided*
+259	Exo.36:8-36:38	cell not written: the cell is a list	greek: Exo.37:1, 2.1
+260	Exo.36:8-36:38	cell not written: the cell is a list	greek: Exo.37:2.0, 2.2
+261	Exo.36:8-36:38	cell not written: the cell is a subverse	greek: Exo.37:2.3-5
+262	Exo.36:8-36:38	cell not written: the cell is a subverse	greek: Exo.37:2.6
+263	Exo.36:8-36:38	cell not written: the cell is a subverse	greek: Exo.37:2.7-27
+266	Exo.37:1-37:29	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided*
+271	Exo.37:1-37:29	cell not written: the cell is Absent	greek: Absent [=Exo.38:4]
+273	Exo.37:1-37:29	cell not written: the cell is a subverse	greek: Exo.38:11.1
+274	Exo.37:1-37:29	cell not written: the cell is a list	greek: Exo.38:9, 11.2
+275	Exo.37:1-37:29	cell not written: the cell is a subverse	greek: Exo.38:11.3
+276	Exo.37:1-37:29	cell not written: the cell is a list	greek: Exo.38:10, 11.4
+277	Exo.37:1-37:29	cell not written: the cell is a subverse	greek: Exo.38:11.5
+278	Exo.37:1-37:29	cell not written: the cell is a list	greek: Exo.38:11.0, 11.6
+280	Exo.37:1-37:29	cell not written: the cell is a list	greek: Exo.38:13, 17.1
+281	Exo.37:1-37:29	cell not written: the cell is a list	greek: Exo.38:14, 15, 17.2
+282	Exo.37:1-37:29	cell not written: the cell is a list	greek: Exo.38:16, 17.3
+283	Exo.37:1-37:29	cell not written: the cell is a subverse	greek: Exo.38:17.4-6
+284	Exo.37:1-37:29	cell not written: the cell is a list	greek: Exo.38:17.0, 17.7
+285	Exo.37:1-37:29	row not read: the English cell is not a plain reference	Exo.37:24-28.0
+286	Exo.37:1-37:29	row not read: the English cell is a subverse	Exo.37:28.1
+295	Exo.38:1-38:31	cell not written: the cell is Absent	greek: Absent [=Exo.38:24]
+298	Exo.38:1-38:31	cell not written: the cell is not a plain reference	greek: Exo.37:17; 38:20
+299	Exo.38:1-38:31	cell not written: the cell is not a plain reference	greek: Exo.37:18; 38:21
+305	Exo.39:1-39:43	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg NETS)*
+309	Exo.39:1-39:43	cell not written: the cell is not a plain reference	greek: Exo.36:8; 39:12
+318	Exo.39:1-39:43	cell not written: the cell is a list	greek: Exo.39:10,11
+325	Exo.39:1-39:43	cell not written: the cell is Absent	greek: Absent [=Exo.39:15]
+332	Exo.40:9-40:38	cell not written: the cell is Absent	greek: Absent
+335	Exo.40:9-40:38	cell not written: the cell is Absent	greek: Absent
+338	Exo.40:9-40:38	cell not written: the cell is Absent	latin: Absent [=Exo.40:13]
+340	Exo.40:9-40:38	cell not written: the cell is Absent	greek: Absent
+343	Exo.40:9-40:38	cell not written: the cell is Absent	greek: Absent [=Exo.38:27]
+344	Exo.40:9-40:38	cell not written: the cell is Absent	greek: Absent [=Exo.38:27]
+357	Lev.14:55-14:57	column not read: it is not English, Hebrew, Latin or Greek	Slavonic
+363	Lev.16:34-35	column not read: it is not English, Hebrew, Latin or Greek	Japanese
+370	Lev.26:45-46	cell not written: the cell is Absent	latin: Absent [=Lev.26:45]
+391	Num.11:34-35	cell not written: the cell is Absent	latin: Absent [=Num.11:34]
+412	Num.26:1-26:47	cell not written: the cell is not a plain reference	hebrew: Num.25:19; 26:1
+436	Deu.14:14-14:29	cell not written: the cell is Absent	greek: Absent [=Deu.14:14]
+439	Deu.22:30--23:25	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)
+457	Jos.5:14--6:27	column not read: it is not English, Hebrew, Latin or Greek	Slavonic
+465	Jos.8:30--9:27	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)
+465	Jos.8:30--9:27	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided*
+470	Jos.8:30--9:27	cell not written: the cell is a subverse	greek: Jos.9:2.1-6
+471	Jos.8:30--9:27	cell not written: the cell is a subverse	greek: Jos.9:2.0
+472	Jos.8:30--9:27	row not read: the English cell is a subverse	Jos.9:27.0
+473	Jos.8:30--9:27	row not read: the English cell is a subverse	Jos.9:27.1-6
+477	Jos.10:43	cell not written: the cell is Absent	greek: Absent
+481	Jos.13:33	cell not written: the cell is Absent	greek: Absent
+486	Jos.21:36-21:45	cell not written: the cell is Absent	latin: Absent [=Jos.21:36]
+488	Jos.21:36-21:45	cell not written: the cell is Absent	latin: Absent [=Jos.21:37]
+491	Jos.24:29-24:31	column not read: it is not English, Hebrew, Latin or Greek	Bulgarian
+491	Jos.24:29-24:31	column not read: it is not English, Hebrew, Latin or Greek	Greek2*
+499	Jos.24:29-24:31	row not read: the English cell is a subverse	Jos.24:33.1
+500	Jos.24:29-24:31	row not read: the English cell is a subverse	Jos.24:33.2
+509	Jdg.21:24-25	cell not written: the cell is Absent	latin: Absent [=Jdg.21:24]
+513	1Sa.17:55-58	cell not written: the cell is Absent	greek: Absent
+517	1Sa.18:30	cell not written: the cell is Absent	greek: Absent
+522	1Sa.20:42--21:15	cell not written: the cell is not a plain reference	greek: 1Sa.20:42; 21:1
+522	1Sa.20:42--21:15	cell not written: the cell is not a plain reference	hebrew: 1Sa.20:42; 21:1
+535	1Ki.2:8--7:23	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided*
+539	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.2:8 [=1Ki.2:35.11-13]
+540	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.2:9 [=1Ki.2:35.14]
+541	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.2:35.0-14 [=1Ki.4:29-30; 3:1; 5:15; 7:23; 9:10,15,23,24,25; 2:8-9 / .1= /4:29 .2=4:30 / .3=3:1 / .4=5:15 / .5=7:23 / .6=9:24 / .7=9:25 / .8=9:23 / .9=9:15 / .10=9:10 / .11=2:8.1 / .12=2:8.2... (23 more characters)
+542	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.2:46.0-11 [=1Ki.4:2-5,20-26; 9:18-19]
+543	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.5:14.1 [=1Ki.2:35.3]
+547	1Ki.2:8--7:23	cell not written: the cell is a subverse	greek: 1Ki.2:46.1-5
+548	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.2:46.10-11 [=1Ki.10:26.1]
+551	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.5:4 [=1Ki.2:46.6]
+552	1Ki.2:8--7:23	cell not written: the cell is a subverse	greek: 1Ki.2:46.7-8
+553	1Ki.2:8--7:23	cell not written: the cell is a subverse	greek: 1Ki.2:46.9
+555	1Ki.2:8--7:23	cell not written: the cell is Absent	greek: Absent [=1Ki.5:1]
+556	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.5:9 [=1Ki.2:35.1]
+557	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.5:10 [=1Ki.2:35.2]
+559	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.5:14.0-2 [=1Ki.3:1; 9:16]
+561	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.5:29 [=1Ki.2:35.4]
+563	1Ki.2:8--7:23	cell not written: the cell has a verse in brackets	greek: 1Ki.7:10 [=1Ki.2:35.5]
+565	1Ki.5:17--6:38	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+570	1Ki.5:17--6:38	cell not written: the cell is a subverse	greek: 1Ki.6:1.1
+571	1Ki.5:17--6:38	cell not written: the cell has a verse in brackets	greek: 1Ki.6:1.2[=+5:32]
+572	1Ki.5:17--6:38	cell not written: the cell is a subverse	greek: 1Ki.6:1.0
+573	1Ki.5:17--6:38	cell not written: the cell is a subverse	greek: 1Ki.6:1.3
+574	1Ki.5:17--6:38	cell not written: the cell is a subverse	greek: 1Ki.6:1.4
+578	1Ki.7:1-7:51	cell not written: the cell is a list	greek: 1Ki.7:38, 50
+584	1Ki.7:1-7:51	cell not written: the cell is Absent	greek: Absent
+590	1Ki.7:1-7:51	cell not written: the cell is Absent	greek: Absent
+598	1Ki.8:12--10:26	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided*
+602	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.8:53.1
+603	1Ki.8:12--10:26	cell not written: the cell is Absent	greek: Absent [=1Ki.8:53.1]
+604	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.8:53.0
+605	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.9:9.0
+606	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.10:22.1
+607	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.5:14.2
+608	1Ki.8:12--10:26	cell not written: the cell is Absent	greek: Absent [=1Ki.10:22.1]
+609	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.10:22.2
+610	1Ki.8:12--10:26	cell not written: the cell is Absent	greek: Absent [=1Ki.10:22.2]
+611	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.10:22.3
+612	1Ki.8:12--10:26	cell not written: the cell is Absent	greek: Absent [=1Ki.2:35.8-10]
+613	1Ki.8:12--10:26	cell not written: the cell has a verse in brackets	greek: 1Ki.9:9.1 [=1Ki.2:35.6]
+614	1Ki.8:12--10:26	cell not written: the cell is Absent	greek: Absent [=1Ki.2:35.7]
+615	1Ki.8:12--10:26	cell not written: the cell is a subverse	greek: 1Ki.10:22.0
+616	1Ki.8:12--10:26	cell not written: the cell has a verse in brackets	greek: 1Ki.10:26.0-1 [=1Ki.4:21]
+625	1Ki.11:21--14:20	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided*
+628	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.11:14.0
+629	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:19 [=1Ki.12:24.5]
+630	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:21 [=1Ki.12:24.4]
+631	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:22 [=1Ki.12:24.4]
+632	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.11:14.1
+633	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.11:14.2
+634	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.11:14.2
+635	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:26 [=1Ki.12:24.2]
+636	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:27 [=1Ki.12:24.2]
+637	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:28 [=1Ki.12:24.2]
+638	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:31 [=1Ki.12:24.14]
+639	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:40 [=1Ki.12:24.3]
+640	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.11:43 [=1Ki.12:24.1]
+641	1Ki.11:21--14:20	cell not written: the cell is Absent	greek: Absent [=1Ki.11:43]
+642	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:3 [=1Ki.12:24.15]
+643	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:4 [=1Ki.12:24.15]
+644	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:5 [=1Ki.12:24.15]
+645	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:6 [=1Ki.12:24.16]
+646	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:7 [=1Ki.12:24.16]
+647	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:8 [=1Ki.12:24.17]
+648	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:9 [=1Ki.12:24.17]
+649	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:10 [=1Ki.12:24.17]
+650	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:11 [=1Ki.12:24.17]
+651	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:14 [=1Ki.12:24.18]
+652	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:16 [=1Ki.12:24.19]
+653	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:17 [=1Ki.12:24.20]
+654	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:21 [=1Ki.12:24.21]
+655	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:22 [=1Ki.12:24.22]
+656	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:23 [=1Ki.12:24.22]
+657	1Ki.11:21--14:20	cell not written: the cell has a verse in brackets	greek: 1Ki.12:24.0-23 [=1Ki.11:19,21-22,24,26-28,31,40,43; 12:3-11,14,16-17,21-24; 14:1-6,11-12,18 / .1=11:43; 14:22 / .2=11:26-28 / .3=11:40 / .4=11:21-22 / .5=11:19 / .6=11:24 / .7=14:1-2 / .8=14:3 ... (189 more characters)
+658	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.12:24.7
+659	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.12:24.8
+660	1Ki.11:21--14:20	cell not written: the cell is Absent	greek: Absent [=1Ki.12:24.8]
+661	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.12:24.9
+662	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.12:24.10
+663	1Ki.11:21--14:20	cell not written: the cell is Absent	greek: Absent [=1Ki.12:24.10]
+664	1Ki.11:21--14:20	cell not written: the cell is Absent	greek: Absent
+665	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.12:24.12
+666	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.12:24.11
+667	1Ki.11:21--14:20	cell not written: the cell is Absent	greek: Absent
+668	1Ki.11:21--14:20	cell not written: the cell is a subverse	greek: 1Ki.12:24.13
+669	1Ki.11:21--14:20	cell not written: the cell is Absent	greek: Absent
+676	1Ki.16:28--22:41	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided*
+680	1Ki.16:28--22:41	cell not written: the cell has a verse in brackets	greek: 1Ki.16:28.0-8 [=1Ki.22:41-50; / .1=22:41-42 / .1=22:43-44 / .3=22:45 / .4=22:46 / .5=22:47 / .6=22:48 / .7=22:49 / .8=22:50 /]
+681	1Ki.16:28--22:41	cell not written: the cell has a verse in brackets	greek: 1Ki.22:41 [=1Ki.16:28.1]
+682	1Ki.16:28--22:41	cell not written: the cell has a verse in brackets	greek: 1Ki.22:42 [=1Ki.16:28.1]
+683	1Ki.16:28--22:41	cell not written: the cell has a verse in brackets	greek: 1Ki.22:43-44 [=1Ki.16:28.2a-b]
+685	1Ki.16:28--22:41	cell not written: the cell has a verse in brackets	greek: 1Ki.22:46 [=1Ki.16:28.3]
+686	1Ki.16:28--22:41	cell not written: the cell is a subverse	greek: 1Ki.16:28.4-7
+687	1Ki.16:28--22:41	cell not written: the cell has a verse in brackets	greek: 1Ki.22:51 [=1Ki.16:28.8]
+703	1Ch.11:46-47	cell not written: the cell is Absent	latin: Absent [=1Ch.11:46]
+713	1Ch.20:7-8	cell not written: the cell is Absent	latin: Absent [=1Ch.20:7]
+725	2Ch.37:1-38	column not read: it is not English, Hebrew, Latin or Greek	Greek2*
+725	2Ch.37:1-38	column not read: it is not English, Hebrew, Latin or Greek	Greek3
+725	2Ch.37:1-38	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+725	2Ch.37:1-38	column not read: it is not English, Hebrew, Latin or Greek	Latin2
+730	2Ch.37:1-38	row not read: the English cell is in a book outside the 66-book canon	Man.1:1-15
+732	Neh.3:30--4:23	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+732	Neh.3:30--4:23	column not read: it is not English, Hebrew, Latin or Greek	Greek3
+738	Neh.3:30--4:23	cell not written: the cell is Absent	latin: Absent [=Neh.3:30]
+743	Neh.3:30--4:23	cell not written: the cell is Absent	greek: Absent
+749	Neh.7:68-7:73	cell not written: the cell is Absent	hebrew: Absent [=Neh.7:69]
+749	Neh.7:68-7:73	cell not written: the cell is Absent	latin: Absent [=Neh.7:69]
+761	Neh.12:33-12:47	cell not written: the cell is Absent	latin: Absent [=Neh.12:33]
+764	Est.1:1-22	column not read: it is not English, Hebrew, Latin or Greek	GreekIntegrated
+764	Est.1:1-22	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+764	Est.1:1-22	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+764	Est.1:1-22	column not read: it is not English, Hebrew, Latin or Greek	Latin2*
+770	Est.1:1-22	row not read: the English cell is a subverse	Est.1:1.0
+771	Est.1:1-22	row not read: the English cell is a subverse	Est.1:1.1-17
+774	Est.3:1-14	column not read: it is not English, Hebrew, Latin or Greek	GreekIntegrated
+774	Est.3:1-14	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+774	Est.3:1-14	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+774	Est.3:1-14	column not read: it is not English, Hebrew, Latin or Greek	Latin2*
+781	Est.3:1-14	row not read: the English cell is a subverse	Est.3:13.0
+782	Est.3:1-14	row not read: the English cell is a subverse	Est.3:13.1-7
+785	Est.4:1-17	column not read: it is not English, Hebrew, Latin or Greek	GreekIntegrated
+785	Est.4:1-17	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+785	Est.4:1-17	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+785	Est.4:1-17	column not read: it is not English, Hebrew, Latin or Greek	Latin2*
+792	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.0
+793	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.1-2
+794	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.3
+795	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.4
+796	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.5
+797	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.6
+798	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.7-11
+799	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.12
+800	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.13
+801	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.14
+802	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.15
+803	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.16
+804	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.17
+805	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.18-21
+806	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.22
+807	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.23
+808	Est.4:1-17	row not read: the English cell is a subverse	Est.4:17.24-30
+810	Est.5:1-14	column not read: it is not English, Hebrew, Latin or Greek	GreekIntegrated
+810	Est.5:1-14	column not read: it is not English, Hebrew, Latin or Greek	GreekIntegrated2
+810	Est.5:1-14	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+810	Est.5:1-14	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+810	Est.5:1-14	column not read: it is not English, Hebrew, Latin or Greek	Latin2*
+816	Est.5:1-14	row not read: the English cell is a subverse	Est.5:1.0
+817	Est.5:1-14	row not read: the English cell is a subverse	Est.5:1.1
+818	Est.5:1-14	row not read: the English cell is a subverse	Est.5:1.2-6
+819	Est.5:1-14	row not read: the English cell is a subverse	Est.5:2.0
+820	Est.5:1-14	row not read: the English cell is a subverse	Est.5:2.1-6
+821	Est.5:1-14	row not read: the English cell is a subverse	Est.5:2.7-8
+822	Est.5:1-14	row not read: the English cell is a subverse	Est.5:2.9-10
+825	Est.8:1-17	column not read: it is not English, Hebrew, Latin or Greek	GreekIntegrated
+825	Est.8:1-17	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+825	Est.8:1-17	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+825	Est.8:1-17	column not read: it is not English, Hebrew, Latin or Greek	Latin2*
+832	Est.8:1-17	row not read: the English cell is a subverse	Est.8:12.0
+833	Est.8:1-17	row not read: the English cell is a subverse	Est.8:12.1-24
+836	Est.9:30-32	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg NETS)
+841	Est.10:1-3	column not read: it is not English, Hebrew, Latin or Greek	GreekIntegrated
+841	Est.10:1-3	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+841	Est.10:1-3	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided2
+841	Est.10:1-3	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+841	Est.10:1-3	column not read: it is not English, Hebrew, Latin or Greek	Latin2
+848	Est.10:1-3	row not read: the English cell is a subverse	Est.10:3.0
+849	Est.10:1-3	row not read: the English cell is a subverse	Est.10:3.1
+850	Est.10:1-3	row not read: the English cell is a subverse	Est.10:3.2-10
+851	Est.10:1-3	row not read: the English cell is a subverse	Est.10:3.11
+853	Esg.1:1-22	section not read: its book is outside the 66-book canon	Esg.1:1-22
+863	Esg.3:1-14	section not read: its book is outside the 66-book canon	Esg.3:1-14
+873	Esg.4:1-17	section not read: its book is outside the 66-book canon	Esg.4:1-17
+897	Esg.5:1-14	section not read: its book is outside the 66-book canon	Esg.5:1-14
+912	Esg.8:1-17	section not read: its book is outside the 66-book canon	Esg.8:1-17
+923	Esg.10:1-3	section not read: its book is outside the 66-book canon	Esg.10:1-3
+938	Job.22:29-30	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+942	Job.27:21-23	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+946	Job.29:25	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+950	Job.33:32-33	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+954	Job.35:15-16	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+958	Job.36:29-33	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+962	Job.40:1--41:34	column not read: it is not English, Hebrew, Latin or Greek	Bulgarian
+962	Job.40:1--41:34	column not read: it is not English, Hebrew, Latin or Greek	French NEG 1979
+962	Job.40:1--41:34	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)
+962	Job.40:1--41:34	column not read: it is not English, Hebrew, Latin or Greek	Spanish RV 1909
+977	Job.42:16-17	cell not written: the cell is Absent	latin: Absent [=Job.42:16]
+989	Psa.3:1-3:8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+990	Psa.3:1-3:8	row not read: the English cell is not a plain reference	Psa.3:Title
+999	Psa.4:1-4:8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1000	Psa.4:1-4:8	row not read: the English cell is not a plain reference	Psa.4:Title
+1012	Psa.5:1-5:12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1013	Psa.5:1-5:12	row not read: the English cell is not a plain reference	Psa.5:Title
+1021	Psa.6:1-6:10	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1022	Psa.6:1-6:10	row not read: the English cell is not a plain reference	Psa.6:Title
+1030	Psa.7:1-7:17	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1031	Psa.7:1-7:17	row not read: the English cell is not a plain reference	Psa.7:Title
+1039	Psa.8:1-8:9	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1040	Psa.8:1-8:9	row not read: the English cell is not a plain reference	Psa.8:Title
+1050	Psa.9:1-10:18	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1050	Psa.9:1-10:18	column not read: it is not English, Hebrew, Latin or Greek	GrkTitleSeparate (eg Brenton)
+1051	Psa.9:1-10:18	row not read: the English cell is not a plain reference	Psa.9:Title
+1063	Psa.11:1-11:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1063	Psa.11:1-11:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate2
+1063	Psa.11:1-11:7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1064	Psa.11:1-11:7	row not read: the English cell is not a plain reference	Psa.11:Title
+1075	Psa.12:1-12:8	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1075	Psa.12:1-12:8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1075	Psa.12:1-12:8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1076	Psa.12:1-12:8	row not read: the English cell is not a plain reference	Psa.12:Title
+1090	Psa.13:1-13:6	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1090	Psa.13:1-13:6	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1090	Psa.13:1-13:6	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1090	Psa.13:1-13:6	column not read: it is not English, Hebrew, Latin or Greek	Lingala
+1090	Psa.13:1-13:6	column not read: it is not English, Hebrew, Latin or Greek	Luther1545
+1091	Psa.13:1-13:6	row not read: the English cell is not a plain reference	Psa.13:Title
+1096	Psa.13:1-13:6	cell not written: the cell is Absent	greek: Absent [=Psa.12:6]
+1096	Psa.13:1-13:6	cell not written: the cell is Absent	hebrew: Absent [=Psa.13:6]
+1096	Psa.13:1-13:6	cell not written: the cell is Absent	latin: Absent [=Psa.12:6]
+1103	Psa.14:1-7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1103	Psa.14:1-7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1104	Psa.14:1-7	row not read: the English cell is not a plain reference	Psa.14:Title
+1113	Psa.15:1-5	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1113	Psa.15:1-5	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1114	Psa.15:1-5	row not read: the English cell is not a plain reference	Psa.15:Title
+1123	Psa.16:1-11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1123	Psa.16:1-11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1124	Psa.16:1-11	row not read: the English cell is not a plain reference	Psa.16:Title
+1133	Psa.17:1-15	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1133	Psa.17:1-15	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1134	Psa.17:1-15	row not read: the English cell is not a plain reference	Psa.17:Title
+1145	Psa.18:1-18:50	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1145	Psa.18:1-18:50	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1145	Psa.18:1-18:50	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1146	Psa.18:1-18:50	row not read: the English cell is not a plain reference	Psa.18:Title
+1157	Psa.19:1-19:14	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1157	Psa.19:1-19:14	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1157	Psa.19:1-19:14	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1158	Psa.19:1-19:14	row not read: the English cell is not a plain reference	Psa.19:Title
+1170	Psa.20:1-20:9	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1170	Psa.20:1-20:9	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1170	Psa.20:1-20:9	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1170	Psa.20:1-20:9	column not read: it is not English, Hebrew, Latin or Greek	Latin2
+1171	Psa.20:1-20:9	row not read: the English cell is not a plain reference	Psa.20:Title
+1183	Psa.21:1-21:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1183	Psa.21:1-21:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1183	Psa.21:1-21:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1184	Psa.21:1-21:13	row not read: the English cell is not a plain reference	Psa.21:Title
+1195	Psa.22:1-22:31	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1195	Psa.22:1-22:31	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1195	Psa.22:1-22:31	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1196	Psa.22:1-22:31	row not read: the English cell is not a plain reference	Psa.22:Title
+1205	Psa.23:1-6	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1205	Psa.23:1-6	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1206	Psa.23:1-6	row not read: the English cell is not a plain reference	Psa.23:Title
+1215	Psa.24:1-10	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1215	Psa.24:1-10	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1216	Psa.24:1-10	row not read: the English cell is not a plain reference	Psa.24:Title
+1225	Psa.25:1-22	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1225	Psa.25:1-22	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1226	Psa.25:1-22	row not read: the English cell is not a plain reference	Psa.25:Title
+1235	Psa.26:1-12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1235	Psa.26:1-12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1236	Psa.26:1-12	row not read: the English cell is not a plain reference	Psa.26:Title
+1245	Psa.27:1-14	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1245	Psa.27:1-14	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1246	Psa.27:1-14	row not read: the English cell is not a plain reference	Psa.27:Title
+1255	Psa.28:1-9	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1255	Psa.28:1-9	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1256	Psa.28:1-9	row not read: the English cell is not a plain reference	Psa.28:Title
+1266	Psa.29:1-11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1266	Psa.29:1-11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1266	Psa.29:1-11	column not read: it is not English, Hebrew, Latin or Greek	Latin2
+1267	Psa.29:1-11	row not read: the English cell is not a plain reference	Psa.29:Title
+1279	Psa.30:1-30:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1279	Psa.30:1-30:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1279	Psa.30:1-30:12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1280	Psa.30:1-30:12	row not read: the English cell is not a plain reference	Psa.30:Title
+1291	Psa.31:1-31:24	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1291	Psa.31:1-31:24	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1291	Psa.31:1-31:24	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1292	Psa.31:1-31:24	row not read: the English cell is not a plain reference	Psa.31:Title
+1301	Psa.32:1-11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1301	Psa.32:1-11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1302	Psa.32:1-11	row not read: the English cell is not a plain reference	Psa.32:Title
+1319	Psa.34:1-34:22	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1319	Psa.34:1-34:22	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1319	Psa.34:1-34:22	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1320	Psa.34:1-34:22	row not read: the English cell is not a plain reference	Psa.34:Title
+1329	Psa.35:1-28	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1329	Psa.35:1-28	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1330	Psa.35:1-28	row not read: the English cell is not a plain reference	Psa.35:Title
+1341	Psa.36:1-36:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1341	Psa.36:1-36:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1341	Psa.36:1-36:12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1342	Psa.36:1-36:12	row not read: the English cell is not a plain reference	Psa.36:Title
+1351	Psa.37:1-40	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1351	Psa.37:1-40	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1352	Psa.37:1-40	row not read: the English cell is not a plain reference	Psa.37:Title
+1363	Psa.38:1-38:22	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1363	Psa.38:1-38:22	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1363	Psa.38:1-38:22	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1364	Psa.38:1-38:22	row not read: the English cell is not a plain reference	Psa.38:Title
+1375	Psa.39:1-39:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1375	Psa.39:1-39:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1375	Psa.39:1-39:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1376	Psa.39:1-39:13	row not read: the English cell is not a plain reference	Psa.39:Title
+1387	Psa.40:1-40:17	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1387	Psa.40:1-40:17	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1387	Psa.40:1-40:17	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1388	Psa.40:1-40:17	row not read: the English cell is not a plain reference	Psa.40:Title
+1399	Psa.41:1-41:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1399	Psa.41:1-41:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1399	Psa.41:1-41:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1400	Psa.41:1-41:13	row not read: the English cell is not a plain reference	Psa.41:Title
+1411	Psa.42:1-42:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1411	Psa.42:1-42:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1411	Psa.42:1-42:11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1412	Psa.42:1-42:11	row not read: the English cell is not a plain reference	Psa.42:Title
+1432	Psa.44:1-44:26	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1432	Psa.44:1-44:26	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1432	Psa.44:1-44:26	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1433	Psa.44:1-44:26	row not read: the English cell is not a plain reference	Psa.44:Title
+1437	Psa.44:1-44:26	cell not written: the cell is Absent	latin: Absent [=Psa.43:22]
+1447	Psa.45:1-45:17	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1447	Psa.45:1-45:17	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1447	Psa.45:1-45:17	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1448	Psa.45:1-45:17	row not read: the English cell is not a plain reference	Psa.45:Title
+1459	Psa.46:1-46:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1459	Psa.46:1-46:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1459	Psa.46:1-46:11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1460	Psa.46:1-46:11	row not read: the English cell is not a plain reference	Psa.46:Title
+1472	Psa.47:1-47:9	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1472	Psa.47:1-47:9	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1472	Psa.47:1-47:9	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1472	Psa.47:1-47:9	column not read: it is not English, Hebrew, Latin or Greek	NVI etc
+1473	Psa.47:1-47:9	row not read: the English cell is not a plain reference	Psa.47:Title
+1485	Psa.48:1-48:14	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1485	Psa.48:1-48:14	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1485	Psa.48:1-48:14	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1486	Psa.48:1-48:14	row not read: the English cell is not a plain reference	Psa.48:Title
+1497	Psa.49:1-49:20	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1497	Psa.49:1-49:20	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1497	Psa.49:1-49:20	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1498	Psa.49:1-49:20	row not read: the English cell is not a plain reference	Psa.49:Title
+1507	Psa.50:1-23	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1507	Psa.50:1-23	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1508	Psa.50:1-23	row not read: the English cell is not a plain reference	Psa.50:Title
+1519	Psa.51:1-51:19	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1519	Psa.51:1-51:19	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1519	Psa.51:1-51:19	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1520	Psa.51:1-51:19	row not read: the English cell is not a plain reference	Psa.51:Title
+1531	Psa.52:1-52:9	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1531	Psa.52:1-52:9	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1531	Psa.52:1-52:9	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1532	Psa.52:1-52:9	row not read: the English cell is not a plain reference	Psa.52:Title
+1543	Psa.53:1-53:6	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1543	Psa.53:1-53:6	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1543	Psa.53:1-53:6	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1544	Psa.53:1-53:6	row not read: the English cell is not a plain reference	Psa.53:Title
+1556	Psa.54:1-54:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1556	Psa.54:1-54:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1556	Psa.54:1-54:7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1556	Psa.54:1-54:7	column not read: it is not English, Hebrew, Latin or Greek	German
+1557	Psa.54:1-54:7	row not read: the English cell is not a plain reference	Psa.54:Title
+1569	Psa.55:1-55:23	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1569	Psa.55:1-55:23	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1569	Psa.55:1-55:23	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1570	Psa.55:1-55:23	row not read: the English cell is not a plain reference	Psa.55:Title
+1582	Psa.56:1-56:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1582	Psa.56:1-56:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1582	Psa.56:1-56:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1583	Psa.56:1-56:13	row not read: the English cell is not a plain reference	Psa.56:Title
+1587	Psa.56:1-56:13	cell not written: the cell is Absent	latin: Absent [=Psa.55:11]
+1598	Psa.57:1-57:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1598	Psa.57:1-57:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1598	Psa.57:1-57:11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1599	Psa.57:1-57:11	row not read: the English cell is not a plain reference	Psa.57:Title
+1610	Psa.58:1-58:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1610	Psa.58:1-58:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1610	Psa.58:1-58:11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1611	Psa.58:1-58:11	row not read: the English cell is not a plain reference	Psa.58:Title
+1622	Psa.59:1-59:17	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1622	Psa.59:1-59:17	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1622	Psa.59:1-59:17	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1623	Psa.59:1-59:17	row not read: the English cell is not a plain reference	Psa.59:Title
+1634	Psa.60:1-60:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1634	Psa.60:1-60:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1634	Psa.60:1-60:12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1635	Psa.60:1-60:12	row not read: the English cell is not a plain reference	Psa.60:Title
+1646	Psa.61:1-61:8	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1646	Psa.61:1-61:8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1646	Psa.61:1-61:8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1647	Psa.61:1-61:8	row not read: the English cell is not a plain reference	Psa.61:Title
+1658	Psa.62:1-62:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1658	Psa.62:1-62:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1658	Psa.62:1-62:12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1659	Psa.62:1-62:12	row not read: the English cell is not a plain reference	Psa.62:Title
+1670	Psa.63:1-63:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1670	Psa.63:1-63:11	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1670	Psa.63:1-63:11	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1671	Psa.63:1-63:11	row not read: the English cell is not a plain reference	Psa.63:Title
+1683	Psa.64:1-64:10	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1683	Psa.64:1-64:10	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1683	Psa.64:1-64:10	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1683	Psa.64:1-64:10	column not read: it is not English, Hebrew, Latin or Greek	German
+1684	Psa.64:1-64:10	row not read: the English cell is not a plain reference	Psa.64:Title
+1697	Psa.65:1-65:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1697	Psa.65:1-65:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1697	Psa.65:1-65:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1698	Psa.65:1-65:13	row not read: the English cell is not a plain reference	Psa.65:Title
+1707	Psa.66:1-20	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1707	Psa.66:1-20	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1708	Psa.66:1-20	row not read: the English cell is not a plain reference	Psa.66:Title
+1719	Psa.67:1-67:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1719	Psa.67:1-67:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1719	Psa.67:1-67:7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1720	Psa.67:1-67:7	row not read: the English cell is not a plain reference	Psa.67:Title
+1731	Psa.68:1-68:35	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1731	Psa.68:1-68:35	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1731	Psa.68:1-68:35	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1732	Psa.68:1-68:35	row not read: the English cell is not a plain reference	Psa.68:Title
+1743	Psa.69:1-69:36	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1743	Psa.69:1-69:36	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1743	Psa.69:1-69:36	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1744	Psa.69:1-69:36	row not read: the English cell is not a plain reference	Psa.69:Title
+1755	Psa.70:1-70:5	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1755	Psa.70:1-70:5	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1755	Psa.70:1-70:5	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1756	Psa.70:1-70:5	row not read: the English cell is not a plain reference	Psa.70:Title
+1771	Psa.72:1-20	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1771	Psa.72:1-20	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1772	Psa.72:1-20	row not read: the English cell is not a plain reference	Psa.72:Title
+1781	Psa.73:1-28	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1781	Psa.73:1-28	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1782	Psa.73:1-28	row not read: the English cell is not a plain reference	Psa.73:Title
+1791	Psa.74:1-23	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1791	Psa.74:1-23	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1792	Psa.74:1-23	row not read: the English cell is not a plain reference	Psa.74:Title
+1803	Psa.75:1-75:10	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1803	Psa.75:1-75:10	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1803	Psa.75:1-75:10	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1804	Psa.75:1-75:10	row not read: the English cell is not a plain reference	Psa.75:Title
+1815	Psa.76:1-76:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1815	Psa.76:1-76:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1815	Psa.76:1-76:12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1816	Psa.76:1-76:12	row not read: the English cell is not a plain reference	Psa.76:Title
+1827	Psa.77:1-77:20	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1827	Psa.77:1-77:20	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1827	Psa.77:1-77:20	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1828	Psa.77:1-77:20	row not read: the English cell is not a plain reference	Psa.77:Title
+1837	Psa.78:1-72	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1837	Psa.78:1-72	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1838	Psa.78:1-72	row not read: the English cell is not a plain reference	Psa.78:Title
+1847	Psa.79:1-13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1847	Psa.79:1-13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1848	Psa.79:1-13	row not read: the English cell is not a plain reference	Psa.79:Title
+1859	Psa.80:1-80:19	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1859	Psa.80:1-80:19	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1859	Psa.80:1-80:19	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1860	Psa.80:1-80:19	row not read: the English cell is not a plain reference	Psa.80:Title
+1871	Psa.81:1-81:16	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1871	Psa.81:1-81:16	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1871	Psa.81:1-81:16	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1872	Psa.81:1-81:16	row not read: the English cell is not a plain reference	Psa.81:Title
+1881	Psa.82:1-8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1881	Psa.82:1-8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1882	Psa.82:1-8	row not read: the English cell is not a plain reference	Psa.82:Title
+1893	Psa.83:1-83:18	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1893	Psa.83:1-83:18	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1893	Psa.83:1-83:18	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1894	Psa.83:1-83:18	row not read: the English cell is not a plain reference	Psa.83:Title
+1905	Psa.84:1-84:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1905	Psa.84:1-84:12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1905	Psa.84:1-84:12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1906	Psa.84:1-84:12	row not read: the English cell is not a plain reference	Psa.84:Title
+1917	Psa.85:1-85:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1917	Psa.85:1-85:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1917	Psa.85:1-85:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1918	Psa.85:1-85:13	row not read: the English cell is not a plain reference	Psa.85:Title
+1927	Psa.86:1-17	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1927	Psa.86:1-17	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1928	Psa.86:1-17	row not read: the English cell is not a plain reference	Psa.86:Title
+1937	Psa.87:1-7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1937	Psa.87:1-7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1938	Psa.87:1-7	row not read: the English cell is not a plain reference	Psa.87:Title
+1949	Psa.88:1-88:18	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1949	Psa.88:1-88:18	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1949	Psa.88:1-88:18	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1950	Psa.88:1-88:18	row not read: the English cell is not a plain reference	Psa.88:Title
+1961	Psa.89:1-89:52	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1961	Psa.89:1-89:52	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1961	Psa.89:1-89:52	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1962	Psa.89:1-89:52	row not read: the English cell is not a plain reference	Psa.89:Title
+1971	Psa.90:1-17	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1971	Psa.90:1-17	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1972	Psa.90:1-17	row not read: the English cell is not a plain reference	Psa.90:Title
+1989	Psa.92:1-92:15	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+1989	Psa.92:1-92:15	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+1989	Psa.92:1-92:15	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+1990	Psa.92:1-92:15	row not read: the English cell is not a plain reference	Psa.92:Title
+2029	Psa.98:1-9	column not read: it is not English, Hebrew, Latin or Greek	GreekSeparate
+2030	Psa.98:1-9	row not read: the English cell is not a plain reference	Psa.98:Title
+2044	Psa.100:1-5	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2044	Psa.100:1-5	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2045	Psa.100:1-5	row not read: the English cell is not a plain reference	Psa.100:Title
+2054	Psa.101:1-8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2054	Psa.101:1-8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2055	Psa.101:1-8	row not read: the English cell is not a plain reference	Psa.101:Title
+2066	Psa.102:1-102:28	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+2066	Psa.102:1-102:28	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2066	Psa.102:1-102:28	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2067	Psa.102:1-102:28	row not read: the English cell is not a plain reference	Psa.102:Title
+2076	Psa.103:1-22	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2076	Psa.103:1-22	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2077	Psa.103:1-22	row not read: the English cell is not a plain reference	Psa.103:Title
+2112	Psa.108:1-108:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+2112	Psa.108:1-108:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2112	Psa.108:1-108:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2113	Psa.108:1-108:13	row not read: the English cell is not a plain reference	Psa.108:Title
+2122	Psa.109:1-31	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2122	Psa.109:1-31	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2123	Psa.109:1-31	row not read: the English cell is not a plain reference	Psa.109:Title
+2132	Psa.110:1-7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2132	Psa.110:1-7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2133	Psa.110:1-7	row not read: the English cell is not a plain reference	Psa.110:Title
+2197	Psa.120:1-7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2197	Psa.120:1-7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2198	Psa.120:1-7	row not read: the English cell is not a plain reference	Psa.120:Title
+2207	Psa.121:1-8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2207	Psa.121:1-8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2208	Psa.121:1-8	row not read: the English cell is not a plain reference	Psa.121:Title
+2217	Psa.122:1-9	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2217	Psa.122:1-9	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2218	Psa.122:1-9	row not read: the English cell is not a plain reference	Psa.122:Title
+2227	Psa.123:1-4	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2227	Psa.123:1-4	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2228	Psa.123:1-4	row not read: the English cell is not a plain reference	Psa.123:Title
+2237	Psa.124:1-8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2237	Psa.124:1-8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2238	Psa.124:1-8	row not read: the English cell is not a plain reference	Psa.124:Title
+2247	Psa.125:1-5	row not read: the English cell is not a plain reference	Psa.125:Title
+2257	Psa.126:1-126:6	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2257	Psa.126:1-126:6	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2258	Psa.126:1-126:6	row not read: the English cell is not a plain reference	Psa.126:Title
+2269	Psa.127:1-5	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2269	Psa.127:1-5	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2269	Psa.127:1-5	column not read: it is not English, Hebrew, Latin or Greek	German
+2270	Psa.127:1-5	row not read: the English cell is not a plain reference	Psa.127:Title
+2279	Psa.128:1-6	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2279	Psa.128:1-6	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2280	Psa.128:1-6	row not read: the English cell is not a plain reference	Psa.128:Title
+2289	Psa.129:1-8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2289	Psa.129:1-8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2290	Psa.129:1-8	row not read: the English cell is not a plain reference	Psa.129:Title
+2299	Psa.130:1-8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2299	Psa.130:1-8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2300	Psa.130:1-8	row not read: the English cell is not a plain reference	Psa.130:Title
+2309	Psa.131:1-3	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2309	Psa.131:1-3	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2310	Psa.131:1-3	row not read: the English cell is not a plain reference	Psa.131:Title
+2319	Psa.132:1-18	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2319	Psa.132:1-18	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2320	Psa.132:1-18	row not read: the English cell is not a plain reference	Psa.132:Title
+2329	Psa.133:1-3	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2329	Psa.133:1-3	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2330	Psa.133:1-3	row not read: the English cell is not a plain reference	Psa.133:Title
+2339	Psa.134:1-3	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2339	Psa.134:1-3	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2340	Psa.134:1-3	row not read: the English cell is not a plain reference	Psa.134:Title
+2369	Psa.138:1-8	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2369	Psa.138:1-8	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2370	Psa.138:1-8	row not read: the English cell is not a plain reference	Psa.138:Title
+2379	Psa.139:1-24	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2379	Psa.139:1-24	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2380	Psa.139:1-24	row not read: the English cell is not a plain reference	Psa.139:Title
+2391	Psa.140:1-140:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+2391	Psa.140:1-140:13	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2391	Psa.140:1-140:13	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2392	Psa.140:1-140:13	row not read: the English cell is not a plain reference	Psa.140:Title
+2401	Psa.141:1-10	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2401	Psa.141:1-10	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2402	Psa.141:1-10	row not read: the English cell is not a plain reference	Psa.141:Title
+2413	Psa.142:1-142:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonMerged
+2413	Psa.142:1-142:7	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2413	Psa.142:1-142:7	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2414	Psa.142:1-142:7	row not read: the English cell is not a plain reference	Psa.142:Title
+2423	Psa.143:1-12	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2423	Psa.143:1-12	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2424	Psa.143:1-12	row not read: the English cell is not a plain reference	Psa.143:Title
+2433	Psa.144:1-15	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2433	Psa.144:1-15	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2434	Psa.144:1-15	row not read: the English cell is not a plain reference	Psa.144:Title
+2443	Psa.145:1-21	column not read: it is not English, Hebrew, Latin or Greek	BrentonSeparate
+2443	Psa.145:1-21	column not read: it is not English, Hebrew, Latin or Greek	EngTitleMerged
+2444	Psa.145:1-21	row not read: the English cell is not a plain reference	Psa.145:Title
+2467	Psa.151:1-7	row not read: the English cell is not a plain reference	Ps2.1:1-7
+2470	Pro.4:27	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+2474	Pro.18:8-24	column not read: it is not English, Hebrew, Latin or Greek	Bulgarian
+2474	Pro.18:8-24	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+2480	Pro.18:8-24	cell not written: the cell is Absent	greek: Absent
+2481	Pro.18:8-24	cell not written: the cell is Absent	greek: Absent
+2483	Pro.20:20-22	column not read: it is not English, Hebrew, Latin or Greek	GreekUndivided
+2486	Pro.20:20-22	cell not written: the cell is a subverse	greek: Pro.20:9.0
+2487	Pro.20:20-22	cell not written: the cell is Absent	greek: Absent
+2488	Pro.20:20-22	cell not written: the cell is a subverse	greek: Pro.20:9.1
+2489	Pro.20:20-22	cell not written: the cell is a subverse	greek: Pro.20:9.2
+2490	Pro.20:20-22	cell not written: the cell is a subverse	greek: Pro.20:9.3
+2504	Sng.1:1-1:17	cell not written: the cell is Absent	latin: Absent
+2517	Isa.2:22	cell not written: the cell is Absent	greek: Absent
+2533	Isa.56:12	cell not written: the cell is Absent	greek: Absent
+2535	Isa.63:19--64:12	column not read: it is not English, Hebrew, Latin or Greek	Bengali
+2540	Isa.63:19--64:12	cell not written: the cell is Absent	greek: Absent [=Isa.63:19]
+2540	Isa.63:19--64:12	cell not written: the cell is Absent	hebrew: Absent [=Isa.63:19]
+2548	Jer.25:15-38	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)*
+2550	Jer.25:15-38	cell not written: the cell is Absent	greek: Absent
+2557	Jer.27:1-27:22	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)*
+2560	Jer.27:1-27:22	cell not written: the cell is Absent	greek: Absent
+2562	Jer.27:1-27:22	cell not written: the cell is Absent	greek: Absent
+2564	Jer.27:1-27:22	cell not written: the cell is Absent	greek: Absent
+2566	Jer.27:1-27:22	cell not written: the cell is Absent	greek: Absent
+2573	Jer.29:1-32	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)*
+2581	Jer.31:1-31:40	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)*
+2590	Jer.32:1-44	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)*
+2597	Jer.33:1-33:26	cell not written: the cell is Absent	greek: Absent
+2598	Jer.33:1-33:26	cell not written: the cell is Absent	greek: Absent
+2617	Jer.37:1-37:21	cell not written: the cell is Absent	latin: Absent [=Jer.37:4]
+2627	Jer.39:1-18	cell not written: the cell is Absent	greek: Absent [Jer.46:4-13]
+2665	Jer.48:1-48:47	cell not written: the cell is Absent	greek: Absent
+2667	Jer.49:1-49:39	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg NETS)*
+2671	Jer.49:1-49:39	cell not written: the cell has a verse in brackets	greek: Jer.30:22 [Empty]
+2688	Ezk.2:9-10	cell not written: the cell is Absent	latin: Absent [=Ezk.2:9]
+2701	Dan.3:23--4:3	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+2703	Dan.3:23--4:3	row not read: the English cell is not a plain reference	S3Y.1:1-28
+2721	Dan.3:23--4:3	cell not written: the cell is Absent	greek: Absent
+2723	Dan.4:4-37	column not read: it is not English, Hebrew, Latin or Greek	Greek Undivided
+2723	Dan.4:4-37	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+2723	Dan.4:4-37	column not read: it is not English, Hebrew, Latin or Greek	Greek2 Undivided
+2728	Dan.4:4-37	cell not written: the cell has a verse in brackets	greek: Dan.4:30.0-3 [=Dan.4:30.1-3]
+2730	Dan.4:4-37	cell not written: the cell has a verse in brackets	greek: Dan.4:34.0-3 [=Dan.4:34.1-3]
+2737	Dan.13	column not read: it is not English, Hebrew, Latin or Greek	Greek2-NETS
+2737	Dan.13	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+2740	Dan.13	row not read: the English cell is in a book outside the 66-book canon	Sus.1:1-62
+2741	Dan.13	row not read: the English cell is in a book outside the 66-book canon	Sus.1:63-64
+2742	Dan.13	row not read: the English cell is in a book outside the 66-book canon	Bel.1:1
+2744	Dan.14	column not read: it is not English, Hebrew, Latin or Greek	Latin*
+2747	Dan.14	row not read: the English cell is in a book outside the 66-book canon	Bel.1:1
+2748	Dan.14	row not read: the English cell is in a book outside the 66-book canon	Bel.1:2-42
+2757	Hos.6:1-11	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)
+2793	Mic.5:1-5:15	cell not written: the cell is Absent	latin: Absent [=Mic.5:11]
+2796	Nam.1:15--2:13	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg.NETS)
+2807	Zep.2:15--3:2	cell not written: the cell is Absent	greek: Absent [=Zep.3:2]
+2809	Hag.1:15	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg.NETS)
+2814	Hag.2:1-23	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)
+2826	Zec.3:1-10	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg Brenton)
+2831	Zec.4:13-14	column not read: it is not English, Hebrew, Latin or Greek	Greek2 (eg NETS)
+2836	Mal.4:1-4:6	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+2846	Bar.3:34-38	section not read: its book is outside the 66-book canon	Bar.3:34-38
+2851	Bar.6:1-6:73	section not read: its book is outside the 66-book canon	Bar.6:1-6:73
+2858	Sir.1:13-1:30	section not read: its book is outside the 66-book canon	Sir.1:13-1:30
+2875	Sir.2:9-2:18	section not read: its book is outside the 66-book canon	Sir.2:9-2:18
+2885	Sir.3:1-3:31	section not read: its book is outside the 66-book canon	Sir.3:1-3:31
+2901	Sir.4:10-4:31	section not read: its book is outside the 66-book canon	Sir.4:10-4:31
+2913	Sir.5:6-5:15	section not read: its book is outside the 66-book canon	Sir.5:6-5:15
+2921	Sir.6:19-7:36	section not read: its book is outside the 66-book canon	Sir.6:19-7:36
+2935	Sir.7:1-36	section not read: its book is outside the 66-book canon	Sir.7:1-36
+2947	Sir.8:2-8:19	section not read: its book is outside the 66-book canon	Sir.8:2-8:19
+2955	Sir.9:8-9:18	section not read: its book is outside the 66-book canon	Sir.9:8-9:18
+2967	Sir.10:9-10:31	section not read: its book is outside the 66-book canon	Sir.10:9-10:31
+2979	Sir.11:19-11:34	section not read: its book is outside the 66-book canon	Sir.11:19-11:34
+2986	Sir.12:17-12:18	section not read: its book is outside the 66-book canon	Sir.12:17-12:18
+2991	Sir.13:2-13:26	section not read: its book is outside the 66-book canon	Sir.13:2-13:26
+3005	Sir.14:16--15:20	section not read: its book is outside the 66-book canon	Sir.14:16--15:20
+3019	Sir.16:1-16:30	section not read: its book is outside the 66-book canon	Sir.16:1-16:30
+3030	Sir.17:2-17:32	section not read: its book is outside the 66-book canon	Sir.17:2-17:32
+3052	Sir.18:1--19:27	section not read: its book is outside the 66-book canon	Sir.18:1--19:27
+3073	Sir.20:1-20:31	section not read: its book is outside the 66-book canon	Sir.20:1-20:31
+3085	Sir.21:2-21:28	section not read: its book is outside the 66-book canon	Sir.21:2-21:28
+3093	Sir.22:7-22:27	section not read: its book is outside the 66-book canon	Sir.22:7-22:27
+3108	Sir.23:9-23:27	section not read: its book is outside the 66-book canon	Sir.23:9-23:27
+3130	Sir.24:2-24:34	section not read: its book is outside the 66-book canon	Sir.24:2-24:34
+3154	Sir.25:1-25:26	section not read: its book is outside the 66-book canon	Sir.25:1-25:26
+3171	Sir.26:5-26:29	section not read: its book is outside the 66-book canon	Sir.26:5-26:29
+3184	Sir.27:2--28:26	section not read: its book is outside the 66-book canon	Sir.27:2--28:26
+3201	Sir.29:5-29:28	section not read: its book is outside the 66-book canon	Sir.29:5-29:28
+3212	Sir.30:19-30:25	section not read: its book is outside the 66-book canon	Sir.30:19-30:25
+3219	Sir.31:12-31:31	section not read: its book is outside the 66-book canon	Sir.31:12-31:31
+3237	Sir.32:2-32:21	section not read: its book is outside the 66-book canon	Sir.32:2-32:21
+3257	Sir.34:27-31	section not read: its book is outside the 66-book canon	Sir.34:27-31
+3287	Sir.36:1--37:31	section not read: its book is outside the 66-book canon	Sir.36:1--37:31
+3311	Sir.38:18-38:34	section not read: its book is outside the 66-book canon	Sir.38:18-38:34
+3322	Sir.39:4-39:35	section not read: its book is outside the 66-book canon	Sir.39:4-39:35
+3338	Sir.40:26-40:30	section not read: its book is outside the 66-book canon	Sir.40:26-40:30
+3360	Sir.42:21-42:25	section not read: its book is outside the 66-book canon	Sir.42:21-42:25
+3365	Sir.43:8-43:33	section not read: its book is outside the 66-book canon	Sir.43:8-43:33
+3383	Sir.45:5-45:26	section not read: its book is outside the 66-book canon	Sir.45:5-45:26
+3400	Sir.46:1-46:20	section not read: its book is outside the 66-book canon	Sir.46:1-46:20
+3409	Sir.47:4-47:25	section not read: its book is outside the 66-book canon	Sir.47:4-47:25
+3425	Sir.48:11-48:25	section not read: its book is outside the 66-book canon	Sir.48:11-48:25
+3434	Sir.49:1-49:16	section not read: its book is outside the 66-book canon	Sir.49:1-49:16
+3443	Sir.50:11-50:29	section not read: its book is outside the 66-book canon	Sir.50:11-50:29
+3450	Sir.51:3-51:30	section not read: its book is outside the 66-book canon	Sir.51:3-51:30
+3467	Wis.2:24	section not read: its book is outside the 66-book canon	Wis.2:24
+3471	Wis.5:1-5:23	section not read: its book is outside the 66-book canon	Wis.5:1-5:23
+3477	Wis.6:1-6:25	section not read: its book is outside the 66-book canon	Wis.6:1-6:25
+3484	Wis.9:1-9:18	section not read: its book is outside the 66-book canon	Wis.9:1-9:18
+3489	Wis.11:1-11:26	section not read: its book is outside the 66-book canon	Wis.11:1-11:26
+3495	Wis.12:1-12:27	section not read: its book is outside the 66-book canon	Wis.12:1-12:27
+3500	Wis.17:9-17:21	section not read: its book is outside the 66-book canon	Wis.17:9-17:21
+3506	Wis.19:12-19:22	section not read: its book is outside the 66-book canon	Wis.19:12-19:22
+3514	1Ma.1:43-64	section not read: its book is outside the 66-book canon	1Ma.1:43-64
+3526	1Ma.12:53	section not read: its book is outside the 66-book canon	1Ma.12:53
+3530	1Ma.13:53	section not read: its book is outside the 66-book canon	1Ma.13:53
+3535	2Ma.2:1-2:32	section not read: its book is outside the 66-book canon	2Ma.2:1-2:32
+3540	2Ma.12:45	section not read: its book is outside the 66-book canon	2Ma.12:45
+3544	2Ma.15:37-15:39	section not read: its book is outside the 66-book canon	2Ma.15:37-15:39
+3549	1Es.1:15-1:58	section not read: its book is outside the 66-book canon	1Es.1:15-1:58
+3560	1Es.2:1-2:30	section not read: its book is outside the 66-book canon	1Es.2:1-2:30
+3578	1Es.3:1-24	section not read: its book is outside the 66-book canon	1Es.3:1-24
+3584	1Es.5:41-5:73	section not read: its book is outside the 66-book canon	1Es.5:41-5:73
+3596	1Es.6:8-6:34	section not read: its book is outside the 66-book canon	1Es.6:8-6:34
+3602	1Es.8:1-8:96	section not read: its book is outside the 66-book canon	1Es.8:1-8:96
+3647	Tob.1:10-1:22	section not read: its book is outside the 66-book canon	Tob.1:10-1:22
+3654	Tob.2:9-2:14	section not read: its book is outside the 66-book canon	Tob.2:9-2:14
+3661	Tob.3:1-3:17	section not read: its book is outside the 66-book canon	Tob.3:1-3:17
+3671	Tob.4:1-4:21	section not read: its book is outside the 66-book canon	Tob.4:1-4:21
+3713	Tob.8:1-8:21	section not read: its book is outside the 66-book canon	Tob.8:1-8:21
+3722	Tob.9:1-9:6	section not read: its book is outside the 66-book canon	Tob.9:1-9:6
+3728	Tob.10:8-10:13	section not read: its book is outside the 66-book canon	Tob.10:8-10:13
+3758	Tob.14:1-14:15	section not read: its book is outside the 66-book canon	Tob.14:1-14:15
+3764	Jdt.1:13-16	section not read: its book is outside the 66-book canon	Jdt.1:13-16
+3768	Jdt.2:5-28	section not read: its book is outside the 66-book canon	Jdt.2:5-28
+3786	Jdt.3:4-3:10	section not read: its book is outside the 66-book canon	Jdt.3:4-3:10
+3794	Jdt.4:13-15	section not read: its book is outside the 66-book canon	Jdt.4:13-15
+3802	Jdt.5:9-5:24	section not read: its book is outside the 66-book canon	Jdt.5:9-5:24
+3813	Jdt.7:4-3:10	section not read: its book is outside the 66-book canon	Jdt.7:4-3:10
+3836	Jdt.8:9-8:36	section not read: its book is outside the 66-book canon	Jdt.8:9-8:36
+3859	Jdt.9:1-9:14	section not read: its book is outside the 66-book canon	Jdt.9:1-9:14
+3870	Jdt.10:16-10:23	section not read: its book is outside the 66-book canon	Jdt.10:16-10:23
+3879	Jdt.11:1-11:23	section not read: its book is outside the 66-book canon	Jdt.11:1-11:23
+3888	Jdt.13:1-13:20	section not read: its book is outside the 66-book canon	Jdt.13:1-13:20
+3901	Jdt.14:6-14:19	section not read: its book is outside the 66-book canon	Jdt.14:6-14:19
+3940	4Ma.12:14-19	section not read: its book is outside the 66-book canon	4Ma.12:14-19
+3945	Mat.12:47	section not read: it has no English KJV column	Mat.12:47
+3952	Mat.17:14-17:27	cell not written: the cell is Absent	latin: Absent [=Mat.17:14]
+3955	Mat.17:21	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3957	Mat.17:21	cell not written: the cell is Absent	greek: Absent [=Mrk.9:29]
+3959	Mat.18:11	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3961	Mat.18:11	cell not written: the cell is Absent	greek: Absent [=Luke 19:10]
+3963	Mat.21:44	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3965	Mat.21:44	cell not written: the cell is Absent	greek: Absent [=Luk.20:18]
+3967	Mat.23:14	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3969	Mat.23:14	cell not written: the cell is Absent	greek: Absent [=Mrk.12:40; Luk.20:47]
+3974	Mrk.4:40-41	cell not written: the cell is Absent	latin: Absent [=Mrk.4:40]
+3976	Mrk.7:16	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3978	Mrk.7:16	cell not written: the cell is Absent	greek: Absent [=Mrk.4:9, 23]
+3985	Mrk.9:44	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3987	Mrk.9:44	cell not written: the cell is Absent	greek: Absent [=Mrk.9:48]
+3989	Mrk.9:46	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3991	Mrk.9:46	cell not written: the cell is Absent	greek: Absent [=Mrk.9:48]
+3993	Mrk.11:26	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3995	Mrk.11:26	cell not written: the cell is Absent	greek: Absent [=Mat.6:15]
+3997	Mrk.15:28	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+3999	Mrk.15:28	cell not written: the cell is Absent	greek: Absent [=Luk.22:37]
+4001	Mrk.16:9-20	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4003	Mrk.16:9-20	cell not written: the cell has a verse in brackets	greek: Mrk 16:9 [=Mrk.16:9-20]
+4005	Luk.17:36	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4007	Luk.17:36	cell not written: the cell is Absent	greek: Absent [=Mat.24:40]
+4009	Luk.22:43-44	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4011	Luk.22:43-44	cell not written: the cell is Absent	greek: Absent
+4013	Luk.23:17	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4015	Luk.23:17	cell not written: the cell is Absent	greek: Absent [=Mat.27:15; Mrk.15:6]
+4017	Jhn.5:3.2-5:4	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4019	Jhn.5:3.2-5:4	cell not written: the cell is Absent	greek: Absent
+4026	Jhn.7:53--8:11	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4026	Jhn.7:53--8:11	column not read: it is not English, Hebrew, Latin or Greek	Italian
+4029	Jhn.7:53--8:11	cell not written: the cell is Absent	greek: Absent
+4030	Jhn.7:53--8:11	cell not written: the cell is Absent	greek: Absent
+4035	Act.7:55-7:60	cell not written: the cell is Absent	latin: Absent [=Act.7:55]
+4041	Act.14:6-14:28	cell not written: the cell is Absent	latin: Absent [=Act.14:6]
+4044	Act.19:40-41	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4047	Act.19:40-41	cell not written: the cell is Absent	greek: Absent [=Act.19:40]
+4047	Act.19:40-41	cell not written: the cell is Absent	latin: Absent [=Act.19:40]
+4049	Act.24:6b-8a	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4051	Act.24:6b-8a	cell not written: the cell is Absent	greek: Absent
+4053	Act.8:37	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4055	Act.8:37	cell not written: the cell is Absent	greek: Absent
+4057	Act.15:34	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4059	Act.15:34	cell not written: the cell is Absent	greek: Absent
+4061	Act.28:29	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4063	Act.28:29	cell not written: the cell is Absent	greek: Absent
+4065	Rom.14:22-23; 16:24-27	column not read: it is not English, Hebrew, Latin or Greek	Greek2*
+4073	1Co.10:33--11:2	column not read: it is not English, Hebrew, Latin or Greek	Bangladeshi see https://www.bible.com/en-GB/bible/1681/1CO.10.bengali-bsi
+4078	2Co.13:12-13	column not read: it is not English, Hebrew, Latin or Greek	Greek+NRSV
+4078	2Co.13:12-13	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4084	Php.1:16-17	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4089	1Ti.6:21-22	column not read: it is not English, Hebrew, Latin or Greek	Arabic
+4093	1Jn.5:7-8	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4095	1Jn.5:7-8	cell not written: the cell is a subverse	greek: 1Jn.5:7.1
+4096	1Jn.5:7-8	cell not written: the cell is a subverse	greek: 1Jn.5:8.2
+4098	3Jn.14:15	column not read: it is not English, Hebrew, Latin or Greek	Greek+NRSV
+4098	3Jn.14:15	column not read: it is not English, Hebrew, Latin or Greek	Greek2
+4102	Rev.12:17-13.1a	section not read: it has no English KJV column	Rev.12:17-13.1a

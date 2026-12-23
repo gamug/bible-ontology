@@ -15,6 +15,17 @@ class Item:
 
 
 class ReportTest(unittest.TestCase):
+    def test_a_long_text_is_cut_so_the_report_never_holds_a_stretch_of_the_source(self):
+        text = report_text([Item(1, "Tag", "not read", "x" * 500), Item(2, "Tag", "not read", "y" * 200)])
+        rows = [line.split("\t") for line in text.splitlines()[1:]]
+        self.assertEqual(rows[0][3], "x" * 200 + "... (300 more characters)")
+        self.assertEqual(rows[1][3], "y" * 200)
+
+    def test_the_cut_is_the_same_on_every_run(self):
+        item = Item(1, "Tag", "not read", "z\t" * 400)
+        self.assertEqual(report_text([item]), report_text([item]))
+        self.assertLess(len(report_text([item])), 400)
+
     def test_one_line_per_item_after_a_header(self):
         text = report_text([Item(12, "Zorin@Gen.1.1", "no coordinate", "https://x/@,14z")])
         self.assertEqual(

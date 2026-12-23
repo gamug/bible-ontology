@@ -1,0 +1,647 @@
+line	record	reason	text
+		TIPNR name forms left out	10
+		TIPNR name forms read	5590
+		TIPNR name forms written	5580
+		TIPNR records left out	0
+		TIPNR records read	4248
+		TIPNR records written	4248
+		TIPNR tribe or nation values left out	147
+		TIPNR tribe or nation values read	1492
+		TIPNR tribe or nation values written	1345
+		TIPNR verse references left out	166
+		TIPNR verse references read	32867
+		TIPNR verse references written	32701
+		not imported from any record: @Ambiguity link to the other record that shares the name	
+		not imported from any record: AI description fields (@Briefest, @Brief, @Short, @Article), planned for WI-022	
+		not imported from any record: OpenBible name and description columns	
+		not imported from any record: generated summary sentence (column 8), left out by the change note	
+		not imported from any record: significance, unique name and eStrong's number of each form line	
+262	Abel@Gen.4.2-Heb	tribe or nation not imported: the value names an era	Early Patriarch
+381	Abigail@2Sa.17.25-1Ch	family link: marker given by one side only	Zeruiah@1Sa.26.6-1Ch
+512	Abimael@Gen.10.28-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+685	Abraham@Gen.11.26-1Pe	tribe or nation not imported: the value names an era	Early Patriarch
+697	Absalom@2Sa.3.3-Psa	verse 0 (a psalm title) is outside the passage model	Psa.3.0
+708	Achaicus@1Co.16.17-	form line has more than five columns	– (same form with Variant)\tAchaicus@1Co.16.17-\tG0883«G0883=Ἀχαϊκός\tAchaicus =KJV; [ ] =ESV,NIV\t1Co.16.24\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t@
+756	Achish@1Sa.21.10-Psa	verse 0 (a psalm title) is outside the passage model	Psa.34.0
+764	Achsah@1Ch.2.49	family link: marker given by one side only	Ephah@1Ch.2.47
+764	Achsah@1Ch.2.49	family link: marker given by one side only	Geshan@1Ch.2.47
+764	Achsah@1Ch.2.49	family link: marker given by one side only	Jotham@1Ch.2.47
+764	Achsah@1Ch.2.49	family link: marker given by one side only	Pelet@1Ch.2.47
+764	Achsah@1Ch.2.49	family link: marker given by one side only	Regem@1Ch.2.47
+764	Achsah@1Ch.2.49	family link: marker given by one side only	Shaaph@1Ch.2.47
+864	Adalia@Est.9.8	family link: marker given by one side only	Zeresh@Est.5.10-
+873	Adam@Gen.2.19-Jud	tribe or nation not imported: the value names an era	Early Patriarch
+1147	Agag@1Sa.15.8-Est	form not imported: it has no verse outside the Septuagint	Agag@1Sa.15.8-Est
+1147	Agag@1Sa.15.8-Est	reference found only in the Septuagint	LXX.Est.3.1
+1147	Agag@1Sa.15.8-Est	reference found only in the Septuagint	LXX.Est.7.9
+1147	Agag@1Sa.15.8-Est	reference found only in the Septuagint	LXX.Est.9.10
+1503	Ahimelech@1Sa.14.3-Psa	verse 0 (a psalm title) is outside the passage model	Psa.52.0
+1861	Almodad@Gen.10.26-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+1870	Alphaeus@Mat.10.3-Act	family link: marker given by one side only	Mary@Mat.27.56-Jhn
+2282	Amorites@Gen.10.16-Amo	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+2282	Amorites@Gen.10.16-Amo	tribe or nation not imported: only a person belongs to one	Early Patriarch
+2410	Anamim@Gen.10.13-1Ch	family link: marker given by one side only	Egypt@Gen.10.6-1Ch
+2410	Anamim@Gen.10.13-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+2581	Anub@1Ch.4.8	family link: marker given by one side only	Jabez@1Ch.4.9-
+2617	Appaim@1Ch.2.30-	family link: marker given by one side only	Nadab@1Ch.2.28-
+2617	Appaim@1Ch.2.30-	tribe or nation not imported: only a person belongs to one	Tribe of Judah
+2698	Aram@Gen.10.22-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+2707	Aram@Gen.22.21	tribe or nation not imported: the value names an era	Early Patriarch
+2789	Ardon@1Ch.2.18	family link: marker given by one side only	Ephah@1Ch.2.47
+2789	Ardon@1Ch.2.18	family link: marker given by one side only	Geshan@1Ch.2.47
+2789	Ardon@1Ch.2.18	family link: marker given by one side only	Jotham@1Ch.2.47
+2789	Ardon@1Ch.2.18	family link: marker given by one side only	Pelet@1Ch.2.47
+2789	Ardon@1Ch.2.18	family link: marker given by one side only	Regem@1Ch.2.47
+2789	Ardon@1Ch.2.18	family link: marker given by one side only	Shaaph@1Ch.2.47
+2825	Aridai@Est.9.9	family link: marker given by one side only	Zeresh@Est.5.10-
+2834	Aridatha@Est.9.8	family link: marker given by one side only	Zeresh@Est.5.10-
+2852	Ariel@2Sa.23.20-1Ch	tribe or nation not imported: only a person belongs to one	Moab
+2888	Arisai@Est.9.9	family link: marker given by one side only	Zeresh@Est.5.10-
+2915	Arkites@Gen.10.17-1Ch	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+2915	Arkites@Gen.10.17-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+2952	Arpachshad@Gen.10.22-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+2981	Arvadites@Gen.10.18-1Ch	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+2981	Arvadites@Gen.10.18-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.50.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.73.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.74.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.75.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.76.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.77.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.78.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.79.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.80.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.81.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.82.0
+3100	Asaph@1Ch.6.39-Psa	verse 0 (a psalm title) is outside the passage model	Psa.83.0
+3145	Asen@Neh.7.24	form not imported: it has no verse outside the Septuagint	Asen@Neh.7.24
+3145	Asen@Neh.7.24	reference found only in the Septuagint	LXX.Neh.7.24
+3204	Ashkenaz@Gen.10.3-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+3249	Aspatha@Est.9.7	family link: marker given by one side only	Zeresh@Est.5.10-
+3277	Asshur@Gen.10.22-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+3286	Asshurim@Gen.25.3	family link: marker given by one side only	Dedan@Gen.25.3-1Ch
+3286	Asshurim@Gen.25.3	tribe or nation not imported: only a person belongs to one	Early Patriarch
+3376	Athaliah@2Ki.8.26-2Ch	family link: marker given by one side only	Jezebel@1Ki.16.31-Rev
+4392	Bathsheba@2Sa.11.3-Psa	verse 0 (a psalm title) is outside the passage model	Psa.51.0
+4841	Benjamin@Gen.35.18-Rev	verse 0 (a psalm title) is outside the passage model	Psa.7.0
+5078	Bethuel@Gen.22.22-	tribe or nation not imported: the value names an era	Early Patriarch
+5342	Bithiah@1Ch.4.18	family link: marker given by one side only	Mered@1Ch.4.17-
+5469	Buz@Gen.22.21	tribe or nation not imported: the value names an era	Early Patriarch
+5487	Buzites@Job.32.2-	family link: marker given by one side only	Ram@Job.32.2
+5505	Cain@Gen.4.1-Jud	tribe or nation not imported: the value names an era	Early Patriarch
+5515	Cainan@Luk.3.36	tribe or nation not imported: the value names an era	Early Patriarch
+5542	Caleb@1Ch.2.9-	family link: marker given by one side only	a_wife_of_Hezron@1Ch.2.9
+5564	Canaan@Gen.9.18-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+5582	Caphtorim@Gen.10.14-1Ch	family link: marker given by one side only	Egypt@Gen.10.6-1Ch
+5582	Caphtorim@Gen.10.14-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+5637	Casluhim@Gen.10.14-1Ch	family link: marker given by one side only	Egypt@Gen.10.6-1Ch
+5637	Casluhim@Gen.10.14-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+5747	Chesed@Gen.22.22	tribe or nation not imported: the value names an era	Early Patriarch
+5911	Cush@Gen.10.6-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+5921	Cush@Psa.7.0	verse 0 (a psalm title) is outside the passage model	Psa.7.0
+5966	Dalphon@Est.9.7	family link: marker given by one side only	Zeresh@Est.5.10-
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.101.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.103.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.108.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.109.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.11.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.110.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.12.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.122.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.124.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.13.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.131.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.132.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.133.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.138.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.139.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.14.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.140.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.141.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.142.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.143.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.144.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.145.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.15.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.16.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.17.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.18.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.19.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.20.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.21.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.22.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.23.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.24.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.25.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.26.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.27.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.28.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.29.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.3.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.30.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.31.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.32.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.34.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.35.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.36.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.37.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.38.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.39.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.4.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.40.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.41.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.5.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.51.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.52.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.53.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.54.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.55.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.56.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.57.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.58.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.59.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.6.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.61.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.62.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.63.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.64.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.65.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.68.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.69.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.7.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.70.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.8.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.86.0
+6082	David@Rut.4.17-Rev	verse 0 (a psalm title) is outside the passage model	Psa.9.0
+6119	Dedan@Gen.10.7-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+6128	Dedan@Gen.25.3-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+6255	Diklah@Gen.10.27-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+6264	Dinah@Gen.30.21-	tribe or nation not imported: the value names an era	Early Patriarch
+6329	Dodanim@Gen.10.4-1Ch	family link: marker given by one side only	Javan@Gen.10.2-Col
+6329	Dodanim@Gen.10.4-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+6377	Doeg@1Sa.21.7-Psa	verse 0 (a psalm title) is outside the passage model	Psa.52.0
+6466	Eber@Gen.10.21-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+6550	Egypt@Gen.10.6-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+6669	Elam@Gen.10.22-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+7577	Elishah@Gen.10.4-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+7941	Enoch@Gen.4.17-	tribe or nation not imported: the value names an era	Early Patriarch
+7950	Enoch@Gen.5.18-Jud	tribe or nation not imported: the value names an era	Early Patriarch
+7960	Enosh@Gen.4.26-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Gazez@1Ch.2.46a
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Haran@1Ch.2.46
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Jahdai@1Ch.2.47
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Jesher@1Ch.2.18
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Mesha@1Ch.2.42
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Moza@1Ch.2.46
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Shaaph@1Ch.2.49
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Sheber@1Ch.2.48
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Sheva@1Ch.2.49
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Shobab@1Ch.2.18
+8007	Ephah@1Ch.2.47	family link: marker given by one side only	Tirhanah@1Ch.2.48
+8140	Eran@Num.26.36	form not imported: it has no verse outside the Septuagint	Edem|Eran@Num.26.36
+8140	Eran@Num.26.36	reference found only in the Septuagint	LXX.Gen.46.20
+8246	Ethan@1Ki.4.31-Psa	verse 0 (a psalm title) is outside the passage model	Psa.89.0
+8383	Ezer@1Ch.4.4	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+8570	Gaham@Gen.22.24	tribe or nation not imported: the value names an era	Early Patriarch
+8687	Garmites@1Ch.4.19	family link: marker given by one side only	Hodiah@1Ch.4.19
+8687	Garmites@1Ch.4.19	tribe or nation not imported: only a person belongs to one	Tribe of Judah(?)
+8705	Gazez@1Ch.2.46a	family link: marker given by one side only	Geshan@1Ch.2.47
+8705	Gazez@1Ch.2.46a	family link: marker given by one side only	Jotham@1Ch.2.47
+8705	Gazez@1Ch.2.46a	family link: marker given by one side only	Pelet@1Ch.2.47
+8705	Gazez@1Ch.2.46a	family link: marker given by one side only	Regem@1Ch.2.47
+8705	Gazez@1Ch.2.46a	family link: marker given by one side only	Shaaph@1Ch.2.47
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Haran@1Ch.2.46
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Jahdai@1Ch.2.47
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Jesher@1Ch.2.18
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Mesha@1Ch.2.42
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Moza@1Ch.2.46
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Shaaph@1Ch.2.49
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Sheber@1Ch.2.48
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Sheva@1Ch.2.49
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Shobab@1Ch.2.18
+8907	Geshan@1Ch.2.47	family link: marker given by one side only	Tirhanah@1Ch.2.48
+8925	Gether@Gen.10.23-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+9027	Gilead@Num.26.29-1Ch	family link: marker given by one side only	Maacah@1Ch.7.15-
+9055	Girgashite@Gen.10.16-Neh	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+9055	Girgashite@Gen.10.16-Neh	tribe or nation not imported: only a person belongs to one	Early Patriarch
+9057	Girgashite@Gen.10.16-Neh	form not imported: it has no verse outside the Septuagint	Girgashite@Gen.10.16-Neh
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.1Ki.9.20
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Deu.20.17
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Exo.13.5
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Exo.23.23
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Exo.3.17
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Exo.3.8
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Exo.33.2
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Exo.34.11
+9057	Girgashite@Gen.10.16-Neh	reference found only in the Septuagint	LXX.Jos.9.1
+9119	Gomer@Gen.10.2-Ezk	tribe or nation not imported: the value names an era	Early Patriarch
+9278	Hadoram@Gen.10.27-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+9426	Ham@Gen.5.32-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+9444	Hamathites@Gen.10.18-1Ch	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+9444	Hamathites@Gen.10.18-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+9480	Hammolecheth@1Ch.7.18	family link: marker given by one side only	Maacah@1Ch.7.15-
+9883	Haran@1Ch.2.46	family link: marker given by one side only	Jotham@1Ch.2.47
+9883	Haran@1Ch.2.46	family link: marker given by one side only	Pelet@1Ch.2.47
+9883	Haran@1Ch.2.46	family link: marker given by one side only	Regem@1Ch.2.47
+9883	Haran@1Ch.2.46	family link: marker given by one side only	Shaaph@1Ch.2.47
+9892	Haran@1Ch.23.9	family link: marker given by one side only	Shimei@1Ch.6.42-
+9901	Haran@Gen.11.26-	tribe or nation not imported: the value names an era	Early Patriarch
+10039	Harum@1Ch.4.8	family link: marker given by one side only	Jabez@1Ch.4.9-
+10383	Havilah@Gen.10.29-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+10419	Hazarmaveth@Gen.10.26-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+10428	Haziel@1Ch.23.9	family link: marker given by one side only	Shimei@1Ch.6.42-
+10437	Hazo@Gen.22.22	tribe or nation not imported: the value names an era	Early Patriarch
+10446	Hazzelelponi@1Ch.4.3	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+10645	Heman@1Ki.4.31-Psa	verse 0 (a psalm title) is outside the passage model	Psa.88.0
+10819	Heth@Gen.10.15-Ezk	tribe or nation not imported: the value names an era	Early Patriarch
+11049	Hivites@Gen.10.17-2Ch	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+11049	Hivites@Gen.10.17-2Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+11112	Hodaviah@1Ch.9.7	family link: marker given by one side only	Senaah@1Ch.9.7-Neh
+11141	Hodiah@1Ch.4.19	family link not imported: no record has this tag	Maacathites@2Sa.23.34-Jer
+11171	Hodiah@Neh.8.7-	form not imported: it has no verse outside the Septuagint	Hodoua|Hodiah@Neh.8.7-
+11171	Hodiah@Neh.8.7-	reference found only in the Septuagint	LXX.Neh.10.12
+11363	Hul@Gen.10.23-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+11420	Hur@Exo.17.10-2Ch	family link: marker given by one side only	Jotham@1Ch.2.47
+11420	Hur@Exo.17.10-2Ch	family link: marker given by one side only	Pelet@1Ch.2.47
+11420	Hur@Exo.17.10-2Ch	family link: marker given by one side only	Regem@1Ch.2.47
+11420	Hur@Exo.17.10-2Ch	family link: marker given by one side only	Shaaph@1Ch.2.47
+11593	Idbash@1Ch.4.3	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+11848	Irad@Gen.4.18	tribe or nation not imported: the value names an era	Early Patriarch
+11893	Isaac@Gen.17.19-Jas	tribe or nation not imported: the value names an era	Early Patriarch
+11915	Iscah@Gen.11.29	tribe or nation not imported: the value names an era	Early Patriarch
+11924	Ishbah@1Ch.4.17	family link not imported: no record has this tag	Maacathites@2Sa.23.34-Jer
+11924	Ishbah@1Ch.4.17	family link: marker given by one side only	Jekuthiel@1Ch.4.18
+11924	Ishbah@1Ch.4.17	family link: marker given by one side only	Mered@1Ch.4.17-
+11933	Ishbak@Gen.25.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+11951	Ish-bosheth@2Sa.2.8-1Ch	family link: marker given by one side only	Ahinoam@1Sa.14.50
+12006	Ishma@1Ch.4.3	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+12144	Israel@Gen.25.26-Rev	tribe or nation not imported: the value names an era	Early Patriarch
+12481	Jabal@Gen.4.20	tribe or nation not imported: the value names an era	Early Patriarch
+12499	Jabez@1Ch.4.9-	family link: marker given by one side only	Zobebah@1Ch.4.8
+12883	James@Mat.10.3-Act	family link: marker given by one side only	Mary@Mat.27.56-Jhn
+12883	James@Mat.10.3-Act	family link: marker given by one side only	Matthew@Mat.9.9-Act
+12901	James@Mat.4.21-Act	family link: marker given by one side only	Salome@Mat.20.20-Mrk
+12974	Japheth@Gen.5.32-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+13011	Jared@Gen.5.15-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+13135	Javan@Gen.10.2-Col	tribe or nation not imported: the value names an era	Early Patriarch
+13175	Jebusites@Gen.10.16-Zec	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+13175	Jebusites@Gen.10.16-Zec	tribe or nation not imported: only a person belongs to one	Early Patriarch
+13294	Jeduthun@1Ch.6.44-Psa	verse 0 (a psalm title) is outside the passage model	Psa.62.0
+13295	Jeduthun@1Ch.6.44-Psa	verse 0 (a psalm title) is outside the passage model	Psa.39.0
+13295	Jeduthun@1Ch.6.44-Psa	verse 0 (a psalm title) is outside the passage model	Psa.77.0
+13314	Jehallelel@1Ch.4.16	family link: marker given by one side only	Kenaz@1Ch.4.15
+13958	Jekuthiel@1Ch.4.18	family link: marker given by one side only	Miriam@1Ch.4.17
+13958	Jekuthiel@1Ch.4.18	family link: marker given by one side only	Shammai@1Ch.4.17
+14015	Jerah@Gen.10.26-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+14033	Jerahmeel@1Sa.27.10-1Ch	family link: marker given by one side only	a_wife_of_Hezron@1Ch.2.9
+14452	Jesher@1Ch.2.18	family link: marker given by one side only	Jotham@1Ch.2.47
+14452	Jesher@1Ch.2.18	family link: marker given by one side only	Pelet@1Ch.2.47
+14452	Jesher@1Ch.2.18	family link: marker given by one side only	Regem@1Ch.2.47
+14452	Jesher@1Ch.2.18	family link: marker given by one side only	Shaaph@1Ch.2.47
+14634	Jethro@Exo.2.18-Num	form not imported: it has no verse outside the Septuagint	Jothor|Jethro@Exo.2.18-Num
+14634	Jethro@Exo.2.18-Num	reference found only in the Septuagint	LXX.Exo.18.14
+14634	Jethro@Exo.2.18-Num	reference found only in the Septuagint	LXX.Exo.2.16
+14634	Jethro@Exo.2.18-Num	reference found only in the Septuagint	LXX.Jdg.1.16
+14784	Jezreel@1Ch.4.3	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+14802	Jidlaph@Gen.22.22	tribe or nation not imported: the value names an era	Early Patriarch
+14811	Joab@1Ch.4.14	family link not imported: the other end is a place	Ge-harashim@1Ch.4.14-Neh
+14821	Joab@1Sa.26.6-Psa	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+14965	Joash@1Ki.22.26-2Ch	family link: marker given by one side only	Jezebel@1Ki.16.31-Rev
+15031	Jobab@Gen.10.29-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+15361	John@Mat.4.21-Rev	family link: marker given by one side only	Salome@Mat.20.20-Mrk
+15435	Jokshan@Gen.25.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+15444	Joktan@Gen.10.25-1Ch	family link: marker given by one side only	Eber@Gen.10.21-Luk
+15444	Joktan@Gen.10.25-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+15699	Joseph@Gen.30.24-Rev	tribe or nation not imported: the value names an era	Early Patriarch
+15776	Joses@Mat.27.56-Mrk	family link: marker given by one side only	Matthew@Mat.9.9-Act
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Jahdai@1Ch.2.47
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Mesha@1Ch.2.42
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Moza@1Ch.2.46
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Shaaph@1Ch.2.49
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Sheber@1Ch.2.48
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Sheva@1Ch.2.49
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Shobab@1Ch.2.18
+15920	Jotham@1Ch.2.47	family link: marker given by one side only	Tirhanah@1Ch.2.48
+16058	Jubal@Gen.4.21	tribe or nation not imported: the value names an era	Early Patriarch
+16077	Judah@Gen.29.35-Rev	verse 0 (a psalm title) is outside the passage model	Psa.63.0
+16108	Judah@Neh.11.9	family link: marker given by one side only	Senaah@1Ch.9.7-Neh
+16342	Kemuel@Gen.22.21	tribe or nation not imported: the value names an era	Early Patriarch
+16360	Kenan@Gen.5.9-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+16500	Kittim@Gen.10.4-1Ch	family link: marker given by one side only	Javan@Gen.10.2-Col
+16500	Kittim@Gen.10.4-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.42.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.44.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.45.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.46.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.47.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.48.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.49.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.84.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.85.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.87.0
+16547	Korah@Exo.6.21-Jud	verse 0 (a psalm title) is outside the passage model	Psa.88.0
+16611	Laban@Gen.24.29-	tribe or nation not imported: the value names an era	Early Patriarch
+16667	Lamech@Gen.4.18-	tribe or nation not imported: the value names an era	Early Patriarch
+16676	Lamech@Gen.5.25-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+16713	Leah@Gen.29.16-Rut	tribe or nation not imported: the value names an era	Early Patriarch
+16740	Lehabim@Gen.10.13-1Ch	family link: marker given by one side only	Egypt@Gen.10.6-1Ch
+16740	Lehabim@Gen.10.13-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+16758	Letushim@Gen.25.3	family link: marker given by one side only	Dedan@Gen.25.3-1Ch
+16758	Letushim@Gen.25.3	tribe or nation not imported: only a person belongs to one	Early Patriarch
+16767	Leummim@Gen.25.3	family link: marker given by one side only	Dedan@Gen.25.3-1Ch
+16767	Leummim@Gen.25.3	tribe or nation not imported: only a person belongs to one	Early Patriarch
+16873	Lot@Gen.11.27-2Pe	tribe or nation not imported: the value names an era	Early Patriarch
+16901	Lud@Gen.10.22-Ezk	tribe or nation not imported: the value names an era	Early Patriarch
+16911	Ludim@Gen.10.13-1Ch	family link: marker given by one side only	Egypt@Gen.10.6-1Ch
+16911	Ludim@Gen.10.13-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+17023	Maacah@Gen.22.24	tribe or nation not imported: the value names an era	Early Patriarch
+17087	Maaseiah@2Ch.28.7	family link: marker given by one side only	Abi@2Ki.18.2-2Ch
+17314	Machir@Gen.50.23-1Ch	family link not imported: the other end is a place	Gilead@Gen.31.21-Zec
+17333	Madai@Gen.10.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+17360	Magog@Gen.10.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+17378	Mahalalel@Gen.5.12-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+17848	Maon@1Ch.2.45	family link not imported: the other end is a place	Beth-zur@Jos.15.58-Neh
+17957	Mash@Gen.10.23-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+18192	Matthew@Mat.9.9-Act	family link: marker given by one side only	Alphaeus@Mat.10.3-Act
+18192	Matthew@Mat.9.9-Act	family link: marker given by one side only	Mary@Mat.27.56-Jhn
+18266	Medan@Gen.25.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+18320	Mehujael@Gen.4.18	tribe or nation not imported: the value names an era	Early Patriarch
+18438	Meonothai@1Ch.4.14	family link: marker given by one side only	Achsah@Jos.15.16-Jdg
+18552	Mesha@1Ch.2.42	family link not imported: the other end is a place	Ziph@Jos.15.55-Psa
+18552	Mesha@1Ch.2.42	family link: marker given by one side only	Pelet@1Ch.2.47
+18552	Mesha@1Ch.2.42	family link: marker given by one side only	Regem@1Ch.2.47
+18552	Mesha@1Ch.2.42	family link: marker given by one side only	Shaaph@1Ch.2.47
+18579	Meshech@Gen.10.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+18843	Methuselah@Gen.5.21-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+18853	Methushael@Gen.4.18	tribe or nation not imported: the value names an era	Early Patriarch
+18872	Meunites@1Ch.4.41-2Ch	tribe or nation not imported: only a person belongs to one	Canaan
+19254	Milcah@Gen.11.29-	tribe or nation not imported: the value names an era	Early Patriarch
+19290	Miriam@1Ch.4.17	family link: marker given by one side only	Bithiah@1Ch.4.18
+19484	Moses@Exo.2.10-Rev	verse 0 (a psalm title) is outside the passage model	Psa.90.0
+19495	Moza@1Ch.2.46	family link: marker given by one side only	Pelet@1Ch.2.47
+19495	Moza@1Ch.2.46	family link: marker given by one side only	Regem@1Ch.2.47
+19495	Moza@1Ch.2.46	family link: marker given by one side only	Shaaph@1Ch.2.47
+19553	Naamah@Gen.4.22	tribe or nation not imported: the value names an era	Early Patriarch
+19791	Nahor@Gen.11.22-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+19801	Nahor@Gen.11.26-	tribe or nation not imported: the value names an era	Early Patriarch
+19867	Naphtuhim@Gen.10.13-1Ch	family link: marker given by one side only	Egypt@Gen.10.6-1Ch
+19867	Naphtuhim@Gen.10.13-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+19914	Nathan@2Sa.7.2-Psa	verse 0 (a psalm title) is outside the passage model	Psa.51.0
+20400	Nimrod@Gen.10.8-Mic	tribe or nation not imported: the value names an era	Early Patriarch
+20436	Noah@Gen.5.29-2Pe	tribe or nation not imported: the value names an era	Early Patriarch
+20600	Obal@Gen.10.28-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+20874	Ophir@Gen.10.29-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+21077	Parmashta@Est.9.9	family link: marker given by one side only	Zeresh@Est.5.10-
+21140	Parshandatha@Est.9.7	family link: marker given by one side only	Zeresh@Est.5.10-
+21249	Pathrusim@Gen.10.14-1Ch	family link: marker given by one side only	Egypt@Gen.10.6-1Ch
+21249	Pathrusim@Gen.10.14-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+21442	Peleg@Gen.10.25-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+21461	Pelet@1Ch.2.47	family link: marker given by one side only	Jahdai@1Ch.2.47
+21461	Pelet@1Ch.2.47	family link: marker given by one side only	Shaaph@1Ch.2.49
+21461	Pelet@1Ch.2.47	family link: marker given by one side only	Sheber@1Ch.2.48
+21461	Pelet@1Ch.2.47	family link: marker given by one side only	Sheva@1Ch.2.49
+21461	Pelet@1Ch.2.47	family link: marker given by one side only	Shobab@1Ch.2.18
+21461	Pelet@1Ch.2.47	family link: marker given by one side only	Tirhanah@1Ch.2.48
+21516	Penuel@1Ch.4.4	family link: marker given by one side only	Hur@Exo.17.10-2Ch
+21799	Philistine@Gen.10.14-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+21883	Pildash@Gen.22.22	tribe or nation not imported: the value names an era	Early Patriarch
+21955	Poratha@Est.9.8	family link: marker given by one side only	Zeresh@Est.5.10-
+22058	Put@Gen.10.6-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+22122	Raamah@Gen.10.7-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+22167	Rachel@Gen.29.6-Mat	tribe or nation not imported: the value names an era	Early Patriarch
+22319	Rebekah@Gen.22.23-Rom	tribe or nation not imported: the value names an era	Early Patriarch
+22367	Regem@1Ch.2.47	family link: marker given by one side only	Jahdai@1Ch.2.47
+22367	Regem@1Ch.2.47	family link: marker given by one side only	Shaaph@1Ch.2.49
+22367	Regem@1Ch.2.47	family link: marker given by one side only	Sheber@1Ch.2.48
+22367	Regem@1Ch.2.47	family link: marker given by one side only	Sheva@1Ch.2.49
+22367	Regem@1Ch.2.47	family link: marker given by one side only	Shobab@1Ch.2.18
+22367	Regem@1Ch.2.47	family link: marker given by one side only	Tirhanah@1Ch.2.48
+22570	Reu@Gen.11.18-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+22690	Riphath@Gen.10.3-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+22774	Sabtah@Gen.10.7-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+22784	Sabteca@Gen.10.7-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+22848	Salma@1Ch.2.51-	family link not imported: the other end is a place	Bethlehem@Gen.35.16-Jhn
+22879	Salome@Mat.20.20-Mrk	family link: marker given by one side only	wife_of_Heli@Luk.1.5
+22964	Sarah@Gen.11.29-1Pe	tribe or nation not imported: the value names an era	Early Patriarch
+22985	Saul@1Sa.9.2-Act	verse 0 (a psalm title) is outside the passage model	Psa.18.0
+22985	Saul@1Sa.9.2-Act	verse 0 (a psalm title) is outside the passage model	Psa.52.0
+22985	Saul@1Sa.9.2-Act	verse 0 (a psalm title) is outside the passage model	Psa.54.0
+22985	Saul@1Sa.9.2-Act	verse 0 (a psalm title) is outside the passage model	Psa.57.0
+22985	Saul@1Sa.9.2-Act	verse 0 (a psalm title) is outside the passage model	Psa.59.0
+23012	Seba@Gen.10.7-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+23207	Serug@Gen.11.20-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+23217	Seth@Gen.4.25-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+23237	Shaaph@1Ch.2.47	family link: marker given by one side only	Jahdai@1Ch.2.47
+23237	Shaaph@1Ch.2.47	family link: marker given by one side only	Shaaph@1Ch.2.49
+23237	Shaaph@1Ch.2.47	family link: marker given by one side only	Sheber@1Ch.2.48
+23237	Shaaph@1Ch.2.47	family link: marker given by one side only	Sheva@1Ch.2.49
+23237	Shaaph@1Ch.2.47	family link: marker given by one side only	Shobab@1Ch.2.18
+23237	Shaaph@1Ch.2.47	family link: marker given by one side only	Tirhanah@1Ch.2.48
+23522	Shammah@Gen.36.13-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+23549	Shammai@1Ch.4.17	family link: marker given by one side only	Mered@1Ch.4.17-
+23760	Shealtiel@1Ch.3.17-Mat	family link: marker given by one side only	Jehoiachin@2Ki.24.6-Mat
+23760	Shealtiel@1Ch.3.17-Mat	family link: marker given by one side only	Zedekiah@1Ch.3.16
+23817	Sheba@Gen.10.28-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+23826	Sheba@Gen.10.7-Jol	tribe or nation not imported: the value names an era	Early Patriarch
+23838	Sheba@Gen.25.3-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+24041	Shelah@Gen.10.24-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+24133	Sheleph@Gen.10.26-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+24236	Shem@Gen.5.32-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+24845	Shilonites@Neh.11.5	tribe or nation not imported: only a person belongs to one	Tribe of Judah(?)
+25250	Shobal@1Ch.2.50-	family link not imported: the other end is a place	Kiriath-jearim@Jos.9.17-Jer
+25333	Shuah@Gen.25.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+25464	Sidon@Gen.10.15-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+25596	Sinites@Gen.10.17-1Ch	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+25596	Sinites@Gen.10.17-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+25669	Solomon@2Sa.5.14-Act	verse 0 (a psalm title) is outside the passage model	Psa.127.0
+25669	Solomon@2Sa.5.14-Act	verse 0 (a psalm title) is outside the passage model	Psa.72.0
+25854	Tahash@Gen.22.24	tribe or nation not imported: the value names an era	Early Patriarch
+26009	Tarshish@Gen.10.4-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+26037	Tebah@Gen.22.24	tribe or nation not imported: the value names an era	Early Patriarch
+26119	Terah@Gen.11.24-Luk	tribe or nation not imported: the value names an era	Early Patriarch
+26290	Tiras@Gen.10.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+26399	Togarmah@Gen.10.3-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+26475	Tubal@Gen.10.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+26484	Tubal-cain@Gen.4.22	tribe or nation not imported: the value names an era	Early Patriarch
+26703	Uz@Gen.10.23-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+26712	Uz@Gen.22.21	tribe or nation not imported: the value names an era	Early Patriarch
+26739	Uzal@Gen.10.27-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+26962	Vaizatha@Est.9.9	family link: marker given by one side only	Zeresh@Est.5.10-
+27717	Zechariah@Neh.11.5	family link: marker given by one side only	Shilonites@Neh.11.5
+27855	Zemarites@Gen.10.18-1Ch	family link: marker given by one side only	Canaan@Gen.9.18-1Ch
+27855	Zemarites@Gen.10.18-1Ch	tribe or nation not imported: only a person belongs to one	Early Patriarch
+27936	Zerah@Gen.36.13-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+27958	Zerah@Gen.38.30-Mat	verse 0 (a psalm title) is outside the passage model	Psa.88.0
+27958	Zerah@Gen.38.30-Mat	verse 0 (a psalm title) is outside the passage model	Psa.89.0
+28327	Zimran@Gen.25.2-1Ch	tribe or nation not imported: the value names an era	Early Patriarch
+28693	daughter_of_Machir@1Ch.2.21	family link: marker given by one side only	Maacah@1Ch.7.15-
+28711	daughter_of_Pharaoh@1Ki.3.1	head has more than nine columns	daughter_of_Pharaoh@1Ki.3.1=H6547P\tWoman living at the time of United Monarchy - unnamed daughter of Pharaoh\tPharaoh@1Ki.3.1-Sng + Tahpenes@1Ki.11.19-\t\tSolomon@2Sa.5.14-Act\t\tEgypt\t#A woman of the Egyp... (380 more characters)
+28756	daughter1_of_Lot@Gen.19.37	tribe or nation not imported: the value names an era	Early Patriarch
+28765	daughter2_of_Lot@Gen.19.38	tribe or nation not imported: the value names an era	Early Patriarch
+29008	a_wife_of_Lot@Gen.19.15-	tribe or nation not imported: the value names an era	Early Patriarch
+29064	Abel@1Sa.6.18	no coordinate in the map link	https://www.google.com/maps/@,14z
+29064	Abel@1Sa.6.18	not imported: founder column of a place	Word sometimes translated as a place
+29223	Addan@Ezr.2.59-Neh	no coordinate in the map link	https://www.google.com/maps/@0,14z
+29434	Allon@Jos.19.33	no coordinate in the map link	https://www.google.com/maps/@,14z
+29434	Allon@Jos.19.33	not imported: founder column of a place	Word sometimes translated as a place
+29470	Amalek@Gen.14.7-Psa	not imported: founder column of a place	Amalek@Gen.36.12-
+29470	Amalek@Gen.14.7-Psa	not imported: people-living column of a place	Amalekite
+29704	Arad@Num.21.1-Jdg	not imported: founder column of a place	Arad@1Ch.8.15
+29723	Aram-naharaim@Psa.60.0	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+29732	Aram-zobah@Psa.60.0	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+29932	Assyria@Gen.2.14-Zec	not imported: founder column of a place	Asshur@Gen.10.22-1Ch=H0804H
+29941	Atad@Gen.50.10-	no coordinate in the map link	https://www.google.com/maps/@0,14z
+29978	Athach@1Sa.30.30	no coordinate in the map link	https://www.google.com/maps/@0,14z
+30007	Atroth-beth-joab@1Ch.2.54	no coordinate in the map link	https://www.google.com/maps/@0,14z
+30231	Bajith@Isa.15.2	not imported: founder column of a place	Word sometimes translated as a place
+30496	Beth-ashbea@1Ch.4.21	no coordinate in the map link	https://www.google.com/maps/@0,14z
+30505	Beth-Ashtoreth@1Sa.31.10	no coordinate in the map link	https://www.google.com/maps/@0,14z
+30633	Bether_Mountain@Sng.2.17	no coordinate in the map link	https://www.google.com/maps/@0,14z
+30633	Bether_Mountain@Sng.2.17	not imported: founder column of a place	Word sometimes translated as a place
+30661	Beth-gader@1Ch.2.51	no coordinate in the map link	https://www.google.com/maps/@0,14z
+30661	Beth-gader@1Ch.2.51	not imported: founder column of a place	Hareph@1Ch.2.51 +
+30753	Bethlehem@Gen.35.16-Jhn	not imported: founder column of a place	Salma@1Ch.2.51-=H8007H
+30926	Beth-zur@Jos.15.58-Neh	not imported: founder column of a place	Maon@1Ch.2.45=H4584H
+30981	Bithron@2Sa.2.29	no coordinate in the map link	https://www.google.com/maps/@0,14z
+30981	Bithron@2Sa.2.29	not imported: founder column of a place	Word sometimes translated as a place
+31145	Caleb_Ephrathah@1Ch.2.24	no coordinate in the map link	https://www.google.com/maps/@0,14z
+31165	Canaan@Gen.10.18-Act	not imported: founder column of a place	Canaan@Gen.9.18-1Ch
+31489	Cush@Gen.2.13-Act	not imported: founder column of a place	Cush@Gen.10.6-1Ch
+31519	Cyprus@Num.24.24-Act	not imported: founder column of a place	Kittim@Gen.10.4-1Ch
+31579	Dan@Gen.14.14-Amo	not imported: founder column of a place	Dan@Gen.30.6-1Ch
+31629	Dedan@Isa.21.13-Ezk	not imported: founder column of a place	Dedan@Gen.10.7-1Ch
+31866	Eden@2Ki.19.12-Ezk	no coordinate in the map link	https://www.google.com/maps/@0,14z
+31875	Eden@Gen.2.8-Jol	no coordinate in the map link	https://www.google.com/maps/@0,14z
+31893	Edom@Gen.32.3-Mal	not imported: founder column of a place	Esau@Gen.25.25-Heb=H6215G
+31894	Edom@Gen.32.3-Mal	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+31895	Edom@Gen.32.3-Mal	verse 0 (a psalm title) is outside the passage model	Psa.52.0
+31923	Eglath-shelishiyah@Isa.15.5-Jer	no coordinate in the map link	https://www.google.com/maps/@0,14z
+31941	Egypt@Gen.12.10-Rev	not imported: founder column of a place	Egypt@Gen.10.6-1Ch
+31985	Elam@Gen.14.1-Act	not imported: founder column of a place	Elam@Gen.10.22-1Ch
+32025	Elkosh@Nam.1.1	no coordinate in the map link	https://www.google.com/maps/@0,14z
+32025	Elkosh@Nam.1.1	not imported: founder column of a place	Home of Nahum
+32227	Ephah@Isa.60.6	not imported: founder column of a place	Ephah@Gen.25.4-1Ch
+32343	Eshtemoa@Jos.15.50-1Ch	not imported: founder column of a place	Ishbah@1Ch.4.17 +
+32353	Etam@1Ch.4.3-	not imported: founder column of a place	Zorathites@1Ch.2.53- +
+32576	Gath@Jos.11.22-Mic	verse 0 (a psalm title) is outside the passage model	Psa.56.0
+32685	Gedor@Jos.12.13-1Ch	not imported: founder column of a place	Penuel@1Ch.4.4 + Jered@1Ch.4.18
+32695	Ge-harashim@1Ch.4.14-Neh	no coordinate in the map link	https://www.google.com/maps/@0,14z
+32695	Ge-harashim@1Ch.4.14-Neh	not imported: founder column of a place	Joab@1Ch.4.14=H3097H
+32714	Gerasa@Mat.8.28-Luk	no coordinate in the map link	https://www.google.com/maps/@0,14z
+32822	Gibeon@Jos.9.3-Ezk	not imported: founder column of a place	Abiel@1Sa.9.1-1Ch +
+32872	Gilead@Gen.31.21-Zec	not imported: founder column of a place	Gilead@Num.26.29-1Ch
+32940	Gog@Ezk.38.2-Rev	not imported: founder column of a place	Gog@1Ch.5.4
+33019	Greece@Isa.66.19-Act	not imported: founder column of a place	Javan@Gen.10.2-Col
+33205	Hammath@Jos.19.28-1Ch	not imported: founder column of a place	Hammath@1Ch.2.55
+33327	Havilah@Gen.2.11	no coordinate in the map link	https://www.google.com/maps/@0,14z
+33418	Hazerim@Deu.2.23	not imported: founder column of a place	Word sometimes translated as a place
+33436	Hazor@Jer.49.28-	no coordinate in the map link	https://www.google.com/maps/@0,14z
+33491	Hebron@Gen.13.18-Neh	not imported: founder column of a place	Mareshah@1Ch.2.42=H4762I
+33908	Ir-nahash@1Ch.4.12	not imported: founder column of a place	Tehinnah@1Ch.4.12=H8468 +
+34062	Janen@Num.21.19	form not imported: it has no verse outside the Septuagint	Janen@Num.21.19
+34062	Janen@Num.21.19	reference found only in the Septuagint	LXX.Num.21.19
+34170	Jemnath@Jos.15.46	form not imported: it has no verse outside the Septuagint	Jemnath@Jos.15.46
+34170	Jemnath@Jos.15.46	reference found only in the Septuagint	LXX.Jos.15.46
+34376	Judea@Ezr.9.9-1Th	not imported: founder column of a place	Judah@Gen.29.35-Rev
+34376	Judea@Ezr.9.9-1Th	not imported: people-living column of a place	Jews, Judah@Gen.29.35-Rev
+34519	Keilah@Jos.15.44-Neh	not imported: founder column of a place	Garmites@1Ch.4.19 +
+34654	Kiriath-jearim@Jos.9.17-Jer	not imported: founder column of a place	Shobal@1Ch.2.50-=H7732H
+34820	Lebanon_Valley@Jos.11.17-	no coordinate in the map link	https://www.google.com/maps/@0,14z
+35004	Madmannah@Jos.15.31-1Ch	not imported: founder column of a place	Shaaph@1Ch.2.49
+35014	Madmen@Jer.48.2	no coordinate in the map link	https://www.google.com/maps/@0,14z
+35052	Magbish@Ezr.2.30	no coordinate in the map link	https://www.google.com/maps/@0,14z
+35061	Magog@Ezk.38.2-Rev	not imported: founder column of a place	Magog@Gen.10.2-1Ch
+35125	Mamre@Gen.13.18-	not imported: founder column of a place	Near Hebron
+35324	Meronothite@1Ch.27.30-Neh	no coordinate in the map link	https://www.google.com/maps/@0,14z
+35351	Meshech@Psa.120.5-Ezk	not imported: founder column of a place	Meshech@Gen.10.2-1Ch
+35407	Midian@Gen.36.35-Act	not imported: founder column of a place	Midian@Gen.25.2-1Ch
+35467	Millo@2Sa.5.9-Isa	form not imported: it has no verse outside the Septuagint	Akra|Millo@2Sa.5.9-Isa
+35467	Millo@2Sa.5.9-Isa	reference found only in the Septuagint	LXX.Isa.22.9
+35493	Misgab@Jer.48.1	no coordinate in the map link	https://www.google.com/maps/@0,14z
+35580	Moab@Gen.19.37b-Zep	not imported: founder column of a place	Moab@Gen.19.37a
+35590	Moab_Plains@Num.22.1-Jos	no coordinate in the map link	https://www.google.com/maps/@0,14z
+35954	Nod@Gen.4.16	no coordinate in the map link	https://www.google.com/maps/@0,14z
+35987	On@Gen.41.45-Ezk	form not imported: it has no verse outside the Septuagint	Heliopolis|On@Gen.41.45-Ezk
+35987	On@Gen.41.45-Ezk	reference found only in the Septuagint	LXX.Exo.1.11
+35987	On@Gen.41.45-Ezk	reference found only in the Septuagint	LXX.Gen.41.50
+35987	On@Gen.41.45-Ezk	reference found only in the Septuagint	LXX.Gen.46.20
+36014	Ophir@1Ki.9.28-Isa	not imported: founder column of a place	Ophir@Gen.10.29-1Ch
+36052	Pacatiana@1Ti.6.21	no coordinate in the map link	https://www.google.com/maps/@0,14z
+36061	Paddan@Gen.25.20-Hos	not imported: founder column of a place	Aram@Gen.10.22-1Ch
+36118	Parbar@1Ch.26.18	no coordinate in the map link	https://www.google.com/maps/@0,14z
+36118	Parbar@1Ch.26.18	not imported: founder column of a place	Word sometimes translated as a place
+36127	Parvaim@2Ch.3.6	no coordinate in the map link	https://www.google.com/maps/@0,14z
+36298	Philistia@Gen.21.32-Zec	not imported: founder column of a place	Philistine@Gen.10.14-1Ch
+36300	Philistia@Gen.21.32-Zec	verse 0 (a psalm title) is outside the passage model	Psa.56.0
+36375	Pishon@Gen.2.11	no coordinate in the map link	https://www.google.com/maps/@0,14z
+36827	Salt_Valley@2Sa.8.13-Psa	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+36885	Seba@Psa.72.10-Isa	not imported: founder column of a place	Seba@Gen.10.7-1Ch
+36930	Seir@Gen.14.6-Ezk	not imported: founder column of a place	Seir@Gen.36.20-1Ch
+37149	Sheba@1Ki.10.1-Luk	not imported: founder column of a place	Sheba@Gen.10.7-Jol
+37168	Shechem@Gen.12.6-Act	not imported: founder column of a place	Hamor@Gen.33.19-Act +
+37374	Sidon@Gen.10.19-Act	not imported: founder column of a place	Sidon@Gen.10.15-1Ch
+37417	Sinai_Wilderness@Exo.19.1-Num	no coordinate in the map link	https://www.google.com/maps/@0,14z
+37614	Syria@Jdg.10.6-Gal	not imported: founder column of a place	Aram@Gen.10.22-1Ch
+37757	Tarshish@1Ki.10.22-Jon	not imported: founder column of a place	Tarshish@Gen.10.4-1Ch
+37776	Tekoa@2Sa.14.2-Amo	not imported: founder column of a place	Ashhur@1Ch.2.24- + Rehoboam@1Ki.11.43-Mat
+37841	Tema@Job.6.19-Jer	not imported: founder column of a place	Tema@Gen.25.15-1Ch
+37850	Teman@Jer.49.7-Hab	not imported: founder column of a place	Teman@Gen.36.11-Job
+38114	Trogyllium@Act.20.15	no coordinate in the map link	https://www.google.com/maps/@0,14z
+38123	Tubal@Isa.66.19-Ezk	not imported: founder column of a place	Tubal@Gen.10.2-1Ch
+38181	Uz@Job.1.1-Lam	not imported: founder column of a place	Uz@Gen.36.28-1Ch
+38190	Uzal@Ezk.27.19	not imported: founder column of a place	Uzal@Gen.10.27-1Ch
+38226	Vedan@Ezk.27.19	no coordinate in the map link	https://www.google.com/maps/@0,14z
+38326	Zanoah@Jos.15.34-Neh	not imported: founder column of a place	Jekuthiel@1Ch.4.18 +
+38546	Ziph@Jos.15.55-Psa	not imported: founder column of a place	Mesha@1Ch.2.42=H4337
+38548	Ziph@Jos.15.55-Psa	verse 0 (a psalm title) is outside the passage model	Psa.54.0
+38665	Alamoth@1Ch.15.20-Psa	verse 0 (a psalm title) is outside the passage model	Psa.46.0
+38665	Alamoth@1Ch.15.20-Psa	verse 0 (a psalm title) is outside the passage model	Psa.9.0
+38684	Al-taschith@Psa.57.0-	verse 0 (a psalm title) is outside the passage model	Psa.57.0
+38684	Al-taschith@Psa.57.0-	verse 0 (a psalm title) is outside the passage model	Psa.58.0
+38684	Al-taschith@Psa.57.0-	verse 0 (a psalm title) is outside the passage model	Psa.59.0
+38684	Al-taschith@Psa.57.0-	verse 0 (a psalm title) is outside the passage model	Psa.75.0
+38841	Chemosh@Num.21.29-Jer	not imported: tribe or nation	Moab
+38951	Gittith@Psa.8.0-	verse 0 (a psalm title) is outside the passage model	Psa.8.0
+38951	Gittith@Psa.8.0-	verse 0 (a psalm title) is outside the passage model	Psa.81.0
+38951	Gittith@Psa.8.0-	verse 0 (a psalm title) is outside the passage model	Psa.84.0
+39005	Jonath-elem-rechokim@Psa.56.0	verse 0 (a psalm title) is outside the passage model	Psa.56.0
+39050	LORD@Gen.1.1-Rev	reference not read	etc
+39053	LORD@Gen.1.1-Rev	reference not read	etc
+39062	LORD@Gen.1.1-Rev	reference not read	etc
+39076	LORD@Gen.1.1-Rev	reference not read	etc
+39100	Mahalath@Psa.53.0-	verse 0 (a psalm title) is outside the passage model	Psa.53.0
+39100	Mahalath@Psa.53.0-	verse 0 (a psalm title) is outside the passage model	Psa.88.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.142.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.32.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.42.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.44.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.45.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.52.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.53.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.54.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.55.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.74.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.78.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.88.0
+39118	Maskil@Psa.32.0-	verse 0 (a psalm title) is outside the passage model	Psa.89.0
+39154	Miktam@Psa.16.0-	verse 0 (a psalm title) is outside the passage model	Psa.16.0
+39154	Miktam@Psa.16.0-	verse 0 (a psalm title) is outside the passage model	Psa.56.0
+39154	Miktam@Psa.16.0-	verse 0 (a psalm title) is outside the passage model	Psa.57.0
+39154	Miktam@Psa.16.0-	verse 0 (a psalm title) is outside the passage model	Psa.58.0
+39154	Miktam@Psa.16.0-	verse 0 (a psalm title) is outside the passage model	Psa.59.0
+39154	Miktam@Psa.16.0-	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+39162	Molech@Lev.18.21-Act	not imported: tribe or nation	Ammon
+39176	Muth-labben@Psa.9.0	verse 0 (a psalm title) is outside the passage model	Psa.9.0
+39222	New_Moon@Col.2.16	not imported: parents	New Moon
+39421	Sheminith@1Ch.15.21-Psa	verse 0 (a psalm title) is outside the passage model	Psa.12.0
+39421	Sheminith@1Ch.15.21-Psa	verse 0 (a psalm title) is outside the passage model	Psa.6.0
+39439	Shiggaion@Psa.7.0	verse 0 (a psalm title) is outside the passage model	Psa.7.0
+39466	Shushan_Eduth@Psa.60.0	verse 0 (a psalm title) is outside the passage model	Psa.60.0
+39620	Ziv@1Ki.6.1-	line not read: it is not a column row, a form or a field	EXCLUDED to become Concepts:
+39745	Sheol@Gen.37.35-Rev	line not read: it is not a column row, a form or a field	PEOPLE:\t\t\t\t\t\t>\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\nForms of names are collected from STEPBible data for KJV, ESV, NIV, Leningrad Hebrew (incl. LQ readings), NA+TR Greek NT.\t\t\t\t\t\t>\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t... (242 more characters)
+39749	Sheol@Gen.37.35-Rev	form not read: its Strong's column has no number	
+39750	Sheol@Gen.37.35-Rev	line not read: it is not a column row, a form or a field	When a deliberate difference exists that should be reflected in the translation, the alternate is prefixed, eg Abram|Abraham@Gen.11.26-1Pe, Israel (or 'Jacob')|Israel@Gen.25.26-Rev\t\t\t\t\t\t>\t\t\t\t\t\t\t\t\t\t\t\t\t... (13722 more characters)
+39806		text after the end marker not read	©+++++++++++++++++++++++++++++++++++++++++++++++++\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n1 = below this, is PRIVATE\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\nDesriptions:\t\t\t\t\t\t>\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t... (21291 more characters)

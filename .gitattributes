@@ -6,3 +6,4 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.ttl text eol=lf
+*.tsv text eol=lf
