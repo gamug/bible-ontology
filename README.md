@@ -53,6 +53,10 @@ One command per step, all run from the repository root. `uv run python -m bible_
 
 The repository follows Specification-Driven Development: see `.sdd/constitution.md`, `.sdd/SPEC.md`, `.sdd/PLAN.md`, and `.sdd/TASKS.md`. Copy `.env.example` to `.env` for the publishing token; `.env` is git-ignored and must never be committed.
 
+## Secrets
+
+`HF_TOKEN`, the Hugging Face write token, lives only in your local `.env` and in the CI secret store. `LLM_API_KEY`, the DeepSeek key, lives in your local `.env`. `.env.example` is the template: copy it to `.env` and set the values there. Never commit `.env`; Git ignores it, and `tests/test_no_secrets.py` checks that no tracked file holds a token.
+
 ## Licences
 
 Scripts: MIT (see `LICENSE`). Ontology and graph content: CC BY 4.0, with the attributions to STEP Bible and Tyndale House, Nave's via Brady Stephenson's BibleData, and OpenBible.info recorded in each release manifest. Built from the [SDD Template](https://github.com/gamug/sdd-template).
