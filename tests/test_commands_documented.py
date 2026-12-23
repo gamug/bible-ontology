@@ -77,6 +77,7 @@ def test_the_converters_outside_run_all_are_made_from_the_answers_of_disambiguat
 
     outside = sorted(set(convert.CONVERTERS) - set(run_all.ORDER))
     assert outside, "every converter is in run_all.ORDER; the README rule below would be untested"
+    assert outside == ["name-match-ai", "place-match-ai"]
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     lines = text.splitlines()
     for key in outside:
