@@ -18,7 +18,7 @@ The design of an open Bible knowledge graph: the OWL 2 ontology and SHACL shapes
 - Commit subjects: `type(scope): imperative summary [FR-002][WI-007][TASK-017]`. Changes go through pull requests; leave the working tree on the pushed PR branch.
 - Architecture changes need an Accepted ADR in `adr.md` first. Do not write ontology Turtle or graph content until the ADRs named in the constitution's project constraints are Accepted.
 - Ask the owner for any decision the documents do not state; never guess.
-- Agent workflow (`adr-031`, constitution section "Agent workflow"): one pull request per task, at least two commented review-and-fix rounds, agents by tier (cheap, medium, strong), long processes with progress bars that are idempotent and resumable (mandatory). Choose open implementation details only when the documents leave them open, and report each one. The tier design is tried from WI-023.
+- Agent workflow (`adr-031`, constitution section "Agent workflow"): one pull request per task, at least two commented review-and-fix rounds, agents by tier (cheap, medium, strong), long processes with progress bars that are idempotent and resumable (mandatory), short review rounds (`adr-033`: at most five mutation checks, a new Reviewer session per pull request). Choose open implementation details only when the documents leave them open, and report each one. The tier design is tried from WI-023.
 
 ## Commands
 
