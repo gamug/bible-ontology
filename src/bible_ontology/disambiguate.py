@@ -16,10 +16,12 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date as _date
 from pathlib import Path
 
 from bible_ontology import progress
-from bible_ontology.name_match import find_matches
+from bible_ontology.name_match import Match, find_matches
+from bible_ontology.nave import Parsed as NaveParsed
 from bible_ontology.nave import parse as parse_nave
 from bible_ontology.nave import read_patch
 from bible_ontology.progress import track
@@ -136,11 +138,8 @@ def load_key(env: Mapping[str, str] | None = None, path: Path = Path(".env")) ->
     raise RunError(f"{KEY_NAME} is not set in the environment or in {path}")
 
 
-def collect(sources: Path = SOURCES) -> list[Job]:
-    """The headings with several TIPNR candidates, in file order, from the pinned inputs."""
-    nave = parse_nave((sources / "nave/NavesTopicalDictionary.csv").read_text(encoding="utf-8"), patches=[read_patch()])
-    tipnr = parse_tipnr((sources / "tipnr/tipnr.txt").read_text(encoding="utf-8"))
-    matches, _ = find_matches(nave, tipnr)
+def jobs_from(matches: list[Match], nave: NaveParsed) -> list[Job]:
+    """The headings with several TIPNR candidates, in file order."""
     entries: dict[str, list[str]] = {}
     for line in nave.lines:
         entries.setdefault(line.heading, []).append(line.text)
@@ -159,6 +158,14 @@ def collect(sources: Path = SOURCES) -> list[Job]:
     return jobs
 
 
+def collect(sources: Path = SOURCES) -> list[Job]:
+    """The ambiguous headings from the pinned inputs."""
+    nave = parse_nave((sources / "nave/NavesTopicalDictionary.csv").read_text(encoding="utf-8"), patches=[read_patch()])
+    tipnr = parse_tipnr((sources / "tipnr/tipnr.txt").read_text(encoding="utf-8"))
+    matches, _ = find_matches(nave, tipnr)
+    return jobs_from(matches, nave)
+
+
 def deepseek(messages: list[dict[str, str]], model: str, key: str) -> str:
     """One call to the chat endpoint; JSON answer, temperature 0."""
     body = json.dumps(
@@ -171,7 +178,7 @@ def deepseek(messages: list[dict[str, str]], model: str, key: str) -> str:
         return json.load(reply)["choices"][0]["message"]["content"]
 
 
-def _saved(folder: Path, heading: str) -> Path:
+def saved_path(folder: Path, heading: str) -> Path:
     return folder / (hashlib.sha1(heading.encode("utf-8")).hexdigest()[:16] + ".json")
 
 
@@ -202,20 +209,26 @@ def run(
     counts = {"asked": 0, "reused": 0, "rejected": 0}
     todo = []
     for job in jobs:
-        if _saved(folder, job.heading).is_file():
+        if saved_path(folder, job.heading).is_file():
             counts["reused"] += 1
         else:
             todo.append(job)
     for job in track(todo[:limit] if limit is not None else todo, "[1/1] disambiguate", "heading"):
         text = _ask(job, transport, model, key, sleep)
-        saved: dict[str, object] = {"heading": job.heading, "model": model, "tags": dict(job.tags), "raw": text}
+        saved: dict[str, object] = {
+            "heading": job.heading,
+            "model": model,
+            "date": _date.today().isoformat(),
+            "tags": dict(job.tags),
+            "raw": text,
+        }
         try:
             answer = parse_answer(text, frozenset(job.tags))
             saved.update(picks=list(answer.picks), reason=answer.reason)
         except AnswerError as error:
             saved["rejected"] = str(error)
             counts["rejected"] += 1
-        _saved(folder, job.heading).write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+        saved_path(folder, job.heading).write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
         counts["asked"] += 1
     return counts
 
@@ -231,7 +244,7 @@ def main(argv: list[str] | None = None, transport: Transport = deepseek, env: Ma
     args = parser.parse_args(argv)
     jobs = collect(args.sources)
     if args.dry_run:
-        saved = sum(_saved(args.out / args.model, job.heading).is_file() for job in jobs)
+        saved = sum(saved_path(args.out / args.model, job.heading).is_file() for job in jobs)
         print(
             f"{len(jobs)} ambiguous heading(s), {saved} already answered, {len(jobs) - saved} would be asked; nothing sent"
         )

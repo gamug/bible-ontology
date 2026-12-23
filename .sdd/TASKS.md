@@ -56,7 +56,7 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 
 ### TASK-097 — Write the suggestions and the report
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-027
 - **Depends on:** TASK-096
 - **Acceptance criteria:** AC-FR022-01
@@ -68,4 +68,4 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 - **Work Item:** WI-027
 - **Depends on:** TASK-097
 - **Acceptance criteria:** AC-FR022-01
-- **Action:** I run `--limit 20` and then the full run on the 599 headings (the script loads the key, and I never print it; the owner allowed this on 2026-12-22); I check the shard against the shapes, commit the report, record the counts and the cost in `.sdd/CHANGELOG.md`, remove this section and close the Work Item. Nothing is uploaded to Hugging Face.
+- **Action:** I run `--limit 20` and then the full run on the 599 headings, then `python -m bible_ontology.convert name-match-ai` (it is not in `run_all`, because it needs the saved answers) (the script loads the key, and I never print it; the owner allowed this on 2026-12-22); I check the shard against the shapes, commit the report, record the counts and the cost in `.sdd/CHANGELOG.md`, remove this section and close the Work Item. Nothing is uploaded to Hugging Face.

@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from rdflib import RDF, Graph, Literal
+from rdflib import RDF, Graph, Literal, URIRef
 
 from bible_ontology.claims import add_name_match
 from bible_ontology.nave import Parsed as NaveParsed
@@ -141,18 +141,26 @@ def add_matches(matches: Iterable[Match], source: Source, kinds: MutableMapping[
     """
     claims, ends = (kinds.setdefault(name, Graph()) for name in ("match", "endpoint"))
     for match in track(matches, "[1/4] name-match: write claims", "match"):
-        topic = topic_node(match.heading, 0)
-        ends.add((topic, RDF.type, BO.Topic))
-        ends.add((topic, BO.sourceTag, Literal(match.heading)))
-        ends.add((topic, BO.labelEn, Literal(match.heading)))
-        ends.add((topic, BO.depth, Literal(1)))
+        topic = add_ends(ends, match.heading, *(c.record for c in match.candidates))
         for candidate in match.candidates:
             name = entity_node(candidate.record)
-            for cls in entity_classes(candidate.record):
-                ends.add((name, RDF.type, cls))
-            ends.add((name, BO.sourceTag, Literal(candidate.record.tag)))
-            ends.add((name, BO.labelEn, Literal(entity_label(candidate.record))))
             add_name_match(claims, source, topic, name, method=candidate.method, candidate_count=len(match.candidates))
+
+
+def add_ends(ends: Graph, heading: str, *records: Record) -> URIRef:
+    """Write the topic of a heading and the TIPNR names given; return the topic's IRI."""
+    topic = topic_node(heading, 0)
+    ends.add((topic, RDF.type, BO.Topic))
+    ends.add((topic, BO.sourceTag, Literal(heading)))
+    ends.add((topic, BO.labelEn, Literal(heading)))
+    ends.add((topic, BO.depth, Literal(1)))
+    for record in records:
+        name = entity_node(record)
+        for cls in entity_classes(record):
+            ends.add((name, RDF.type, cls))
+        ends.add((name, BO.sourceTag, Literal(record.tag)))
+        ends.add((name, BO.labelEn, Literal(entity_label(record))))
+    return topic
 
 
 def convert(paths: Mapping[str, Path], source: Source) -> Converted:
