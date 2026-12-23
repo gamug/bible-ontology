@@ -866,10 +866,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
   1. `python -m bible_ontology.disambiguate` asks DeepSeek once per ambiguous heading, validates that every pick is one of the heading's candidates, saves each answer, and writes each pick as a separate `NameMatch` claim marked AI-suggested with model, date and reason, in its own shard; the deterministic claims stay unchanged
   2. Write the answers to a worksheet only, for the owner to review before anything enters the graph
   3. Replace the ambiguous claims with the model's pick
-- **Decision**: Adopt option 1, as the owner chose on 2026-12-22. What is sent per heading is the heading, the first lines of its Nave's entry without verse references, and for each candidate the TIPNR tag, kind and short description; nothing about the owner or the repository. The call is `https://api.deepseek.com/chat/completions` with the model `deepseek-flash` (an option), temperature 0 and a JSON answer `{"picks": [tags], "reason": text}`; an empty list means none of them. A pick outside the candidates is rejected and listed. The script loads `LLM_API_KEY` itself, from the environment or the local `.env`, and never prints it. Answers are saved one per heading under `build/` so a stopped run resumes and a rerun costs nothing; a bar shows progress; `--limit` runs a trial and `--dry-run` sends nothing. The claims use the AI properties of `adr-013` and a new `method` value `ai-suggested`, with a shape that requires model, date and reason. Nothing is uploaded to Hugging Face.
+- **Decision**: Adopt option 1, as the owner chose on 2026-12-22. What is sent per heading is the heading, the first lines of its Nave's entry without verse references, and for each candidate its kind, section and TIPNR short descriptions, with the candidate named c1, c2, ... instead of its tag (a TIPNR tag holds the verse of its first occurrence); nothing about the owner or the repository. The call is `https://api.deepseek.com/chat/completions` with the model `deepseek-flash` (an option), temperature 0 and a JSON answer `{"picks": [candidate ids], "reason": text}`; an empty list means none of them. A pick outside the candidates is rejected and listed. The script loads `LLM_API_KEY` itself, from the environment or the local `.env`, and never prints it. Answers are saved one per heading under `build/` so a stopped run resumes and a rerun costs nothing; a bar shows progress; `--limit` runs a trial and `--dry-run` sends nothing. The claims use the AI properties of `adr-013` and a new `method` value `ai-suggested`, with a shape that requires model, date and reason. Nothing is uploaded to Hugging Face.
 - **Consequences (Positive)**: Ambiguous headings get a reviewable suggestion; the graph can drop every suggestion without touching another arc; each answer is cached.
 - **Consequences (Trade-offs)**: An outside service sees Nave's and TIPNR text (Nave's is public domain, TIPNR is CC BY 4.0); the answers can be wrong and a rerun on another model date can differ; the repository holds a new use of a secret.
 - **Mitigation**: A suggestion is never identity and is marked AI-suggested with its reason; a pick outside the candidates is rejected; the cache and the reports hold tags and reasons, never the key; the release manifest lists the shard as AI-written.
 - **Rejected Options**: Option 2 delays the use of the answers the owner asked for (the claims can still be reviewed afterwards); option 3 hides the candidates and the audit trail that `adr-012` relies on.
 - **Traceability**: `FR-012`, `FR-017`, `FR-021`, `FR-022`; WI-027
 - **External Docs**: https://api-docs.deepseek.com/
+
+### `adr-029`: Psalm titles and subverses stay out of the graph
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Context**: TIPNR has 166 references to verse 0 (Psalm titles, in 101 psalms) and TVTMS has 63 rows on verse 0, 48 subverse cells and 39 subverse rows (for example 1 Kings 18:33a). A passage is a book, chapter and verse between 1 and 999 (`adr-007`), so none of them is a passage today, and the conversion reports already list each with its reason (`adr-025`). The owner chose on 2026-12-22, from the options in chat, to keep them out.
+- **Decision Drivers**:
+  - **Business goal**: no claim that says more or less than the source says
+  - **Technical constraint**: the passage model and its ordinals stay as they are; nothing is dropped silently (FR-014)
+  - **Quality attribute**: the graph stays small and checkable
+- **Considered Options**:
+  1. Keep them out and state it; the reports stay the record
+  2. Add verse 0 as a title passage
+  3. Map a title and a subverse to the whole verse that holds it
+  4. Model both a title passage and a subverse part
+- **Decision**: Adopt option 1. A reference to verse 0 or to a subverse is not written as a passage, an occurrence or an alignment; the converters list it in the report with its reason, and no claim points at a wider passage in its place. The 13 TIPNR name forms found only in titles stay as warnings (`adr-020`).
+- **Consequences (Positive)**: No ontology, shape or converter change; no claim with false precision.
+- **Consequences (Trade-offs)**: Some names and alignments are missing from the graph: 166 TIPNR references and the TVTMS rows on titles and subverses.
+- **Mitigation**: The reports list every one, so a later decision to model them can start from the list; a new ADR would be needed.
+- **Rejected Options**: Option 2 and option 4 change the passage model, its shapes and both converters for about 400 references; option 3 makes a claim point at more text than its source gives.
+- **Traceability**: `FR-014`; WI-028

@@ -303,3 +303,13 @@ Implement FR-022: WHEN a Nave's heading matches several TIPNR names, the disambi
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.
 - Work Items and tasks must be completed in dependency order.
 - Material ambiguity is a question for the user, not an implementation guess.
+
+### WI-028 — Psalm titles and subverses stay out of scope
+
+**Parent:** FR-014  
+**Depends on:** WI-019  
+**Acceptance criteria:** AC-FR014-01
+
+Implement FR-014 for the references that have no passage: IF a source reference is a verse 0 (a Psalm title) or a subverse (such as 1 Kings 18:33a), THEN the conversion reports list it with its reason, the documents state that these references are outside the graph, and no claim points at a wider passage in their place.
+
+**Exit criteria:** AC-FR014-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
