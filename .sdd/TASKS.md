@@ -48,7 +48,7 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 
 ### TASK-096 — The resumable run
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-027
 - **Depends on:** TASK-095
 - **Acceptance criteria:** AC-FR022-01
@@ -68,4 +68,4 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 - **Work Item:** WI-027
 - **Depends on:** TASK-097
 - **Acceptance criteria:** AC-FR022-01
-- **Action:** The owner runs `--limit 20` and then the full run on the 599 headings (the script, not me, reads the key); I check the shard against the shapes, commit the report, record the counts and the cost in `.sdd/CHANGELOG.md`, remove this section and close the Work Item. Nothing is uploaded to Hugging Face.
+- **Action:** I run `--limit 20` and then the full run on the 599 headings (the script loads the key, and I never print it; the owner allowed this on 2026-12-22); I check the shard against the shapes, commit the report, record the counts and the cost in `.sdd/CHANGELOG.md`, remove this section and close the Work Item. Nothing is uploaded to Hugging Face.

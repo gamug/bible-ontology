@@ -5,15 +5,39 @@ section and short descriptions. Candidates are named c1, c2, ... so that no tag,
 is sent. A pick is never identity: it is a labelled suggestion that the graph keeps apart (adr-012, adr-013).
 """
 
+import argparse
+import hashlib
 import json
+import os
 import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
+
+from bible_ontology import progress
+from bible_ontology.name_match import find_matches
+from bible_ontology.nave import parse as parse_nave
+from bible_ontology.nave import read_patch
+from bible_ontology.progress import track
+from bible_ontology.tipnr import parse as parse_tipnr
 
 NAVE_LINES = 12  # how many lines of a Nave's entry are sent
 LINE_LIMIT = 200  # characters kept of one line or one description
 REASON_LIMIT = 300  # longest reason kept; a longer one is more likely to quote the entry than to explain
 _VERSE = re.compile(r"\(?\b[1-3]?[A-Za-z]{2,5}\.\d{1,3}(?:\.\d{1,3})?(?:-[A-Za-z0-9.]+)?\)?")
 _SPACES = re.compile(r"\s+")
+
+URL = "https://api.deepseek.com/chat/completions"
+MODEL = "deepseek-flash"
+KEY_NAME = "LLM_API_KEY"
+CACHE = Path("build/disambiguate")
+SOURCES = Path(".cache/sources")
+RETRIES = 3
+Transport = Callable[[list[dict[str, str]], str, str], str]  # messages, model, key -> the model's text
 
 SYSTEM = (
     "You decide which Bible name a topical heading means. Reply with JSON only: "
@@ -83,3 +107,146 @@ def parse_answer(text: str, keys: set[str] | frozenset[str]) -> Answer:
     if len(set(picks)) != len(picks):
         raise AnswerError("a candidate is picked twice")
     return Answer(tuple(picks), _SPACES.sub(" ", reason).strip())
+
+
+class RunError(RuntimeError):
+    """The run cannot go on; the message names the heading or the setting and never holds the key."""
+
+
+@dataclass(frozen=True)
+class Job:
+    """One ambiguous heading: what is asked, and which TIPNR tag each candidate id stands for."""
+
+    heading: str
+    entry: tuple[str, ...]
+    options: tuple[Option, ...]
+    tags: Mapping[str, str]
+
+
+def load_key(env: Mapping[str, str] | None = None, path: Path = Path(".env")) -> str:
+    """The key from the environment, else from the `LLM_API_KEY=` line of `.env`; it is never shown."""
+    env = os.environ if env is None else env
+    if env.get(KEY_NAME, "").strip():
+        return env[KEY_NAME].strip()
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() == KEY_NAME and value.strip().strip("\"'"):
+                return value.strip().strip("\"'")
+    raise RunError(f"{KEY_NAME} is not set in the environment or in {path}")
+
+
+def collect(sources: Path = SOURCES) -> list[Job]:
+    """The headings with several TIPNR candidates, in file order, from the pinned inputs."""
+    nave = parse_nave((sources / "nave/NavesTopicalDictionary.csv").read_text(encoding="utf-8"), patches=[read_patch()])
+    tipnr = parse_tipnr((sources / "tipnr/tipnr.txt").read_text(encoding="utf-8"))
+    matches, _ = find_matches(nave, tipnr)
+    entries: dict[str, list[str]] = {}
+    for line in nave.lines:
+        entries.setdefault(line.heading, []).append(line.text)
+    jobs = []
+    for match in matches:
+        if len(match.candidates) < 2:
+            continue
+        options, tags = [], {}
+        for number, candidate in enumerate(match.candidates, 1):
+            record = candidate.record
+            key = f"c{number}"
+            texts = [record.description or "", *(record.fields.get(f, "") for f in ("@Briefest", "@Brief", "@Short"))]
+            options.append(Option(key, record.kind, record.section, tuple(t for t in texts if t)))
+            tags[key] = record.tag
+        jobs.append(Job(match.heading, tuple(entries[match.heading][1:]), tuple(options), tags))
+    return jobs
+
+
+def deepseek(messages: list[dict[str, str]], model: str, key: str) -> str:
+    """One call to the chat endpoint; JSON answer, temperature 0."""
+    body = json.dumps(
+        {"model": model, "messages": messages, "temperature": 0, "response_format": {"type": "json_object"}}
+    ).encode()
+    request = urllib.request.Request(
+        URL, data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
+    )
+    with urllib.request.urlopen(request, timeout=120) as reply:
+        return json.load(reply)["choices"][0]["message"]["content"]
+
+
+def _saved(folder: Path, heading: str) -> Path:
+    return folder / (hashlib.sha1(heading.encode("utf-8")).hexdigest()[:16] + ".json")
+
+
+def _ask(job: Job, transport: Transport, model: str, key: str, sleep: Callable[[float], None]) -> str:
+    last = ""
+    for attempt in range(RETRIES):
+        try:
+            return transport(question(job.heading, list(job.entry), list(job.options)), model, key)
+        except (urllib.error.URLError, TimeoutError, KeyError, ValueError, OSError) as error:
+            last = str(error).replace(key, "***")
+            if attempt + 1 < RETRIES:
+                sleep(2.0**attempt)
+    raise RunError(f"{job.heading}: the call failed {RETRIES} times ({last}); run it again to resume")
+
+
+def run(
+    jobs: list[Job],
+    transport: Transport,
+    key: str,
+    folder: Path,
+    model: str = MODEL,
+    limit: int | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, int]:
+    """Ask for each heading that has no saved answer; one file per heading, so a rerun costs nothing."""
+    folder = folder / model
+    folder.mkdir(parents=True, exist_ok=True)
+    counts = {"asked": 0, "reused": 0, "rejected": 0}
+    todo = []
+    for job in jobs:
+        if _saved(folder, job.heading).is_file():
+            counts["reused"] += 1
+        else:
+            todo.append(job)
+    for job in track(todo[:limit] if limit is not None else todo, "[1/1] disambiguate", "heading"):
+        text = _ask(job, transport, model, key, sleep)
+        saved: dict[str, object] = {"heading": job.heading, "model": model, "tags": dict(job.tags), "raw": text}
+        try:
+            answer = parse_answer(text, frozenset(job.tags))
+            saved.update(picks=list(answer.picks), reason=answer.reason)
+        except AnswerError as error:
+            saved["rejected"] = str(error)
+            counts["rejected"] += 1
+        _saved(folder, job.heading).write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+        counts["asked"] += 1
+    return counts
+
+
+def main(argv: list[str] | None = None, transport: Transport = deepseek, env: Mapping[str, str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m bible_ontology.disambiguate", description=__doc__.splitlines()[0])
+    parser.add_argument("--limit", type=int, help="ask at most this many headings, then stop")
+    parser.add_argument("--dry-run", action="store_true", help="send nothing; say how many headings would be asked")
+    parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--env-file", type=Path, default=Path(".env"), help="where LLM_API_KEY is read if not set")
+    parser.add_argument("--sources", type=Path, default=SOURCES)
+    parser.add_argument("--out", type=Path, default=CACHE, help="where the answers are saved, one file per heading")
+    args = parser.parse_args(argv)
+    jobs = collect(args.sources)
+    if args.dry_run:
+        saved = sum(_saved(args.out / args.model, job.heading).is_file() for job in jobs)
+        print(
+            f"{len(jobs)} ambiguous heading(s), {saved} already answered, {len(jobs) - saved} would be asked; nothing sent"
+        )
+        return 0
+    progress.enable(sys.stderr.isatty())
+    try:
+        counts = run(jobs, transport, load_key(env, args.env_file), args.out, args.model, args.limit)
+    except RunError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(
+        f"asked {counts['asked']}, reused {counts['reused']}, rejected answers {counts['rejected']} ({len(jobs)} headings)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
