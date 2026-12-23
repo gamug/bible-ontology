@@ -20,6 +20,11 @@ bo:NameMatch a owl:Class ;
     rdfs:comment "A labelled match between a Nave's topic and a TIPNR name, found by deterministic normalised name comparison. It is never identity: there is no sameAs (adr-012)."@en ;
     rdfs:subClassOf bo:Claim .
 
+bo:PlaceMatch a owl:Class ;
+    rdfs:label "place match"@en ;
+    rdfs:comment "A labelled match between a geocoded place, named by its OpenBible place id, and a TIPNR place, found by the same name or picked by an AI model among candidates. It is never identity: there is no sameAs (adr-030)."@en ;
+    rdfs:subClassOf bo:Claim .
+
 # Object properties
 
 bo:parentOf a owl:ObjectProperty ;
@@ -84,6 +89,12 @@ bo:nameMatchTarget a owl:ObjectProperty, owl:FunctionalProperty ;
     rdfs:domain bo:NameMatch ;
     rdfs:range [ a owl:Class ; owl:unionOf ( bo:Person bo:Group bo:Place bo:OtherName ) ] .
 
+bo:placeMatchTarget a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "place match target"@en ;
+    rdfs:comment "The TIPNR place of a place match, one per claim (adr-030). The geocoded side is the claim subject, a node minted from the geocoded place id."@en ;
+    rdfs:domain bo:PlaceMatch ;
+    rdfs:range bo:Place .
+
 bo:crossReference a owl:ObjectProperty ;
     rdfs:label "cross reference"@en ;
     rdfs:comment "An OpenBible cross-reference arc with 10 or more votes. The target is a passage with from and to bounds."@en ;
@@ -93,26 +104,32 @@ bo:crossReference a owl:ObjectProperty ;
 
 # Datatype properties
 
+bo:geocodedPlaceId a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "geocoded place id"@en ;
+    rdfs:comment "The OpenBible place id of the geocoded side of a place match (adr-030)."@en ;
+    rdfs:domain bo:PlaceMatch ;
+    rdfs:range xsd:string .
+
 bo:method a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "method"@en ;
-    rdfs:comment "How a name match was found: exact-normalised, alias, or ai-suggested when an AI model picked it from the candidates (adr-012, adr-028)."@en ;
-    rdfs:domain bo:NameMatch ;
+    rdfs:comment "How a match was found. A name match: exact-normalised, alias, or ai-suggested when an AI model picked it from the candidates (adr-012, adr-028). A place match: name-match, or ai-suggested (adr-030)."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:NameMatch bo:PlaceMatch ) ] ;
     rdfs:range xsd:string .
 
 bo:ambiguous a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "ambiguous"@en ;
     rdfs:comment "True when several TIPNR candidates exist for the match."@en ;
-    rdfs:domain bo:NameMatch ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:NameMatch bo:PlaceMatch ) ] ;
     rdfs:range xsd:boolean .
 
 bo:candidateCount a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "candidate count"@en ;
     rdfs:comment "The number of TIPNR candidates found for the match."@en ;
-    rdfs:domain bo:NameMatch ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:NameMatch bo:PlaceMatch ) ] ;
     rdfs:range xsd:integer .
 
 bo:aiReason a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:label "AI reason"@en ;
-    rdfs:comment "The model's one-line reason for an ai-suggested name match (adr-028)."@en ;
-    rdfs:domain bo:NameMatch ;
+    rdfs:comment "The model's one-line reason for an ai-suggested name match or place match (adr-028, adr-030)."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( bo:NameMatch bo:PlaceMatch ) ] ;
     rdfs:range xsd:string .

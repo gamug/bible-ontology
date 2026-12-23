@@ -24,6 +24,7 @@ Conventions: prefix `bo:` is `https://gamug.github.io/bible-ontology/ns#` (adr-0
 | `Claim` | none | The record of one arc: subject, predicate, object, source, signal, backing passages | adr-010 |
 | `AlignmentClaim` | `Claim` | A TVTMS arc between passages of two numbering traditions | adr-007 |
 | `NameMatch` | `Claim` | A labelled match between a Nave's topic and a TIPNR name; never identity | adr-012 |
+| `PlaceMatch` | `Claim` | A labelled match between a geocoded place, named by its OpenBible place id, and a TIPNR place; never identity | adr-030 |
 | `Book` | none | One of the 66 books of the Protestant canon, keyed by USFM code | adr-008 |
 | `Passage` | none | A verse, range, or whole chapter with ordinal bounds | adr-007 |
 | `Person` | none | A TIPNR individual | adr-011 |
@@ -62,6 +63,7 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 | `seeAlso` | `Topic` | `Topic` | none | Nave's cross-reference; unresolved targets carry the raw text instead |
 | `topicPassage` | `Topic` | `Passage` | none | The verses attached to a Nave's line |
 | `nameMatchTarget` | `NameMatch` | entity | none | The TIPNR side of a match; the Nave's side is `claimSubject` |
+| `placeMatchTarget` | `PlaceMatch` | `Place` | none | The TIPNR side of a place match; the geocoded side is the claim subject, a node minted from the OpenBible place id (`.../id/geocoded-place/<id>`), also kept readable in `geocodedPlaceId`. The node has no type and no other triple; a later task links the `Location` nodes to it |
 | `crossReference` | `Passage` | `Passage` | none | OpenBible arc with 10 or more votes, target as from-to bounds |
 | `relevantTo` | `SearchTopic` | `Passage` | none | OpenBible topical passage arc |
 
@@ -95,15 +97,16 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `votes` | `Claim` | integer | OpenBible cross-reference votes |
 | `score` | `Claim` | decimal | OpenBible topical score; on the arc only |
 | `noVerseInSource` | `Claim` | boolean | True when the source gives no backing passage; verses are never invented |
-| `method` | `NameMatch` | string | `exact-normalised`, `alias` or `ai-suggested` (adr-028) |
-| `aiReason` | `NameMatch` | string | The model's reason for an `ai-suggested` match (adr-028) |
-| `ambiguous` | `NameMatch` | boolean | True when several candidates exist |
-| `candidateCount` | `NameMatch` | integer | Number of TIPNR candidates |
+| `geocodedPlaceId` | `PlaceMatch` | string | The OpenBible place id of the geocoded side of a place match (adr-030) |
+| `method` | `NameMatch`, `PlaceMatch` | string | On a name match: `exact-normalised`, `alias` or `ai-suggested` (adr-028). On a place match: `name-match` (one candidate) or `ai-suggested` (adr-030) |
+| `aiReason` | `NameMatch`, `PlaceMatch` | string | The model's reason for an `ai-suggested` match (adr-028, adr-030) |
+| `ambiguous` | `NameMatch`, `PlaceMatch` | boolean | True when several candidates exist |
+| `candidateCount` | `NameMatch`, `PlaceMatch` | integer | Number of TIPNR candidates |
 | `subjectNumbering`, `objectNumbering` | `AlignmentClaim` | string | Numbering tradition of each end: `english`, `hebrew`, `latin` or `greek` (adr-024) |
 | `sourceName`, `pinnedVersion`, `licence`, `attribution`, `sourceUrl`, `changeNote` | `Source` | string | Provenance fields every arc inherits through `source` (`FR-006`, adr-014) |
-| `aiGenerated` | `AiDescription`, `NameMatch` | boolean | Always true |
+| `aiGenerated` | `AiDescription`, `NameMatch`, `PlaceMatch` | boolean | Always true |
 | `aiField` | `AiDescription` | string | `Brief`, `Short`, `Article`, or `Briefest` |
-| `aiModel`, `generatedOn` | `AiDescription`, `NameMatch` | string, date | On a description: stated by the TIPNR header, `unknown` otherwise (adr-013). On a match: the model and date of the suggestion (adr-028) |
+| `aiModel`, `generatedOn` | `AiDescription`, `NameMatch`, `PlaceMatch` | string, date | On a description: stated by the TIPNR header, `unknown` otherwise (adr-013). On a match: the model and date of the suggestion (adr-028, adr-030) |
 | `descriptionText` | `AiDescription` | string | The AI-written text, kept apart from all arcs |
 
 ## 5. Annotation properties

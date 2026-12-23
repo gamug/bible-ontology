@@ -26,7 +26,7 @@ This Work Item writes a `PlaceMatch` claim for each geocoded place that has no T
 
 ### TASK-101 — The place-match claim and its shape
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-029
 - **Depends on:** TASK-100
 - **Acceptance criteria:** AC-FR023-01

@@ -1,0 +1,13 @@
+@prefix bo: <https://gamug.github.io/bible-ontology/ns#> .
+@prefix ex: <https://example.org/fixture/> .
+
+ex:x a bo:PlaceMatch ;
+    bo:claimSubject ex:geocoded ;
+    bo:geocodedPlaceId "a0009b3" ;
+    bo:method "ai-suggested" ;
+    bo:ambiguous true ;
+    bo:candidateCount 2 ;
+    bo:placeMatchTarget ex:place ;
+    bo:aiGenerated true ;
+    bo:aiModel "deepseek-flash" ;
+    bo:generatedOn "2026-12-22" .

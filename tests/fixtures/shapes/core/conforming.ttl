@@ -5,3 +5,5 @@ ex:claim a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:parentOf ; 
 ex:noVerse a bo:Claim ; bo:claimSubject ex:adam ; bo:claimPredicate bo:parentOf ; bo:claimObject ex:seth ; bo:source ex:source ; bo:noVerseInSource true .
 ex:match a bo:NameMatch ; bo:claimSubject ex:topic ; bo:source ex:source ; bo:noVerseInSource true ;
     bo:method "alias" ; bo:ambiguous false ; bo:candidateCount 1 ; bo:nameMatchTarget ex:adam .
+ex:placeMatch a bo:PlaceMatch ; bo:claimSubject ex:geocoded ; bo:source ex:source ; bo:noVerseInSource true ;
+    bo:geocodedPlaceId "a0009b3" ; bo:method "name-match" ; bo:ambiguous false ; bo:candidateCount 1 ; bo:placeMatchTarget ex:adam .

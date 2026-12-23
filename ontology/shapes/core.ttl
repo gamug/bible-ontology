@@ -12,13 +12,14 @@ bos: sh:declare [ sh:prefix "bo" ; sh:namespace "https://gamug.github.io/bible-o
     [ sh:prefix "owl" ; sh:namespace "http://www.w3.org/2002/07/owl#"^^xsd:anyURI ] .
 
 # Structure of a claim. Closed: a property the ontology does not declare is a violation.
-# The NameMatch properties, with the AI ones of a suggestion (adr-028), are ignored here and constrained in edges.ttl; the alignment numberings in passage.ttl.
+# The NameMatch and PlaceMatch properties, with the AI ones of a suggestion (adr-028, adr-030), are ignored here and constrained in edges.ttl; the alignment numberings in passage.ttl.
 bos:Claim a sh:NodeShape ;
     sh:targetClass bo:Claim ;
     sh:closed true ;
     sh:ignoredProperties ( <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>
         bo:method bo:ambiguous bo:candidateCount bo:nameMatchTarget
         bo:aiGenerated bo:aiModel bo:generatedOn bo:aiReason
+        bo:geocodedPlaceId bo:placeMatchTarget
         bo:subjectNumbering bo:objectNumbering ) ;
     sh:property bos:claimSubject , bos:claimPredicate , bos:claimObject , bos:source , bos:backedBy ,
         bos:marker , bos:descentKind , bos:votes , bos:score , bos:noVerseInSource , bos:unresolvedTarget .
@@ -67,11 +68,12 @@ bos:ClaimTyped a sh:NodeShape ;
 bos:ClaimObjectRequired a sh:NodeShape ;
     sh:targetClass bo:Claim ;
     sh:sparql [
-        sh:message "A claim needs claimObject unless it is a NameMatch or carries unresolvedTarget." ;
+        sh:message "A claim needs claimObject unless it is a NameMatch, a PlaceMatch or carries unresolvedTarget." ;
         sh:prefixes bos: ;
         sh:select """
             SELECT $this WHERE {
                 FILTER NOT EXISTS { $this a bo:NameMatch }
+                FILTER NOT EXISTS { $this a bo:PlaceMatch }
                 FILTER NOT EXISTS { $this bo:claimObject ?o }
                 FILTER NOT EXISTS { $this bo:unresolvedTarget ?t }
             }
@@ -81,11 +83,12 @@ bos:ClaimObjectRequired a sh:NodeShape ;
 bos:ClaimPredicateRequired a sh:NodeShape ;
     sh:targetClass bo:Claim ;
     sh:sparql [
-        sh:message "A claim needs claimPredicate unless it is a NameMatch." ;
+        sh:message "A claim needs claimPredicate unless it is a NameMatch or a PlaceMatch." ;
         sh:prefixes bos: ;
         sh:select """
             SELECT $this WHERE {
                 FILTER NOT EXISTS { $this a bo:NameMatch }
+                FILTER NOT EXISTS { $this a bo:PlaceMatch }
                 FILTER NOT EXISTS { $this bo:claimPredicate ?p }
             }
         """ ;

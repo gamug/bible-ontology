@@ -180,6 +180,41 @@ bos:nameMatchNoObject a sh:PropertyShape ;
 bos:nameMatchNoPredicate a sh:PropertyShape ;
     sh:path bo:claimPredicate ; sh:maxCount 0 .
 
+# Place matches (adr-030). The geocoded side is its OpenBible place id and the TIPNR side is placeMatchTarget. A match
+# is never identity and stands for no shortcut. Its subject is the node of the geocoded place; it has no object or predicate node, and the method, count,
+# ambiguity and AI rules are those of a name match, with the method values name-match and ai-suggested.
+
+bos:PlaceMatch a sh:NodeShape ;
+    sh:targetClass bo:PlaceMatch ;
+    sh:property bos:geocodedPlaceId , bos:placeMatchTarget , bos:placeMatchMethod , bos:ambiguous ,
+        bos:candidateCount , bos:placeMatchNoNameMatchTarget , bos:nameMatchNoObject , bos:nameMatchNoPredicate ,
+        bos:matchAiGenerated , bos:matchAiModel , bos:matchGeneratedOn , bos:matchAiReason .
+
+bos:geocodedPlaceId a sh:PropertyShape ;
+    sh:path bo:geocodedPlaceId ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
+
+bos:placeMatchTarget a sh:PropertyShape ;
+    sh:path bo:placeMatchTarget ; sh:minCount 1 ; sh:maxCount 1 ; sh:class bo:Place .
+
+bos:placeMatchMethod a sh:PropertyShape ;
+    sh:path bo:method ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "name-match" "ai-suggested" ) .
+
+bos:placeMatchNoNameMatchTarget a sh:PropertyShape ;
+    sh:path bo:nameMatchTarget ; sh:maxCount 0 .
+
+bos:PlaceNameMatchSingle a sh:NodeShape ;
+    sh:targetClass bo:PlaceMatch ;
+    sh:sparql [
+        sh:message "a name-match place match has exactly one candidate." ;
+        sh:prefixes bos: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this bo:method "name-match" ; bo:candidateCount ?count .
+                FILTER (?count != 1)
+            }
+        """ ;
+    ] .
+
 # An AI suggestion is a name match with method ai-suggested. It says which model and when, and why (adr-028).
 
 bos:matchAiGenerated a sh:PropertyShape ;
@@ -195,7 +230,7 @@ bos:matchAiReason a sh:PropertyShape ;
     sh:path bo:aiReason ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" .
 
 bos:AiSuggestionComplete a sh:NodeShape ;
-    sh:targetClass bo:NameMatch ;
+    sh:targetClass bo:NameMatch , bo:PlaceMatch ;
     sh:sparql [
         sh:message "an ai-suggested match needs aiGenerated true, a model, a date and a reason." ;
         sh:prefixes bos: ;
@@ -213,7 +248,7 @@ bos:AiSuggestionComplete a sh:NodeShape ;
     ] .
 
 bos:AiFieldsOnlyOnSuggestion a sh:NodeShape ;
-    sh:targetClass bo:NameMatch ;
+    sh:targetClass bo:NameMatch , bo:PlaceMatch ;
     sh:sparql [
         sh:message "the AI fields belong only on a match whose method is ai-suggested." ;
         sh:prefixes bos: ;
@@ -226,7 +261,7 @@ bos:AiFieldsOnlyOnSuggestion a sh:NodeShape ;
     ] .
 
 bos:AmbiguousExactly a sh:NodeShape ;
-    sh:targetClass bo:NameMatch ;
+    sh:targetClass bo:NameMatch , bo:PlaceMatch ;
     sh:sparql [
         sh:message "ambiguous is true exactly when candidateCount is above 1." ;
         sh:prefixes bos: ;
@@ -257,7 +292,11 @@ bos:MarkerOnlyFamily a sh:NodeShape ;
 
 bos:NameMatchTyped a sh:NodeShape ;
     sh:targetSubjectsOf bo:method , bo:ambiguous , bo:candidateCount , bo:nameMatchTarget , bo:aiReason ;
-    sh:class bo:NameMatch .
+    sh:or ( [ sh:class bo:NameMatch ] [ sh:class bo:PlaceMatch ] ) .
+
+bos:PlaceMatchTyped a sh:NodeShape ;
+    sh:targetSubjectsOf bo:geocodedPlaceId , bo:placeMatchTarget ;
+    sh:class bo:PlaceMatch .
 
 # The annotations that mark chains. No depth limit has a value yet; it is decided when the graph is
 # evaluated.
