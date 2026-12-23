@@ -1,0 +1,53 @@
+# Hand-kept release metadata (adr-034). Every text below is quoted or tightly
+# paraphrased from the record named in `origin` or `source`; nothing is invented.
+
+[dataset]
+id = "gamug/bible-ontology-graph"
+
+[advice]
+source = "adr-013"
+text = "The ontology sets no default for displaying AI-written descriptions: a consumer should show them only when labelled, and the choice belongs to the consumer."
+
+# Verified numbering per source (adr-007 says it is recorded here).
+# Only where adr-007, adr-024 or the research notes state it.
+[numbering]
+tipnr = "English versification (docs/research/stepbible-data.md section 4: every TIPNR reference uses standard English versification)"
+tvtms = "English standard, now KJV-based; the file was NRSV-based until December 2024 (docs/research/stepbible-data.md section 4; adr-024: the spine is the English KJV column)"
+nave = "English (KJV) of 1896 (docs/research/naves-topical-bible.md)"
+cross-references = "English versification, KJV-based; the exact scheme of the file was not verified (docs/research/openbible-info.md)"
+topic-scores = "not stated"
+geocoding = "not stated"
+name-match = "not stated"
+name-match-ai = "not stated"
+place-match = "not stated"
+place-match-ai = "not stated"
+
+[[risks]]
+id = "RSK-002-licences"
+source = "all"
+origin = "RSK-002"
+text = "Source licences are unverified and the derived data is public. The owner accepted this risk on 2026-12-21 on the reading that CC BY 4.0 permits publishing the transformed graph with credit, a source link, the pinned commit and a change note. This is a reading of the published terms, not legal advice (adr-014)."
+
+[[risks]]
+id = "RSK-002-tipnr-header"
+source = "tipnr"
+origin = "adr-014"
+text = "The TIPNR header asks users not to post copies of the raw data file. The raw file is never posted; only the transformed graph content is published, and every arc carries credit to STEP Bible (www.STEPBible.org), a link to the source repository, the pinned commit and a change note. TIPNR has no LICENSE file."
+
+[[risks]]
+id = "RSK-002-nave-text"
+source = "nave"
+origin = "RSK-002"
+text = "Nave's 1896 text was not checked for its licence; its public-domain status is not verified from a primary source."
+
+[[risks]]
+id = "RSK-002-cross-references"
+source = "cross-references"
+origin = "RSK-002"
+text = "The origin of the cross-references was not checked."
+
+[[risks]]
+id = "adr-014-topical-unmoderated"
+source = "topic-scores"
+origin = "adr-014"
+text = "The topical Bible is imported in full, labelled \"what people search for\", with no filter; the public dataset therefore carries the source's unmoderated topics."
