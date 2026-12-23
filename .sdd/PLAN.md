@@ -334,7 +334,6 @@ Implement FR-023: WHEN a geocoded place has several same-name TIPNR places, or n
 
 **Exit criteria:** AC-FR023-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
 
-
 ### WI-031 — Size estimate of the Hugging Face datasets
 
 **Parent:** FR-024  
@@ -348,9 +347,9 @@ Implement FR-024: estimate the size of the ontology and triples dataset from the
 ### WI-032 — Retrieval dataset with vectors
 
 **Parent:** FR-025  
-**Depends on:** WI-031  
+**Depends on:** WI-031, WI-025  
 **Acceptance criteria:** AC-FR025-01
 
-Implement FR-025: build and publish the selectively vectorised retrieval dataset (dense vectors for AI-written descriptions, topics and ontology terms; full-text and passage-bound indexes for names and canon structure; no vectors for claims or sources) beside the ontology and triples dataset. It needs the owner's decisions first (embedding model and dimension, the dataset repository, and the scope change it makes to the constitution, which now says the repository holds no vector store); the upload needs the owner's explicit approval.
+Implement FR-025: build and publish the selectively vectorised retrieval dataset (dense vectors for AI-written descriptions, topics and ontology terms; full-text and passage-bound indexes for names and canon structure; no vectors for claims or sources) beside the ontology and triples dataset. It needs the owner's decisions first, and the design file must first become an Accepted ADR in `adr.md` under a number that does not clash with the existing `adr-015` (embedding model and dimension, the dataset repository, and the scope change it makes to the constitution, which now says the repository holds no vector store); the upload needs the owner's explicit approval.
 
 **Exit criteria:** AC-FR025-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.

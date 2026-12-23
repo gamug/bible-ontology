@@ -193,7 +193,7 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 ### FR-024 — Size estimate of the published datasets
 
 - **EARS pattern:** Ubiquitous
-- **Statement:** The repository shall contain an estimate of the size of every dataset it publishes to Hugging Face: the ontology and triples dataset (`WI-025`) and the retrieval dataset of FR-025, with its vectors, each broken down by source or by vectorised class, and stating every assumption the estimate rests on.
+- **Statement:** The repository shall contain an estimate of the size of every dataset it publishes to Hugging Face: the ontology and triples dataset and the retrieval dataset of FR-025, with its vectors, each broken down by source or by vectorised class, and stating every assumption the estimate rests on.
 - **Priority:** Must Have
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR024-01
@@ -518,7 +518,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
   SCENARIO: Size estimate of the published datasets
     GIVEN the repository state this requirement applies to
     WHEN the Work Item WI-031 is complete
-    THEN the repository shall contain an estimate of the size of every dataset it publishes to Hugging Face: the ontology and triples dataset (`WI-025`) and the retrieval dataset of FR-025, with its vectors, each broken down by source or by vectorised class, and stating every assumption the estimate rests on.
+    THEN the repository shall contain an estimate of the size of every dataset it publishes to Hugging Face: the ontology and triples dataset and the retrieval dataset of FR-025, with its vectors, each broken down by source or by vectorised class, and stating every assumption the estimate rests on.
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
