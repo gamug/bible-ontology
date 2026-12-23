@@ -33,7 +33,9 @@ class Run:
     def __init__(self, root: Path, number: int, name: str, seed: str):
         self.cwd, self.out = root / f"cwd{number}", root / f"out{number}"
         self.cwd.mkdir()
-        env = {**os.environ, "PYTHONHASHSEED": seed}
+        # No API key reaches the child: the AI converters must read saved answers only.
+        env = {k: v for k, v in os.environ.items() if k not in ("LLM_API_KEY", "HF_TOKEN")}
+        env["PYTHONHASHSEED"] = seed
         self.done = subprocess.run(
             [sys.executable, str(RUNNER), name, str(self.out)],
             check=False,
