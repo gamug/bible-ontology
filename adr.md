@@ -897,3 +897,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Mitigation**: The reports list every one, so a later decision to model them can start from the list; a new ADR would be needed.
 - **Rejected Options**: Option 2 and option 4 change the passage model, its shapes and both converters for about 400 references; option 3 makes a claim point at more text than its source gives.
 - **Traceability**: `FR-014`; WI-028
+
+### `adr-030`: Matching geocoded places to TIPNR places by name and by DeepSeek with Wikidata aliases
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-22
+- **Approved by**: gamug
+- **Approved on**: 2026-12-22
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `adr-022` joins a geocoded place to a TIPNR place by exact tag, and the real run joins 387 of 1,342 geocoded places. A tag holds the verse of the first occurrence, so the same place can carry another tag in each source. The report lists 955 geocoded places and 619 TIPNR places with no partner. Of the 955, 665 have exactly one unjoined TIPNR place with the same name before the `@`, 71 have two or more, and 219 have none (many of those have no tag at all). The owner decided on 2026-12-22, in chat, to use DeepSeek for the geocoding matches too, to ask it only about the ambiguous and unmatched places, to send the place name, its types, its verse references and the TIPNR candidates, and to add a web search for the places with no same-name candidate, limited to a free source that needs no key.
+- **Decision Drivers**:
+  - **Business goal**: more geocoded places reach their TIPNR place, without asserting identity
+  - **Technical constraint**: `adr-012` (a name match is never identity), `adr-013` and `adr-028` (AI output is labelled and separate), `adr-014` (no OpenStreetMap-derived value enters the graph), and no secret printed
+  - **Quality attribute**: every step resumes, every answer and every web reply is saved, and a rerun costs nothing
+- **Considered Options**:
+  1. Same-name pairs become deterministic place-match claims; DeepSeek picks among the candidates for the ambiguous places; for the places with no same-name place, Wikidata aliases supply candidates and DeepSeek picks among them
+  2. Ask DeepSeek about all 955 places
+  3. Use a paid search API for the places with no same-name place
+- **Decision**: Adopt option 1, as the owner chose. (1) A new claim `PlaceMatch` links a geocoded place (its OpenBible place id) to a TIPNR place, with method `name-match` for a single same-name candidate and `ai-suggested` for a model pick, in the same shape rules as `NameMatch`; each carries its Source, and a model pick carries `aiGenerated true`, the model, the date and the reason. No identity is asserted. (2) What is sent to DeepSeek per geocoded place is its name, its type list, at most 10 of its verse references as book-chapter-verse, and for each candidate the TIPNR name, short description and verse references, the candidate named c1, c2, ... ; no coordinate, no Wikidata identifier, no modern-place text, no image. The call, the JSON answer and the key handling are those of `adr-028`. (3) For a place with no same-name candidate, the script asks the Wikidata API (`https://www.wikidata.org/w/api.php`, no key) for the labels and aliases of the place's Wikidata identifier when the geocoding data gives one, and otherwise for a search by the place name; it sends only that identifier or name and a client name that holds no personal detail. A TIPNR place whose name equals an alias is a candidate, and DeepSeek then also sees the Wikidata label and description. A place with no candidate stays unmatched and is reported. Wikidata replies are saved under `build/` so a rerun does not ask again. Coordinates that come from OpenStreetMap stay refused (`adr-014`). Nothing is uploaded to Hugging Face.
+- **Consequences (Positive)**: Up to 955 places can reach a TIPNR place with an audit trail; the AI picks can be dropped without touching the deterministic claims.
+- **Consequences (Trade-offs)**: Two outside services see place names (Wikidata) and TIPNR and geocoding text (DeepSeek); the aliases can lead to a wrong candidate; a place whose Wikidata entry lacks the TIPNR name stays unmatched.
+- **Mitigation**: Picks are labelled, never identity, and limited to the candidates; the reports list every unmatched place with its reason; a new source or search service needs a new ADR.
+- **Rejected Options**: Option 2 pays for 665 pairs that the name already settles; option 3 needs a new key and a new third party that the owner has not approved.
+- **Traceability**: `FR-023`; WI-029, WI-030
+- **External Docs**: https://www.wikidata.org/w/api.php; https://api-docs.deepseek.com/

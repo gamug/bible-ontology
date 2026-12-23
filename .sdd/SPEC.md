@@ -182,6 +182,14 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR022-01
 
+### FR-023 — Matching geocoded places to TIPNR places
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN a geocoded place has no TIPNR place by exact tag, the place-match scripts shall write a place-match claim to each TIPNR place that has the same name, shall write each model pick among several candidates as a separate claim marked as AI-suggested with its model, date and reason, shall find candidates for the places with no same-name place from Wikidata aliases, and shall never assert identity.
+- **Priority:** Should Have
+- **Traceability:** UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR023-01
+
 ## Acceptance criteria
 
 Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
@@ -478,6 +486,16 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
+- **AC-FR023-01:**
+
+  ```gherkin
+  SCENARIO: Matching geocoded places to TIPNR places
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Items WI-029 and WI-030 are complete
+    THEN wHEN a geocoded place has no TIPNR place by exact tag, the place-match scripts shall write a place-match claim to each TIPNR place that has the same name, shall write each model pick among several candidates as a separate claim marked as AI-suggested with its model, date and reason, shall find candidates for the places with no same-name place from Wikidata aliases, and shall never assert identity.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -502,6 +520,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-020 contains WI-025.
 - FR-021 contains WI-026.
 - FR-022 contains WI-027.
+- FR-023 contains WI-029 and WI-030.
 - WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
 - Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
 - Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).
