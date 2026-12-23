@@ -9,6 +9,7 @@ values and working folders and compares every byte of the output folder. No netw
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 import zipfile
@@ -173,4 +174,6 @@ def run(name: str, out: Path) -> int:
 
 
 if __name__ == "__main__":
+    if {"LLM_API_KEY", "HF_TOKEN"} & set(os.environ):
+        sys.exit("a secret reached the determinism child process")
     sys.exit(run(sys.argv[1], Path(sys.argv[2])))

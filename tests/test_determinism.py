@@ -14,6 +14,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
+from unittest import mock
 
 from output_bytes import folder_bytes
 
@@ -52,6 +53,7 @@ class DeterminismTest(unittest.TestCase):
     def test_every_converter_has_a_fixture_here(self):
         self.assertEqual(set(CONVERTERS), FIXTURES)
 
+    @mock.patch.dict(os.environ, {"LLM_API_KEY": "canary", "HF_TOKEN": "canary"})
     def test_a_converter_gives_the_same_bytes_whatever_the_seed_and_the_working_folder(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
