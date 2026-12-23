@@ -178,7 +178,7 @@ def dataset_metadata(path=None, keys=None) -> dict:
 
 
 def revision_is_unset(manifest: dict) -> bool:
-    """True while the manifest's `datasetRevision` is null; TASK-114's check reports it."""
+    """True while the manifest's `datasetRevision` is null or missing; WI-025's release check refuses it."""
     return manifest.get("datasetRevision") is None
 
 
