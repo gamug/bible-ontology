@@ -51,7 +51,7 @@ def _read(path: Path, place_id: str, tags: Mapping[str, str] | None) -> tuple[di
         return None, NOT_ASKED
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None, DAMAGED
     if not isinstance(saved, dict):
         return None, DAMAGED
@@ -73,7 +73,7 @@ def _read(path: Path, place_id: str, tags: Mapping[str, str] | None) -> tuple[di
         return None, DAMAGED
     if not saved.get("date"):
         return None, NO_DATE
-    if not isinstance(saved["date"], str):
+    if not _text(saved["date"]):
         return None, DAMAGED
     return saved, None
 
@@ -82,7 +82,7 @@ def _no_candidate(answers: Path, model: str) -> dict[str, str]:
     try:
         listed = json.loads((answers / model / NO_CANDIDATE).read_text(encoding="utf-8"))
         return {entry["place"]: entry["name"] for entry in listed}
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return {}
 
 

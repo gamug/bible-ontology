@@ -239,6 +239,54 @@ class PlaceMatchAiTest(unittest.TestCase):
         self.assertEqual(self.reasons(made)["g3"], "not suggested: the picked tag is not a TIPNR place")
         self.assertEqual(made.kinds, {})
 
+    def patch_saved(self, place_id, **changes):
+        path = saved_path(self.places, place_id)
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        saved.update(changes)
+        path.write_text(json.dumps(saved), encoding="utf-8")
+
+    def test_a_whitespace_model_or_a_whitespace_or_non_string_date_is_damaged(self):
+        damaged = "not suggested: the saved answer is damaged"
+        for change in ({"model": "  "}, {"date": "  "}, {"date": 20261222}, {"date": ["2026"]}):
+            with self.subTest(change=change):
+                self.save("g2", ["c1"])
+                self.patch_saved("g2", **change)
+                self.assertEqual(self.reasons(self.run_convert())["g2"], damaged)
+
+    def test_a_missing_or_empty_date_is_the_no_date_reason(self):
+        self.save("g2", ["c1"], date="")
+        self.assertEqual(self.reasons(self.run_convert())["g2"], "not suggested: the saved answer has no date")
+
+    def test_the_json_nested_too_deep_to_read_is_damaged(self):
+        self.write_raw("g2", "[" * 100000)
+        self.assertEqual(self.reasons(self.run_convert())["g2"], "not suggested: the saved answer is damaged")
+
+    def test_duplicate_picks_collapse_to_one_claim(self):
+        self.save("g2", ["c1", "c1"])
+        made = self.run_convert()
+        self.assertEqual(len(set(made.kinds["match"].subjects(RDF.type, BO.PlaceMatch))), 1)
+        self.assertEqual(next(i for i in made.skipped if i.tag == "g2").reason, "suggested: 1 pick(s)")
+
+    def test_no_pick_with_a_blank_reason_is_none_fit_and_a_non_string_reason_is_damaged(self):
+        self.save("g2", [], reason="  ")
+        item = next(i for i in self.run_convert().skipped if i.tag == "g2")
+        self.assertEqual(item.reason, "not suggested: the model picked no candidate")
+        self.save("g2", [], reason=5)
+        self.assertEqual(self.reasons(self.run_convert())["g2"], "not suggested: the saved answer is damaged")
+
+    def test_the_none_fit_detail_carries_the_saved_reason(self):
+        self.save("g2", [], reason="No Salem fits.")
+        item = next(i for i in self.run_convert().skipped if i.tag == "g2")
+        self.assertEqual(item.text, "No Salem fits.")
+
+    def test_a_falsy_rejected_value_still_marks_the_answer_refused(self):
+        for value in ("", None, 0):
+            with self.subTest(value=value):
+                self.save("g2", rejected=value)
+                self.assertTrue(
+                    self.reasons(self.run_convert())["g2"].startswith("not suggested: the answer was refused")
+                )
+
     def test_the_counts_reconcile(self):
         self.save("g2", ["c1"])
         self.save("g3", [], tags={"c1": "Hebron@Gen.23.2"})
