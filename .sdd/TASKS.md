@@ -27,7 +27,7 @@ This Work Item builds the release manifest of `FR-018` as `releases/<tag>.json`,
 
 ### TASK-112 - List the shards with their hashes and the AI-written mark
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-023
 - **Depends on:** TASK-111
 - **Acceptance criteria:** AC-FR018-01
