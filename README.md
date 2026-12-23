@@ -25,6 +25,22 @@ bash scripts/init.sh
 
 The script installs the locked Python 3.12 environment, installs the git hooks, and runs the baseline checks (`ruff`, `pytest`, `pre-commit`). A missing prerequisite or a failing step stops it with the error and a recovery hint. Re-running it is safe.
 
+## Commands
+
+One command per step, all run from the repository root. `uv run python -m bible_ontology.<module> --help` prints the options of each. None of them uploads anything. Facts marked `not stated` are not in the code or the ADRs.
+
+| Step | Command | Reads | Writes | A stopped run resumes | Network or `LLM_API_KEY` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Fetch and convert one source | `uv run python -m bible_ontology.convert <source>` | `sources.toml`, inputs cached in `.cache/sources/` | `build/<source>/` shards and `build/<source>.report.tsv` | Yes, by the finished chunks in `build/<source>.work/` (`adr-019`) | Network to fetch an input not yet cached; no key. See [Converting a source](#converting-a-source) |
+| Convert all sources | `uv run python -m bible_ontology.run_all` | `sources.toml`, `.cache/sources/` | the same as `convert` for each source, the reports in `reports/`, a `build/<source>.done` mark | Yes: a source already converted is skipped and the chunks of the one that stopped are reused (`adr-026`). See [All sources at once](#all-sources-at-once) | Network to fetch inputs not yet cached; no key |
+| AI matching of Nave's headings to TIPNR names | `uv run python -m bible_ontology.disambiguate` | the cached sources in `.cache/sources/` | one answer file per heading under `build/disambiguate/<model>/` | Yes, a heading with a saved answer is not asked again (`adr-028`) | Network to the DeepSeek API and `LLM_API_KEY` (from the environment or `.env`); `--dry-run` sends nothing |
+| AI matching of geocoded places to TIPNR places | `uv run python -m bible_ontology.disambiguate --places` | the cached sources in `.cache/sources/` | answer files under `build/disambiguate/<model>/places/`, `build/disambiguate/<model>/places-no-candidate.json` and the Wikidata cache `build/wikidata/` | Yes, the same rule as above (`adr-030`) | Network to the DeepSeek API and Wikidata, and `LLM_API_KEY`; `--dry-run` sends nothing |
+| Shape check of Turtle files | `uv run python -m bible_ontology.validate_ttl` | the Turtle files changed against `--base` (default `origin/master`), or `--all`, or the files named | nothing; prints one line per file | Not applicable: it writes nothing and a rerun checks again (`not stated` for a long run) | No network, no key |
+| Release manifest | `uv run python -m bible_ontology.manifest --tag <tag> --build build --out releases` | `sources.toml` and the finished shards in `--build` | `<out>/<tag>.json`, through a temporary file renamed at the end (`adr-034`), and the triple-count caches `<build>/<source>.triples.json` | Not applicable: a stop leaves no half file and a rerun writes it again | No network, no key. See `docs/design/release-manifest.md` |
+| Choose the CI tests | `uv run python -m bible_ontology.ci_scope --base origin/master` | the git diff against the base | prints `docs_only=true` or `docs_only=false` on stdout | Not applicable: it does no long work | No network, no key |
+
+`ci_scope` is not a step you run by hand: the CI workflow `.github/workflows/validators.yml` runs it so a change that touches only documents runs a reduced set of tests instead of the full suite (`adr-032`).
+
 ## Converting a source
 
 `uv run python -m bible_ontology.convert <source>` converts one source pinned in `sources.toml` and writes Turtle under `build/<source>/` and a tab-separated report of what it could not use, `build/<source>.report.tsv`. Only `tipnr` has a converter so far. The shape check is the slow part (about 16 minutes for the real TIPNR graph on 8 workers), so it runs in chunks on `--jobs N` worker processes (default: processors minus one, at most 8, each holding the whole graph in about 0.75 GB), prints its progress on stderr, and keeps every finished chunk in `build/<source>.work/`: stop it at any time, run the same command again and it resumes (a repeat on the real file took 24 seconds). The folder is removed once the shards are written (`adr-019`). The raw inputs are cached in `.cache/sources/`, which Git ignores. Keep a copy of that folder: OpenBible replaces its downloads in place, so your copy may be the only way to rebuild a pinned version.
