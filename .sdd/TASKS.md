@@ -8,4 +8,46 @@ Every Work Item and task carries a checkbox: `[ ]` is open and `[x]` means done.
 
 Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-022, WI-027, WI-028, WI-029 and WI-030 are complete and recorded there; their task text stays in the git history.
 
-WI-023 to WI-026 have no tasks yet.
+WI-024 to WI-026 have no tasks yet.
+
+## WI-023 - Release manifest
+
+- [ ] **Done** (checked only when every task below is checked)
+
+This Work Item builds the release manifest of `FR-018` as `releases/<tag>.json`, the format and the unset revision decided in `adr-034` (owner, 2026-12-23): a record for every source in `sources.toml` (version, licence, attribution, change note, input hashes), every shard with its hash and an AI-written mark, the accepted risks of `adr-014` and `RSK-002`, and a dataset revision that stays `null` until WI-025 records it. The tier design of `adr-031` is tried here for the first time: each task has a `Tier:` and the Manager joins the last review round. The manifest holds no Bible text and no secret, and its rerun is byte-identical (`FR-016`). The real manifest of a release is committed when the release is tagged, not in this Work Item.
+
+### TASK-111 - Write the source records of the manifest
+
+- [ ] **Done**
+- **Work Item:** WI-023
+- **Depends on:** none
+- **Acceptance criteria:** AC-FR018-01
+- **Tier:** medium (one module and clear tests, no design choice left)
+- **Action:** Test first, with an invented `sources.toml` fixture: `bible_ontology.manifest.source_records(pins)` returns one record for every source of `sources.toml`, sorted by key, with name, version, licence, attribution, source URL, change note and, for each input file, its name and SHA-256. A source with no licence or no attribution stops the run and names its key. The record holds no file content. Check it on the real `sources.toml` (10 sources).
+
+### TASK-112 - List the shards with their hashes and the AI-written mark
+
+- [ ] **Done**
+- **Work Item:** WI-023
+- **Depends on:** TASK-111
+- **Acceptance criteria:** AC-FR018-01
+- **Tier:** medium (reads the converters and `adr-013`, `adr-028` and `adr-030` to find the AI-written kinds)
+- **Action:** Test first, with a small invented build folder: `shard_records(build)` lists every `<source>/<kind>-<NNNN>.ttl` with its path, size in bytes and SHA-256, sorted by path, and marks as AI-written the `description` shard of `tipnr` and every shard of `name-match-ai` and `place-match-ai` (the Developer confirms the exact kinds in the code and the three ADRs and reports them). A source folder with no `<source>.done` file, or that is not in `sources.toml`, stops the run with its name. Hashing shows a progress bar and takes only seconds; a rerun gives the same list.
+
+### TASK-113 - Record the accepted risks and the dataset revision field
+
+- [ ] **Done**
+- **Work Item:** WI-023
+- **Depends on:** TASK-111
+- **Acceptance criteria:** AC-FR018-01
+- **Tier:** medium (transcribes text from `adr-014`, `adr-013` and `RSK-002`; a Reader finds the passages first)
+- **Action:** Test first: add `releases/metadata.toml` with the dataset id `gamug/bible-ontology-graph`, the accepted risks and the consumer advice of `adr-013` (show AI-written descriptions only when labelled), each taken from `adr-014`, `RSK-002` and `adr-013` and invented nowhere. `risk_records()` reads it; every risk names a source key of `sources.toml` or `all`, and a risk with no source or text stops the run. The verified numbering of each source is recorded only where `adr-007` or the research notes state it, and as `not stated` otherwise. The manifest field `datasetRevision` is `null`, and the check says it is unset.
+
+### TASK-114 - Build and check the manifest with one command
+
+- [ ] **Done**
+- **Work Item:** WI-023
+- **Depends on:** TASK-111, TASK-112, TASK-113
+- **Acceptance criteria:** AC-FR018-01
+- **Tier:** medium (joins the three parts; the Manager joins the last review round)
+- **Action:** Test first: `python -m bible_ontology.manifest --tag <tag> --build build --out releases` writes `releases/<tag>.json` with sorted keys and a final newline, through a temporary file renamed at the end, so a rerun is byte-identical and a stop leaves no half file. `check(manifest)` refuses a manifest with a source of `sources.toml` missing, a licence or attribution missing, a shard whose hash does not match its file, or no `datasetRevision` key. A tag must be a safe file name; no format is imposed. Run it on the real `build/` folder into a folder outside the repository and report the counts. Write `docs/design/release-manifest.md`, and add a test that every manifest committed under `releases/` passes `check`. Tick the task and move WI-023 to `CHANGELOG.md`. The upload and the revision belong to WI-025.
