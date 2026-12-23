@@ -36,7 +36,8 @@ Measured on 2026-12-23 by parsing the finished shards of `build/` and the `ontol
 - The text fields counted are `bo:descriptionText` (AI descriptions), `bo:labelEn` (topics and search topics) and the `rdfs:label` and `rdfs:comment` of each `bo:` class and property (TBox terms), as characters of the text.
 - The prefix the model expects ("passage: ") is NOT counted in the characters.
 - A subject found in several shards counts once, so a topic that appears in two sources is one row.
-- A term with no text, or a subject with no text property, has no row.
+- A term with no text, or a subject with no text property, has no row. A subject counts only when its type and its text are in the same shard (a topic typed in one shard and labelled in another is missed; not checked across shards).
+- A subject typed as both a topic and a search topic counts in each class, and the total sums the classes.
 - A class whose source has no finished build is shown as 0 and marked: 0 means none built yet, not none planned.
 
 ### Table
