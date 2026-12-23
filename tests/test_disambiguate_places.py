@@ -1,0 +1,324 @@
+"""TASK-104: the place question and the resumable run of the geocoded place matches (adr-030, adr-028)."""
+
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, urlparse
+
+from geo_text import TIPNR as TIPNR_SOURCE
+from geo_text import WIKIDATA, modern, sources
+from tipnr_text import document, form, row, strong
+
+from bible_ontology import disambiguate as d
+from bible_ontology import place_jobs as pj
+
+KEY = "invented-placeholder-for-tests"
+COORDINATES = "11.1111,22.2222"
+SENTINELS = ("zq81xz", "Q987654321", COORDINATES, "11.1111", "ModernSentinel", "Zzz.9.9", "thumb-sentinel")
+
+
+def tipnr_place(tag, description, refs="Gen.1.1", short=None):
+    head = row(tag, description, "", "", "https://x/@1,2,14z", "https://x/@1,2", ">", "#summary", "Place")
+    fields = ["@Briefest= ", f"@Brief= {description}", *([f"@Short= {short}"] if short else [])]
+    unique = tag.split("-")[0]
+    return ["PLACE", head, form(unique=unique, dstrong=strong("H9001"), translated="x", refs=refs), *fields]
+
+
+RECORDS = [
+    tipnr_place("Salem@Gen.14.18=H9002", "City of Melchizedek", "Gen.14.18; Gen.14.19", "A city of Canaan"),
+    tipnr_place("Salem@Psa.76.2=H9003", "A poetic name of Jerusalem", "Psa.76.2"),
+    tipnr_place("Zion@2Sa.5.7=H9006", "Fortress of Jerusalem", "2Sa.5.7"),
+    tipnr_place("Hebron@Gen.23.2=H9001", "City of the patriarchs", "Gen.23.2"),
+    tipnr_place("Nobody@Gen.1.1=H9010", "Never matched", "Gen.1.1"),
+]
+
+
+def geocoded(ident, name, *, tag=None, wikidata=None, types=("city",), verses=("Gen.1.1",)):
+    linked: dict = {}
+    if wikidata:
+        linked[WIKIDATA] = {"id": wikidata}
+    if tag:
+        linked[TIPNR_SOURCE] = {"id": tag}
+    row_ = {
+        "id": ident,
+        "friendly_id": name,
+        "types": list(types),
+        "linked_data": linked,
+        "media": {"thumbnail": {"file": "thumb-sentinel.jpg"}},
+        "verses": [{"osis": v, "readable": v} for v in verses],
+        "identifications": [
+            {
+                "id": "m1",
+                "description": "<modern>ModernSentinel Town</modern>",
+                "score": {"time_total": 5},
+                "resolutions": [{"lonlat": COORDINATES, "modern_basis_id": "m1"}],
+            }
+        ],
+    }
+    return json.dumps(row_) + "\n"
+
+
+TWELVE = tuple(f"Gen.1.{n}" for n in range(1, 13))
+PLACES = (
+    geocoded("zq81xz", "Salem", tag="Salem@Zzz.9.9", wikidata="Q987654321", types=("city", "town"), verses=TWELVE),
+    geocoded("b-id", "Mount Sion", wikidata="Q555", types=("mountain",), verses=("Psa.2.6",)),
+    geocoded("c-id", "Ziyon", types=("hill",), verses=("Isa.1.1",)),
+    geocoded("d-id", "Atlantis"),
+    geocoded("e-id", "Hebron", tag="Hebron@Gen.1.1"),  # one same-name candidate: not asked
+    geocoded("f-id", "Joined", tag="Nobody@Gen.1.1"),  # joined by exact tag: not asked
+)
+
+ENTITIES = {
+    "Q555": ("Zion", "hill in Jerusalem", ["Sion"]),
+    "Q1": ("Nothing", "a thing", []),
+    "Q2": ("Zion Hill", "ridge in Jerusalem", ["Zion"]),
+}
+SEARCHES = {"Ziyon": ["Q1", "Q2"], "Atlantis": []}
+
+
+class FakeWikidata:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, url):
+        self.calls.append(url)
+        query = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
+        if query["action"] == "wbsearchentities":
+            return json.dumps({"search": [{"id": i} for i in SEARCHES.get(query["search"], [])]})
+        found = {}
+        for qid in query["ids"].split("|"):
+            label, description, aliases = ENTITIES[qid]
+            found[qid] = {
+                "labels": {"en": {"value": label}},
+                "descriptions": {"en": {"value": description}},
+                "aliases": {"en": [{"value": a} for a in aliases]},
+            }
+        return json.dumps({"entities": found})
+
+
+class FakeDeepseek:
+    def __init__(self, *replies):
+        self.replies, self.calls = list(replies), []
+
+    def __call__(self, messages, model, key):
+        self.calls.append((messages, model, key))
+        reply = self.replies.pop(0) if self.replies else '{"picks": ["c1"], "reason": "fits"}'
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        folder = self.root / "sources" / "place-match"
+        folder.mkdir(parents=True)
+        files = {
+            "tipnr.txt": document(*RECORDS),
+            "ancient.jsonl": "".join(PLACES),
+            "modern.jsonl": modern(("m1", None)),
+            "source.jsonl": sources(),
+        }
+        for name, text in files.items():
+            (folder / name).write_text(text, encoding="utf-8", newline="")
+        self.out, self.wd = self.root / "out", self.root / "wd"
+
+    def plan(self):
+        return pj.collect(self.root / "sources")
+
+    def run_places(self, deepseek, wikidata=None, **kwargs):
+        return pj.run(
+            self.plan(),
+            deepseek,
+            KEY,
+            self.out,
+            wikidata_folder=self.wd,
+            wikidata_transport=wikidata or FakeWikidata(),
+            sleep=lambda _: None,
+            **kwargs,
+        )
+
+    def prompt(self, deepseek, index=0):
+        return deepseek.calls[index][0][1]["content"]
+
+
+class PlaceTest(Base):
+    def test_the_places_to_ask_are_the_several_candidate_and_the_unmatched_ones(self):
+        plan = self.plan()
+        self.assertEqual(plan.group_a, ["zq81xz"])
+        self.assertEqual(plan.group_b, ["b-id", "c-id", "d-id"])
+
+    def test_group_a_question_is_exact_and_sends_at_most_ten_verses(self):
+        fake = FakeDeepseek()
+        wikidata = FakeWikidata()
+        self.run_places(fake, wikidata, limit=1)
+        self.assertEqual(wikidata.calls, [])  # group A needs no Wikidata call
+        expected = (
+            "Place: Salem\n"
+            "Types: city, town\n"
+            "Verses: Gen.1.1, Gen.1.2, Gen.1.3, Gen.1.4, Gen.1.5, Gen.1.6, Gen.1.7, Gen.1.8, Gen.1.9, Gen.1.10\n"
+            "Candidates:\n"
+            "c1: Salem, Place, PLACE. City of Melchizedek | A city of Canaan. Verses: Gen.14.18, Gen.14.19\n"
+            "c2: Salem, Place, PLACE. A poetic name of Jerusalem. Verses: Psa.76.2"
+        )
+        self.assertEqual(self.prompt(fake), expected)
+        self.assertEqual(fake.calls[0][0][0]["content"], pj.SYSTEM)
+
+    def test_group_b_by_wikidata_id_sees_the_label_and_description(self):
+        fake, wikidata = FakeDeepseek(), FakeWikidata()
+        self.run_places(fake, wikidata)
+        expected = (
+            "Place: Mount Sion\n"
+            "Types: mountain\n"
+            "Verses: Psa.2.6\n"
+            "Wikidata: Zion - hill in Jerusalem\n"
+            "Candidates:\n"
+            "c1: Zion, Place, PLACE. Fortress of Jerusalem. Verses: 2Sa.5.7"
+        )
+        self.assertIn(expected, [self.prompt(fake, i) for i in range(len(fake.calls))])
+        queries = [parse_qs(urlparse(u).query)["action"][0] for u in wikidata.calls]
+        self.assertIn("wbgetentities", queries)
+
+    def test_group_b_by_search_pools_every_hit_and_matches_an_alias(self):
+        fake = FakeDeepseek()
+        self.run_places(fake)
+        texts = [self.prompt(fake, i) for i in range(len(fake.calls))]
+        found = [t for t in texts if t.startswith("Place: Ziyon")]
+        self.assertEqual(len(found), 1)
+        self.assertIn("Wikidata: Zion Hill - ridge in Jerusalem\n", found[0])
+        self.assertNotIn("Nothing", found[0])  # a hit that gave no candidate is not shown
+        self.assertIn("c1: Zion, Place, PLACE.", found[0])
+
+    def test_a_place_with_no_candidate_is_not_asked_and_is_listed(self):
+        fake = FakeDeepseek()
+        counts = self.run_places(fake)
+        self.assertEqual(counts["no candidate"], 1)
+        self.assertEqual(len(fake.calls), 3)
+        self.assertFalse(any(self.prompt(fake, i).startswith("Place: Atlantis") for i in range(3)))
+        listed = json.loads((self.out / d.MODEL / "places-no-candidate.json").read_text(encoding="utf-8"))
+        self.assertEqual(listed, [{"place": "d-id", "name": "Atlantis"}])
+
+    def test_nothing_forbidden_is_sent(self):
+        fake = FakeDeepseek()
+        self.run_places(fake)
+        for messages, _, key in fake.calls:
+            text = json.dumps(messages)
+            for sentinel in SENTINELS:
+                self.assertNotIn(sentinel, text)
+            for tag in ("Salem@", "Zion@", "@Gen", "@Psa", "@2Sa"):
+                self.assertNotIn(tag, text)
+            self.assertEqual(key, KEY)
+
+    def test_answers_are_saved_one_file_per_place_under_places(self):
+        fake = FakeDeepseek('{"picks": ["c1", "c2"], "reason": "both"}')
+        counts = self.run_places(fake)
+        self.assertEqual((counts["asked"], counts["reused"], counts["rejected"]), (3, 0, 0))
+        folder = self.out / d.MODEL / "places"
+        self.assertEqual(len(list(folder.glob("*.json"))), 3)
+        saved = json.loads(pj.saved_path(folder, "zq81xz").read_text(encoding="utf-8"))
+        self.assertEqual(saved["place"], "zq81xz")
+        self.assertEqual(saved["heading"], "Salem")
+        self.assertEqual(saved["tags"], {"c1": "Salem@Gen.14.18", "c2": "Salem@Psa.76.2"})
+        self.assertEqual((saved["picks"], saved["model"]), (["c1", "c2"], d.MODEL))
+        self.assertTrue({"date", "raw", "reason"} <= set(saved))
+        self.assertEqual(list((self.out / d.MODEL).glob("*.json")), [self.out / d.MODEL / "places-no-candidate.json"])
+
+    def test_a_stopped_run_resumes_and_a_rerun_costs_nothing(self):
+        wikidata = FakeWikidata()
+        self.run_places(FakeDeepseek(), wikidata, limit=2)
+        fake = FakeDeepseek()
+        counts = self.run_places(fake, wikidata)
+        self.assertEqual((counts["asked"], counts["reused"], len(fake.calls)), (1, 2, 1))
+        again, offline = FakeDeepseek(), FakeWikidata()
+        counts = self.run_places(again, offline)
+        self.assertEqual((counts["asked"], counts["reused"], again.calls), (0, 3, []))
+        self.assertEqual(offline.calls, [])  # saved places and cached replies need no call
+
+    def test_limit_stops_after_that_many_questions(self):
+        fake = FakeDeepseek()
+        self.run_places(fake, limit=2)
+        self.assertEqual(len(fake.calls), 2)
+
+    def test_a_pick_outside_the_candidates_is_rejected_and_saved_as_such(self):
+        bad = '{"picks": ["c9"], "reason": "x"}'
+        fake = FakeDeepseek(bad, bad, bad)
+        counts = self.run_places(fake, limit=1)
+        self.assertEqual((counts["rejected"], len(fake.calls)), (1, d.REASKS + 1))
+        saved = json.loads(pj.saved_path(self.out / d.MODEL / "places", "zq81xz").read_text(encoding="utf-8"))
+        self.assertIn("c9", saved["rejected"])
+        self.assertNotIn("picks", saved)
+
+    def test_an_unreadable_answer_is_asked_again(self):
+        fake = FakeDeepseek("{picks}")
+        counts = self.run_places(fake, limit=1)
+        self.assertEqual((len(fake.calls), counts["rejected"]), (2, 0))
+
+    def test_a_failed_call_stops_naming_the_place_without_the_key(self):
+        error = urllib.error.URLError(f"down {KEY}")
+        fake = FakeDeepseek(error, error, error)
+        with self.assertRaises(d.RunError) as caught:
+            self.run_places(fake)
+        self.assertIn("Salem", str(caught.exception))
+        self.assertNotIn(KEY, str(caught.exception))
+
+    def test_the_key_is_never_saved(self):
+        self.run_places(FakeDeepseek())
+        for path in self.root.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(KEY, path.read_text(encoding="utf-8", errors="replace"))
+
+    def test_a_missing_wikidata_entity_falls_back_to_the_search(self):
+        class Gone(FakeWikidata):
+            def __call__(self, url):
+                if "wbgetentities" in url and "Q555" in url:
+                    return json.dumps({"entities": {"Q555": {"missing": ""}}})
+                return super().__call__(url)
+
+        fake = FakeDeepseek()
+        self.run_places(fake, Gone())
+        self.assertEqual(len(fake.calls), 2)  # Mount Sion has no hit for its name, so only the others are asked
+
+
+class MainTest(Base):
+    def go(self, argv, transport, env, wikidata=None):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = d.main(
+                [*argv, "--places", "--sources", str(self.root / "sources"), "--out", str(self.out)]
+                + ["--env-file", str(self.root / "none.env")],
+                transport,
+                env,
+                wikidata_transport=wikidata,
+            )
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dry_run_sends_nothing(self):
+        fake, wikidata = FakeDeepseek(), FakeWikidata()
+        with mock.patch.object(pj, "WIKIDATA_FOLDER", self.wd):
+            code, out, _ = self.go(["--dry-run"], fake, {}, wikidata)
+        self.assertEqual((code, fake.calls, wikidata.calls), (0, [], []))
+        self.assertIn("1 group A job(s), 3 place(s) need a Wikidata lookup, 0 already answered", out)
+
+    def test_a_run_prints_counts_and_never_the_key(self):
+        with mock.patch.object(pj, "WIKIDATA_FOLDER", self.wd):
+            code, out, err = self.go(["--limit", "1"], FakeDeepseek(), {d.KEY_NAME: KEY}, FakeWikidata())
+        self.assertEqual(code, 0)
+        self.assertIn("asked 1", out)
+        self.assertNotIn(KEY, out + err)
+
+    def test_a_missing_key_is_an_error_and_no_call(self):
+        fake = FakeDeepseek()
+        code, _, err = self.go([], fake, {}, FakeWikidata())
+        self.assertEqual((code, fake.calls), (1, []))
+        self.assertIn(d.KEY_NAME, err)
+
+
+if __name__ == "__main__":
+    unittest.main()
