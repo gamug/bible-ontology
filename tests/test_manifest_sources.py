@@ -83,3 +83,4 @@ class RealPinsTest(unittest.TestCase):
     def test_every_real_source_has_a_record(self):
         pins = load_pins()
         self.assertEqual([r["key"] for r in source_records(pins)], sorted(pins))
+        self.assertEqual(len(pins), 10)
