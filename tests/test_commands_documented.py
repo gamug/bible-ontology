@@ -10,6 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "bible_ontology"
+SECRETS = ("LLM_API_KEY", "HF_TOKEN")
 MAIN_BLOCK = re.compile(r'^if __name__ == "__main__":', re.MULTILINE)
 
 
@@ -24,18 +25,27 @@ def commands_section() -> str:
     return match.group(1)
 
 
+def without_secrets(environ):
+    return {key: value for key, value in environ.items() if key not in SECRETS}
+
+
+def test_the_help_environment_drops_both_secrets():
+    cleaned = without_secrets({"LLM_API_KEY": "x", "HF_TOKEN": "y", "PATH": "p"})
+    assert cleaned == {"PATH": "p"}
+
+
 def test_the_scan_finds_the_known_steps():
     assert {"convert", "run_all", "disambiguate", "validate_ttl", "manifest"} <= set(command_modules())
 
 
 @pytest.mark.parametrize("module", command_modules())
 def test_the_command_is_in_the_table(module):
-    assert f"`uv run python -m bible_ontology.{module}" in commands_section()
+    assert re.search(rf"`uv run python -m bible_ontology\.{module}[ `]", commands_section())
 
 
 @pytest.mark.parametrize("module", command_modules())
 def test_the_command_answers_help_without_doing_work(module):
-    env = {key: value for key, value in os.environ.items() if key not in ("LLM_API_KEY", "HF_TOKEN")}
+    env = without_secrets(os.environ)
     result = subprocess.run(
         [sys.executable, "-m", f"bible_ontology.{module}", "--help"],
         cwd=ROOT,
