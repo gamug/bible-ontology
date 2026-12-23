@@ -30,6 +30,13 @@ def read_text(name: str) -> str | None:
         return None
 
 
+def has_token_shape(text: str) -> bool:
+    return bool(HF_SHAPE.search(text) or SK_SHAPE.search(text))
+
+
+LITERAL_HF_TOKEN = re.compile(r"HF_TOKEN\s*[:=]\s*(?!\s*\$\{\{\s*secrets\.HF_TOKEN\s*\}\})\S")
+
+
 def is_ignored(path: str) -> bool:
     return git("check-ignore", "-q", path, check=False).returncode == 0
 
@@ -57,7 +64,7 @@ def test_env_example_has_only_placeholders():
     for name, value in values.items():
         placeholder = value == "" or any(word in value.lower() for word in ("your", "placeholder", "<"))
         assert placeholder, f".env.example: {name} has a value that is not a placeholder"
-        assert not (HF_SHAPE.search(value) or SK_SHAPE.search(value)), f".env.example: {name} looks like a real key"
+        assert not has_token_shape(value), f".env.example: {name} looks like a real key"
 
 
 def test_no_tracked_file_holds_a_token():
@@ -66,22 +73,23 @@ def test_no_tracked_file_holds_a_token():
         text = read_text(name)
         if text is None:
             continue
-        if HF_SHAPE.search(text) or SK_SHAPE.search(text):
+        if has_token_shape(text):
             offenders.append(name)
     assert not offenders, f"token-shaped text in: {', '.join(offenders)}"
 
 
 def test_gitleaks_is_configured():
-    assert "gitleaks" in (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
-    assert "gitleaks" in (ROOT / ".github" / "workflows" / "validators.yml").read_text(encoding="utf-8")
+    hooks = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github" / "workflows" / "validators.yml").read_text(encoding="utf-8")
+    assert re.search(r"^\s*-\s*id:\s*gitleaks\s*$", hooks, re.MULTILINE), "no gitleaks hook in pre-commit"
+    assert re.search(r"^\s*uses:\s*gitleaks/gitleaks-action@", workflow, re.MULTILINE), "no gitleaks step in CI"
 
 
 def test_workflows_never_write_a_literal_hf_token():
-    literal = re.compile(r"HF_TOKEN\s*[:=]\s*(?!\s*\$\{\{\s*secrets\.HF_TOKEN\s*\}\})\S")
     offenders = [
         path.name
         for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
-        if literal.search(path.read_text(encoding="utf-8"))
+        if LITERAL_HF_TOKEN.search(path.read_text(encoding="utf-8"))
     ]
     assert not offenders, f"literal HF_TOKEN value in: {', '.join(offenders)}"
 
@@ -93,3 +101,27 @@ def test_readme_has_a_secrets_section():
     body = match.group(1)
     for word in ("HF_TOKEN", "LLM_API_KEY", ".env.example", ".env"):
         assert word in body, f"README Secrets section does not mention {word}"
+
+
+FAKE_HF = "hf" + "_" + "a" * 30
+FAKE_SK = "sk" + "-" + "b" * 20
+
+
+@pytest.mark.parametrize("text", [FAKE_HF, f"x {FAKE_SK} y"])
+def test_detector_flags_token_shapes(text):
+    assert has_token_shape(text)
+
+
+@pytest.mark.parametrize("text", ["hf_short", "sk-short", "your-key-here", ""])
+def test_detector_ignores_short_and_placeholder_text(text):
+    assert not has_token_shape(text)
+
+
+@pytest.mark.parametrize("text", ["HF_TOKEN: abc", f"HF_TOKEN={FAKE_HF}", "HF_TOKEN: ${{ secrets.OTHER }}"])
+def test_workflow_check_flags_a_literal_value(text):
+    assert LITERAL_HF_TOKEN.search(text)
+
+
+@pytest.mark.parametrize("text", ["HF_TOKEN: ${{ secrets.HF_TOKEN }}", "HF_TOKEN: ${{secrets.HF_TOKEN}}"])
+def test_workflow_check_allows_reading_the_secret(text):
+    assert not LITERAL_HF_TOKEN.search(text)
