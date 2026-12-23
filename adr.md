@@ -1020,3 +1020,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 keeps the 8 to 13 minute rounds.
 - **Traceability**: `FR-001`; amends `adr-031`
 - **External Docs**: N/A
+
+### `adr-034`: The release manifest is a JSON file with an unset dataset revision until the upload
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-23
+- **Approved by**: gamug
+- **Approved on**: 2026-12-23
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-018` requires a manifest with attribution and licence records for every source, the pinned source versions and the published dataset revision. `adr-009` says the manifest lists every shard with its hash, `adr-013`, `adr-028` and `adr-030` say it lists the AI-written shards, and `adr-014` says it records the accepted risks. No document states the manifest's file format, and the dataset revision exists only after the upload that `FR-020` (WI-025) performs.
+- **Decision Drivers**:
+  - **Business goal**: a consumer can read which sources, licences and shards a release holds
+  - **Technical constraint**: the output must be byte-identical on a rerun (`FR-016`); the upload belongs to WI-025
+  - **Quality attribute**: nothing in the manifest is guessed
+- **Considered Options**:
+  1. JSON, written with sorted keys, with the dataset revision present and explicitly unset until WI-025 decides how CI records it
+  2. TOML or YAML, with the same content
+  3. A manifest written only by CI after the upload, attached to the release
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-23 (format: JSON; revision: field left unset until the upload). The manifest is `releases/<tag>.json`, built by `bible_ontology.manifest` from `sources.toml`, the finished shards of a build folder and a hand-kept `releases/metadata.toml` (the dataset id and the accepted risks, taken only from `adr-014` and `RSK-002`). It holds one record per source (name, version, licence, attribution, source URL, change note, input file hashes), one record per shard (path, bytes, SHA-256, AI-written or not), the accepted risks and the dataset revision, which is `null` until WI-025 records it. A check refuses a manifest with a missing source, a missing licence or attribution, or a shard hash that does not match the file.
+- **Consequences (Positive)**: A format that machines and people can read, a byte-identical rerun, and no assumption about the upload.
+- **Consequences (Trade-offs)**: A manifest committed before the upload has no revision; WI-025 must decide how the revision is recorded.
+- **Mitigation**: The field is explicit and the check says it is unset, so no consumer reads a missing revision as a published one; WI-025 amends this ADR if it changes the file after the upload.
+- **Rejected Options**: TOML and YAML give a machine no benefit over JSON and need a writer that is not in the standard library; option 3 changes how `FR-018` says the repository includes the manifest.
+- **Traceability**: `FR-018`, `FR-016`; WI-023
+- **External Docs**: N/A
