@@ -68,6 +68,7 @@ DERIVED_FROM = {
     "name-match": ("tipnr", "nave"),
     "name-match-ai": ("tipnr", "nave"),
     "place-match": ("tipnr", "geocoding"),
+    "place-match-ai": ("tipnr", "geocoding"),
 }
 DERIVED = tuple(DERIVED_FROM)
 
@@ -87,6 +88,7 @@ class CommittedPinsTest(unittest.TestCase):
                 "name-match": ["tipnr.txt", "NavesTopicalDictionary.csv"],
                 "name-match-ai": ["tipnr.txt", "NavesTopicalDictionary.csv"],
                 "place-match": ["tipnr.txt", "ancient.jsonl", "modern.jsonl", "source.jsonl"],
+                "place-match-ai": ["tipnr.txt", "ancient.jsonl", "modern.jsonl", "source.jsonl"],
             },
         )
 

@@ -31,6 +31,7 @@ from bible_ontology.nave_import import convert as convert_nave
 from bible_ontology.openbible_import import convert as convert_openbible
 from bible_ontology.pins import Source, load_pins
 from bible_ontology.place_match import convert as convert_place_match
+from bible_ontology.place_match_ai import convert as convert_place_match_ai
 from bible_ontology.report import Converted, report_text
 from bible_ontology.shards import write_shards
 from bible_ontology.suggestions import convert as convert_suggestions
@@ -51,6 +52,7 @@ CONVERTERS: dict[str, Converter] = {
     "name-match": convert_name_match,
     "name-match-ai": convert_suggestions,
     "place-match": convert_place_match,
+    "place-match-ai": convert_place_match_ai,
     "tvtms": convert_tvtms,
 }
 

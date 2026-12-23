@@ -163,6 +163,7 @@ class ConvertTest(unittest.TestCase):
                 "name-match",
                 "name-match-ai",
                 "place-match",
+                "place-match-ai",
                 "tvtms",
             },
         )

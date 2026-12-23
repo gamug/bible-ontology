@@ -34,7 +34,7 @@ This Work Item asks DeepSeek about the geocoded places with several same-name ca
 
 ### TASK-105 — Write the place suggestions and the report
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-030
 - **Depends on:** TASK-104
 - **Acceptance criteria:** AC-FR023-01
