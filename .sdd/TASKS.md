@@ -32,11 +32,11 @@ Calls agreed with the tasks (the owner decided them on 2026-12-22; all are in `a
 
 ### TASK-090 — One table of expected fixture results
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-020
 - **Depends on:** TASK-089
 - **Acceptance criteria:** AC-FR015-01
-- **Action:** Move the six `CASES` tables out of `tests/test_shapes_*.py` into one data module under `tests/`, and make the tests import it. Test first that the table holds exactly the cases the six modules held (same count per shapes file) and that every fixture file other than `base.ttl` has an entry and every entry has a file.
+- **Action:** Move the six `CASES` tables out of `tests/test_shapes_*.py` into one data module, `src/bible_ontology/fixture_cases.py` (in the package so the CI command can import it), and make the tests import it. Test first that the table holds exactly the cases the six modules held (same count per shapes file) and that every fixture file other than `base.ttl` has an entry and every entry has a file.
 
 ### TASK-091 — The validation command
 
