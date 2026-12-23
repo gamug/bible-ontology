@@ -161,7 +161,7 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 ### FR-020 — CI publishing to Hugging Face
 
 - **EARS pattern:** Event-Driven
-- **Statement:** WHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository using a token held only in the CI secret store.
+- **Statement:** WHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository, and the retrieval dataset of FR-025 to its own repository, using a token held only in the CI secret store.
 - **Priority:** Must Have
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR020-01
@@ -201,7 +201,7 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 ### FR-025 — Retrieval dataset with vectors
 
 - **EARS pattern:** Ubiquitous
-- **Statement:** The repository shall build and publish a retrieval dataset beside the ontology and triples dataset: the selectively vectorised graph of the hybrid GraphRAG design (dense vectors only for AI-written descriptions, topics and the ontology terms; deterministic indexes for names and passage bounds), so a consumer can run the retrieval pipeline without vectorising anything.
+- **Statement:** The repository shall build a retrieval dataset (published by FR-020) beside the ontology and triples dataset: the selectively vectorised graph of the hybrid GraphRAG design (dense vectors only for AI-written descriptions, topics and the ontology terms; deterministic indexes for names and passage bounds), so a consumer can run the retrieval pipeline without vectorising anything.
 - **Priority:** Should Have
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR025-01
@@ -478,7 +478,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
   SCENARIO: CI publishing to Hugging Face
     GIVEN the repository state this requirement applies to
     WHEN the Work Item WI-025 is complete
-    THEN wHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository using a token held only in the CI secret store.
+    THEN wHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository, and the retrieval dataset of FR-025 to its own repository, using a token held only in the CI secret store.
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
@@ -528,7 +528,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
   SCENARIO: Retrieval dataset with vectors
     GIVEN the repository state this requirement applies to
     WHEN the Work Item WI-032 is complete
-    THEN the repository shall build and publish a retrieval dataset beside the ontology and triples dataset: the selectively vectorised graph of the hybrid GraphRAG design (dense vectors only for AI-written descriptions, topics and the ontology terms; deterministic indexes for names and passage bounds), so a consumer can run the retrieval pipeline without vectorising anything.
+    THEN the repository shall build a retrieval dataset (published by FR-020) beside the ontology and triples dataset: the selectively vectorised graph of the hybrid GraphRAG design (dense vectors only for AI-written descriptions, topics and the ontology terms; deterministic indexes for names and passage bounds), so a consumer can run the retrieval pipeline without vectorising anything.
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 

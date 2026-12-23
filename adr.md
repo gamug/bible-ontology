@@ -1051,3 +1051,35 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: TOML and YAML give a machine no benefit over JSON and need a writer that is not in the standard library; option 3 changes how `FR-018` says the repository includes the manifest.
 - **Traceability**: `FR-018`, `FR-016`; WI-023
 - **External Docs**: N/A
+
+### `adr-035`: The retrieval dataset: selective dense vectors in Parquet and name and passage indexes in SQLite, published beside the graph dataset
+
+- **Status**: Proposed
+- **Proposed on**: 2026-12-23
+- **Approved by**: N/A
+- **Approved on**: N/A
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-025` asks for a retrieval dataset so a consumer can run the hybrid GraphRAG pipeline without vectorising anything. The owner's design file `adr-015-hybrid-grag-retrieval.md` (untracked, Accepted in its own header, number clashing with the existing `adr-015`) decides what is vectorised (AI-written descriptions `bo:descriptionText`, `bo:Topic` and `bo:SearchTopic` labels `bo:labelEn`, and the TBox terms: labels and comments of the `bo:` classes and properties), what is looked up without vectors (named entities and name forms through full-text search over `bo:labelEn`, `bo:translatedName`, `bo:originalText` and `bo:dStrong`; books and passages through `bo:usfmCode` and integer ranges on `bo:fromOrdinal` and `bo:toOrdinal`), and that `bo:Claim` and `bo:Source` are never vectorised. The constitution lists "vector store" and "SQLite build and index-builder" as excluded components; this ADR gives them a narrow meaning (see Decision).
+- **Decision Drivers**:
+  - **Business goal**: a consumer gets vectors and indexes ready to query, from the same release as the graph
+  - **Technical constraint**: the repository holds no Bible text, no graph content and no server (`FR-005`, the constitution); the model runs offline on the owner's machine (6 GB GPU)
+  - **Quality attribute**: nothing is guessed; every figure is measured or marked `not decided`
+- **Considered Options**:
+  1. Files only: Parquet for the vectors and one SQLite file for the indexes, built by scripts and published as files to a second dataset repository
+  2. Parquet only, the consumer builds the full-text index
+  3. One SQLite file with vectors as blobs
+  4. Run a vector database or server in the repository
+- **Decision**: Adopt option 1 (format chosen by the owner on 2026-12-23). The retrieval dataset is the repository `gamug/bible-ontology-retrieval` on Hugging Face, private until the owner decides, beside `gamug/bible-ontology-graph`. It holds (a) one Parquet file per vectorised class (descriptions, topics and search topics, TBox terms) with the row id, the entity or term IRI, the embedded text and its vector, (b) one SQLite file with the FTS5 name index and the book and passage ordinal index, and (c) a manifest record in the release manifest of `adr-034` (files, bytes, SHA-256, rows, vector dimension, model and its revision). The embedding model is `multilingual-e5-base`, 768 dimensions, int8 for the model parameters and for the output (the owner's decisions of 2026-12-23). The runtime is `sentence-transformers` on PyTorch with CUDA and a configurable batch size, chosen by the owner for the 6 GB GPU; it is an optional dependency group, so CI and the tests that do not embed never install it. The model is downloaded and pinned by revision and hash, never committed. The vector step is idempotent and resumable per batch with a progress bar (constitution, "Agent workflow"). WI-032 builds the files and records them in the manifest; WI-025 uploads both datasets, so WI-025 now depends on WI-032. Not decided, and WI-032 stops at the first task that needs them: (1) how int8 parameters run on CUDA (the owner's int8 decision does not name the method; `bitsandbytes` is the known CUDA route and PyTorch dynamic quantisation is CPU only), (2) how the int8 output is calibrated (`sentence-transformers` int8 output needs calibration ranges), (3) the text prefix the model expects, and (4) the byte size per vector with its Parquet overhead, which WI-031 measures and marks `not decided` until then. The constitution amendment is needed: "vector store" and "SQLite build and index-builder" stay excluded as running stores and builders of a database for an app, and the published files are allowed; this changes `config.yaml` and the hash-guarded `docs/PRODUCT.md`, and waits for the owner's approval of this ADR.
+- **Consequences (Positive)**: A consumer reads the vectors and indexes without a model or a server; the vectors are only for text with meaning, so the files stay small (`adr-015` design file).
+- **Consequences (Trade-offs)**: A GPU, PyTorch and a model download are needed on the machine that builds the dataset, not in CI; a second dataset repository to keep in step with the first; the retrieval layer (depth caps, ambiguity) stays the consumer's job.
+- **Mitigation**: The embedding dependency is optional; the dataset records the model revision so a consumer can check its query vectors come from the same model; WI-031 measures sizes before WI-032 builds.
+- **Rejected Options**: Option 2 and option 3 make the consumer do work or read less easily; option 4 breaks the constitution's no-server rule.
+- **Traceability**: `FR-025`, `FR-024`, `FR-020`, `FR-018`; WI-031, WI-032, WI-025
+- **External Docs**: N/A

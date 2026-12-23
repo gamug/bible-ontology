@@ -271,10 +271,10 @@ Implement FR-019: WHERE a conversion or validation step is run locally, the repo
 ### WI-025 — CI publishing to Hugging Face
 
 **Parent:** FR-020  
-**Depends on:** WI-020, WI-021, WI-023, WI-026  
+**Depends on:** WI-020, WI-021, WI-023, WI-026, WI-032  
 **Acceptance criteria:** AC-FR020-01
 
-Implement FR-020: WHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository using a token held only in the CI secret store.
+Implement FR-020: WHEN a release is tagged and the whole graph validates against the shapes, continuous integration shall upload the graph content to the Hugging Face dataset repository, and the retrieval dataset of FR-025 to its own repository, using a token held only in the CI secret store.
 
 **Exit criteria:** AC-FR020-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
 
@@ -347,9 +347,9 @@ Implement FR-024: estimate the size of the ontology and triples dataset from the
 ### WI-032 — Retrieval dataset with vectors
 
 **Parent:** FR-025  
-**Depends on:** WI-031, WI-025  
+**Depends on:** WI-031, WI-023  
 **Acceptance criteria:** AC-FR025-01
 
-Implement FR-025: build and publish the selectively vectorised retrieval dataset (dense vectors for AI-written descriptions, topics and ontology terms; full-text and passage-bound indexes for names and canon structure; no vectors for claims or sources) beside the ontology and triples dataset. It needs the owner's decisions first, and the design file must first become an Accepted ADR in `adr.md` under a number that does not clash with the existing `adr-015` (embedding model and dimension, the dataset repository, and the scope change it makes to the constitution, which now says the repository holds no vector store); the upload needs the owner's explicit approval.
+Implement FR-025: build the selectively vectorised retrieval dataset (dense vectors for AI-written descriptions, topics and ontology terms; full-text and passage-bound indexes for names and canon structure; no vectors for claims or sources) beside the ontology and triples dataset, and record it in the release manifest; WI-025 uploads it. The design is `adr-035` (Proposed on 2026-12-23): the model `multilingual-e5-base` int8 with 768 dimensions, Parquet vectors, one SQLite index file, the repository `gamug/bible-ontology-retrieval`. WI-032 starts only when `adr-035` is Accepted by the owner, which also covers the constitution change (`config.yaml` and the hash-guarded `docs/PRODUCT.md`); the upload needs the owner's explicit approval.
 
 **Exit criteria:** AC-FR025-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
