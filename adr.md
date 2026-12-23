@@ -990,3 +990,33 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 leaves the single-core run; option 3 needs markers on every test and a second place to run them.
 - **Traceability**: `FR-015`; amends `adr-027`
 - **External Docs**: https://pytest-xdist.readthedocs.io/en/stable/
+
+### `adr-033`: Short review rounds: a bounded number of mutation checks, a fresh Reviewer per pull request
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-23
+- **Approved by**: gamug
+- **Approved on**: 2026-12-23
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `adr-031` requires at least two commented review rounds per pull request and says the Reviewer runs mutation checks, with no limit. Review rounds took 8 to 13 minutes each, a task needed 20 minutes or more to be approved, and a Reviewer reused across pull requests grew its context to about 190,000 tokens, which slowed every step. The owner asked on 2026-12-23 to apply the change written in `agent-change.md` so the review step is more fluid. The change does not alter how many rounds a pull request needs.
+- **Decision Drivers**:
+  - **Business goal**: shorter review rounds without losing the checks that find real defects
+  - **Technical constraint**: `adr-031` (rounds, roles and tiers stay as they are); a governance change needs an ADR and the owner's approval
+  - **Quality attribute**: every review has a bounded time and a bounded report
+- **Considered Options**:
+  1. Add a rule to the Agent workflow section that bounds the mutation checks and the Reviewer's reading, and starts a new Reviewer session for each pull request
+  2. Leave the rounds open-ended and rely on the coordinator to stop slow reviewers
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-23. The Agent workflow section of the constitution gets a rule: in each review round the Reviewer runs at most five mutation checks aimed at the changed lines (on a copy of the code outside the repository that imports its own source: break the code, confirm a test fails, restore the copy; a surviving mutant becomes a test), with no background process left and the repository's working tree clean. For each mutant it runs only the tests that cover the changed code and runs the full suite at most once per round. It reads the pull request's diff, aims to finish in a few minutes, runs no probe script beyond a one-line reproduction, and reports in about 200 words (blockers, nits, what was checked). Each pull request gets a new Reviewer session; later rounds of the same pull request may reuse it. The coordinator puts these limits in every review prompt and stops only the processes its own session started. The number of rounds, the tiers and the roles of `adr-031` are unchanged. Constitution version 1.1.2.
+- **Consequences (Positive)**: Shorter and more predictable rounds; a small context for each Reviewer; a report that fits in one screen.
+- **Consequences (Trade-offs)**: At most five mutants can miss a weak test that a longer run would find; a new session per pull request re-reads what the diff does not show.
+- **Mitigation**: The five mutants aim at the changed lines, a surviving mutant becomes a test, the full suite runs once per round, and round 2 and later run on the medium tier.
+- **Rejected Options**: Option 2 keeps the 8 to 13 minute rounds.
+- **Traceability**: `FR-001`; amends `adr-031`
+- **External Docs**: N/A
