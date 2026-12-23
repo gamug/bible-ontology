@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from nave_text import document, lines
+from output_bytes import folder_bytes
 from rdflib import Graph
 
 from bible_ontology.convert import CONVERTERS, main
@@ -101,9 +102,9 @@ class ConvertTest(unittest.TestCase):
     def test_the_same_file_gives_the_same_bytes(self):
         text = entries(("NEBO", "-A mountain DEU 34:1"))
         self.run_command(text)
-        first = {p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        first = folder_bytes(self.out)
         self.run_command(text)
-        self.assertEqual({p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}, first)
+        self.assertEqual(folder_bytes(self.out), first)
 
 
 if __name__ == "__main__":

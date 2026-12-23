@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from geo_text import ancient, modern, resolution, sources
+from output_bytes import folder_bytes
 from rdflib import Graph
 from tipnr_text import document, place
 
@@ -120,9 +121,9 @@ class ConvertTest(unittest.TestCase):
     def test_the_same_files_give_the_same_bytes(self):
         place_text = ancient("a1", (500, [resolution()]), tipnr="Oreb@Gen.1.1")
         self.run_command(place_text)
-        first = {p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        first = folder_bytes(self.out)
         self.run_command(place_text)
-        self.assertEqual({p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}, first)
+        self.assertEqual(folder_bytes(self.out), first)
 
 
 if __name__ == "__main__":

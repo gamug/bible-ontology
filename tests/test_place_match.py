@@ -8,6 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from geo_text import ancient, modern, sources
+from output_bytes import folder_bytes
 from rdflib import RDF, Graph, URIRef
 from tipnr_text import document, place, row
 
@@ -180,9 +181,9 @@ class PlaceMatchTest(unittest.TestCase):
 
     def test_a_rerun_and_more_workers_give_the_same_bytes(self):
         self.run_command()
-        first = {p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        first = folder_bytes(self.out)
         self.run_command(jobs="2")
-        self.assertEqual({p.name: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}, first)
+        self.assertEqual(folder_bytes(self.out), first)
 
     def test_the_order_of_the_input_does_not_change_the_output(self):
         self.run_command()

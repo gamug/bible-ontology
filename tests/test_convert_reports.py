@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from output_bytes import folder_bytes
 from tvtms_text import FOUR, document, row, section
 
 from bible_ontology.convert import main
@@ -40,6 +41,14 @@ class ReportsTest(unittest.TestCase):
         self.assertEqual(self.run_command("--reports", str(reports)), 0)
         self.assertEqual(copy.read_bytes(), first)
         self.assertIn(b"TVTMS cells read", first)
+
+    def test_two_runs_give_the_same_bytes(self):
+        self.assertEqual(self.run_command(), 0)
+        first = folder_bytes(self.root / "out")
+        self.assertIn("tvtms.report.tsv", first)
+        self.assertTrue(any(name.endswith(".ttl") for name in first))
+        self.assertEqual(self.run_command(), 0)
+        self.assertEqual(folder_bytes(self.root / "out"), first)
 
     def test_without_the_option_nothing_is_copied(self):
         self.assertEqual(self.run_command(), 0)
