@@ -33,7 +33,7 @@ Conventions: prefix `bo:` is `https://gamug.github.io/bible-ontology/ns#` (adr-0
 | `OtherName` | none | Any other TIPNR proper noun, including records flagged `excluded` | adr-011 |
 | `NameForm` | none | One original-language form of a name with its occurrences | adr-011 |
 | `Location` | none | One coordinate candidate for a place, with confidence and source | adr-011 |
-| `AiDescription` | none | An AI-written TIPNR description, in its own shard | adr-013 |
+| `AiDescription` | none | An AI-written TIPNR description (`@Briefest`, `@Brief`, `@Short`, `@Article`), one node per record and field, in its own `description` shard of the `tipnr` source | adr-013 |
 | `Topic` | none | One Nave's line (heading or subtopic) | adr-011 |
 | `SearchTopic` | none | An OpenBible search topic, labelled "what people search for" | adr-011 |
 
@@ -58,7 +58,7 @@ No disjointness is declared between `Person`, `Group` and `Place`, because ten T
 | `hasForm` | `Person`, `Group`, `Place`, `OtherName` | `NameForm` | `formOf` | One name form, modelled once |
 | `occursIn` | `NameForm` | `Passage` | none | Occurrence of a form; carries no repeated form text |
 | `hasLocation` | `Place` | `Location` | none | Several allowed; no precedence asserted |
-| `describes` | `AiDescription` | entity | none | The only link from an AI description to the graph |
+| `describes` | `AiDescription` | entity | none | The only link from an AI description to the graph; no arc, shape or other class refers to a description, so deleting the `description` shard changes no other shard |
 | `parentTopic` | `Topic` | `Topic` | `hasSubtopic` | Nave's nesting, depth measured |
 | `seeAlso` | `Topic` | `Topic` | none | Nave's cross-reference; unresolved targets carry the raw text instead |
 | `topicPassage` | `Topic` | `Passage` | none | The verses attached to a Nave's line |
@@ -106,7 +106,7 @@ Single-valued properties are declared `owl:FunctionalProperty` (in `passage.ttl`
 | `sourceName`, `pinnedVersion`, `licence`, `attribution`, `sourceUrl`, `changeNote` | `Source` | string | Provenance fields every arc inherits through `source` (`FR-006`, adr-014) |
 | `aiGenerated` | `AiDescription`, `NameMatch`, `PlaceMatch` | boolean | Always true |
 | `aiField` | `AiDescription` | string | `Brief`, `Short`, `Article`, or `Briefest` |
-| `aiModel`, `generatedOn` | `AiDescription`, `NameMatch`, `PlaceMatch` | string, date | On a description: stated by the TIPNR header, `unknown` otherwise (adr-013). On a match: the model and date of the suggestion (adr-028, adr-030) |
+| `aiModel`, `generatedOn` | `AiDescription`, `NameMatch`, `PlaceMatch` | string, date | On a description: the model and the date text that the TIPNR header states for `@Brief`, `@Short` and `@Article` (Claude 3 Opus, April 2024), `unknown` for `@Briefest` and anything the header does not state (adr-013). On a match: the model and date of the suggestion (adr-028, adr-030) |
 | `descriptionText` | `AiDescription` | string | The AI-written text, kept apart from all arcs |
 
 ## 5. Annotation properties
