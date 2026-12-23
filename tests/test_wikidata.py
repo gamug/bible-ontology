@@ -277,6 +277,48 @@ class RetryTest(Base):
         with self.assertRaises(w.WikidataError):
             self.entity(Fake(*replies))
 
+    def error_text(self, code):
+        return json.dumps({"error": {"code": code}})
+
+    def test_a_busy_search_backend_is_retried_and_succeeds_on_a_later_try(self):
+        waits = []
+        fake = Fake(
+            self.error_text("cirrussearch-too-busy-error"),
+            search_text(),
+        )
+        self.assertEqual(w.search(NAME, self.folder, transport=fake, sleep=waits.append), ())
+        self.assertEqual((len(fake.urls), waits), (2, [1.0]))
+
+    def test_an_unknown_error_code_that_keeps_failing_is_a_plain_error_not_a_refusal(self):
+        fake = Fake(*[self.error_text("never-seen-before")] * 3)
+        with self.assertRaises(w.WikidataError) as caught:
+            self.entity(fake)
+        self.assertNotIsInstance(caught.exception, w.WikidataRefused)
+        self.assertEqual(len(fake.urls), 3)
+
+    def test_the_permanent_codes_refuse_at_once_with_one_call(self):
+        for code in sorted(w.PERMANENT):
+            with self.subTest(code=code):
+                fake = Fake(self.error_text(code), self.error_text(code))
+                with self.assertRaises(w.WikidataRefused):
+                    self.entity(fake)
+                self.assertEqual(len(fake.urls), 1)
+
+    def test_an_error_value_that_is_not_an_object_is_retried_and_ends_as_a_plain_error(self):
+        for value in ("text", []):
+            with self.subTest(value=value):
+                fake = Fake(*[json.dumps({"error": value})] * 3)
+                with self.assertRaises(w.WikidataError) as caught:
+                    self.entity(fake)
+                self.assertNotIsInstance(caught.exception, w.WikidataRefused)
+                self.assertEqual(len(fake.urls), 3)
+
+    def test_the_permanent_codes_are_the_invalid_request_ones(self):
+        self.assertEqual(
+            w.PERMANENT,
+            {"invalid-id", "no-such-entity", "badvalue", "param-missing", "unknown_action", "badid", "missingparam"},
+        )
+
     def http_error(self, code, retry_after=None):
         headers = Message()
         if retry_after is not None:
