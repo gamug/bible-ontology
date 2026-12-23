@@ -6,6 +6,6 @@ Task register for the hierarchy `FR-001 > WI > Task` defined in [`PLAN.md`](./PL
 
 Every Work Item and task carries a checkbox: `[ ]` is open and `[x]` means done. A Work Item is checked only when every task under it is checked, in the same change as its last task. Work Items added here carry the same boxes and follow the same rule.
 
-Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-020 and WI-027 are complete and recorded there; their task text stays in the git history.
+Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-020, WI-027 and WI-028 are complete and recorded there; their task text stays in the git history.
 
 WI-021 to WI-026 have no tasks yet.

@@ -493,7 +493,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-011 contains WI-016.
 - FR-012 contains WI-017.
 - FR-013 contains WI-018.
-- FR-014 contains WI-019.
+- FR-014 contains WI-019 and WI-028.
 - FR-015 contains WI-020.
 - FR-016 contains WI-021.
 - FR-017 contains WI-022.
