@@ -26,7 +26,7 @@ This Work Item asks DeepSeek about the geocoded places with several same-name ca
 
 ### TASK-104 — The place question and the resumable run
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-030
 - **Depends on:** TASK-103
 - **Acceptance criteria:** AC-FR023-01

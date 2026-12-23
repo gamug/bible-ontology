@@ -32,12 +32,17 @@ CACHE = Path("build/wikidata")
 RETRIES = 3
 SEARCH_LIMIT = 5
 MAX_WAIT = 30.0
+TRANSIENT = frozenset({"maxlag", "ratelimited", "readonly", "internal_api_error_DBConnectionError"})
 
 Transport = Callable[[str], str]
 
 
 class WikidataError(RuntimeError):
     """A lookup failed; the message names the identifier or the place name."""
+
+
+class WikidataRefused(WikidataError):
+    """Wikidata refused the call (a 4xx reply other than 429) or has no such entity: retrying will not help."""
 
 
 @dataclass(frozen=True)
@@ -94,7 +99,11 @@ def _get(url: str, what: str, folder: Path, transport: Transport, sleep: Callabl
             if not isinstance(data, dict):
                 raise TypeError("the reply is not a JSON object")
             if "error" in data:
-                raise ValueError(f"the API answered with an error ({data['error'].get('code', '')})")
+                error = data["error"]
+                code = str(error.get("code", "")) if isinstance(error, dict) else ""
+                if code not in TRANSIENT:  # an invalid id, a missing entity: asking again gives the same answer
+                    raise WikidataRefused(f"{what}: the API refused the call ({code}); it is not retried")
+                raise ValueError(f"the API answered with an error ({code})")
         except (
             urllib.error.URLError,
             http.client.HTTPException,
@@ -106,7 +115,7 @@ def _get(url: str, what: str, folder: Path, transport: Transport, sleep: Callabl
         ) as error:
             last = str(error)
             if isinstance(error, urllib.error.HTTPError) and 400 <= error.code < 500 and error.code != 429:
-                raise WikidataError(f"{what}: the call was refused ({last}); it is not retried") from error
+                raise WikidataRefused(f"{what}: the call was refused ({last}); it is not retried") from error
             if attempt + 1 < RETRIES:
                 sleep(_wait(error, attempt))
             continue
@@ -163,7 +172,7 @@ def entity(
     """The English label, description and aliases of one Wikidata identifier."""
     got = _entities([qid], qid, folder, transport, sleep)
     if qid not in got:
-        raise WikidataError(f"{qid}: Wikidata has no such entity")
+        raise WikidataRefused(f"{qid}: Wikidata has no such entity")
     return got[qid]
 
 

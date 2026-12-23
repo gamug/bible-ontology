@@ -49,15 +49,21 @@ def name_of(tag: str) -> str:
     return tag.split("@", 1)[0].strip().casefold()
 
 
-def find_place_matches(
-    geocoding: GeocodingParsed, tipnr: TipnrParsed
-) -> tuple[list[PlaceMatch], list[Item], dict[str, int]]:
-    """The one-candidate matches by place id, the report items, and how many places fell in each group."""
+def unjoined_by_name(geocoding: GeocodingParsed, tipnr: TipnrParsed) -> tuple[set[str], dict[str, list[Record]]]:
+    """The tags that a geocoded place joins by exact tag, and the TIPNR places left apart, by name (`name_of`)."""
     records = {r.tag: r for r in tipnr.records if r.section in PLACE_SECTIONS}
     joined = {tag for tag in geocoding.places.values() if tag in records}
     unjoined: dict[str, list[Record]] = defaultdict(list)
     for tag in sorted(set(records) - joined):
         unjoined[name_of(tag)].append(records[tag])
+    return joined, unjoined
+
+
+def find_place_matches(
+    geocoding: GeocodingParsed, tipnr: TipnrParsed
+) -> tuple[list[PlaceMatch], list[Item], dict[str, int]]:
+    """The one-candidate matches by place id, the report items, and how many places fell in each group."""
+    joined, unjoined = unjoined_by_name(geocoding, tipnr)
 
     matches: list[PlaceMatch] = []
     items: list[Item] = []
