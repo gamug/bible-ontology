@@ -6,31 +6,9 @@ Task register for the hierarchy `FR-001 > WI > Task` defined in [`PLAN.md`](./PL
 
 Every Work Item and task carries a checkbox: `[ ]` is open and `[x]` means done. A Work Item is checked only when every task under it is checked, in the same change as its last task. Work Items added here carry the same boxes and follow the same rule.
 
-Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-020, WI-027, WI-028, WI-029 and WI-030 are complete and recorded there; their task text stays in the git history.
+Finished Work Items are moved to [`CHANGELOG.md`](./CHANGELOG.md) once they are complete and merged, so this file lists only active work. WI-001 to WI-021, WI-027, WI-028, WI-029 and WI-030 are complete and recorded there; their task text stays in the git history.
 
 WI-023 to WI-026 have no tasks yet.
-
-## WI-021 - Deterministic conversion
-
-- [ ] **Done** (checked only when every task below is checked)
-
-This Work Item proves that a rerun of any converter on the same pinned sources, and for the two AI converters the same saved answers, writes byte-identical Turtle. The shard writer, the per-source rerun tests and the report tests already exist (`shards.py`, nine converters); the gaps are `name-match-ai`, a guard over every registered converter, hash-seed and working-directory independence, and a recorded real-data double run. Owner decisions (2026-12-23, question tool): for AI converters the rule holds given the same saved answers; the acceptance includes a local double run on the real pinned inputs.
-
-### TASK-107 - Pin the rerun rule for every converter
-
-- [x] **Done**
-- **Work Item:** WI-021
-- **Depends on:** none
-- **Acceptance criteria:** AC-FR016-01
-- **Action:** Test first: add a rerun test for `name-match-ai` (two runs with the same saved answers, every shard and the report byte-identical), and one generic test that fails when a key of `convert.CONVERTERS` has no rerun case. Add a shared helper that reads the bytes of a whole output folder. If a set or dict order shows up, fix it in the converter.
-
-### TASK-108 - Prove the bytes do not depend on hash seed, folder or platform
-
-- [ ] **Done**
-- **Work Item:** WI-021
-- **Depends on:** TASK-107
-- **Acceptance criteria:** AC-FR016-01
-- **Action:** Test first: run each converter on its fixture in two subprocesses with different `PYTHONHASHSEED` values and from different working folders, and compare all bytes; assert that no shard or report holds `\r` or a platform path separator. Confirm that an Accepted ADR (`adr-009` names byte-identical rerun as a driver) covers the determinism rule, or ask the owner. Run every real converter twice on the pinned inputs on this machine, compare the hashes, record the result, and move WI-021 to `CHANGELOG.md`.
 
 ## WI-022 - AI-labelled TIPNR descriptions
 
