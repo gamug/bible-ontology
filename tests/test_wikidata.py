@@ -1,9 +1,12 @@
 """TASK-103: the Wikidata lookup sends only an identifier or a name, saves each reply and retries (adr-030)."""
 
+import http.client
+import io
 import json
 import tempfile
 import unittest
 import urllib.error
+from email.message import Message
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -118,10 +121,48 @@ class SearchTest(Base):
         self.assertEqual(self.search(fake), ())
         self.assertEqual(len(fake.urls), 1)
 
-    def test_the_name_is_url_encoded(self):
-        fake = Fake(search_text())
-        self.search(fake, "Bet & Name")
-        self.assertEqual(parse_qs(urlparse(fake.urls[0]).query)["search"], ["Bet & Name"])
+    def test_the_name_is_url_encoded_and_round_trips(self):
+        for name in ("Bet & Name", "A|B", "Be\u00ebr-\u0160eba", "two words", "a=b&c=d|e"):
+            with self.subTest(name=name):
+                fake = Fake(search_text())
+                w.search(name, self.folder / "enc", transport=fake, sleep=lambda _: None)
+                url = fake.urls[0]
+                self.assertEqual(parse_qs(urlparse(url).query)["search"], [name])
+                self.assertEqual(url.count("search="), 1)
+                self.assertTrue(url.isascii())
+
+    def test_the_order_is_the_order_wikidata_returned(self):
+        fake = Fake(
+            search_text("Q30", "Q4", "Q200"),
+            entities_text(entity_reply("Q4", "d"), entity_reply("Q200", "c"), entity_reply("Q30", "b")),
+        )
+        self.assertEqual([e.id for e in self.search(fake)], ["Q30", "Q4", "Q200"])
+
+    def test_a_blank_name_returns_nothing_and_calls_nothing(self):
+        for name in ("", "   ", "\t\n"):
+            fake = Fake()
+            self.assertEqual(self.search(fake, name), ())
+            self.assertEqual(fake.urls, [])
+
+
+class RedirectTest(Base):
+    def reply(self):
+        target = entity_reply("Q9999993", "Merged", "target item", ("Old",))
+        return json.dumps(
+            {
+                "entities": {"Q9999993": target},
+                "redirects": {"from": "Q9999992", "to": "Q9999993"},
+                "success": 1,
+            }
+        )
+
+    def test_a_merged_item_resolves_to_its_target(self):
+        got = self.entity(Fake(self.reply()), "Q9999992")
+        self.assertEqual(got, w.Entity("Q9999993", "Merged", "target item", ("Old",)))
+
+    def test_a_merged_item_in_a_search_is_found_once(self):
+        fake = Fake(search_text("Q9999992", "Q9999993"), self.reply())
+        self.assertEqual([e.id for e in self.search(fake)], ["Q9999993"])
 
 
 class PrivacyTest(Base):
@@ -169,6 +210,44 @@ class SavedTest(Base):
         self.assertEqual(list(self.folder.glob("*.json")), [])
 
 
+class AtomicSaveTest(Base):
+    def test_no_temporary_file_is_left(self):
+        self.entity(Fake(entities_text(entity_reply(QID, "Hollow"))))
+        self.assertEqual([p.name for p in self.folder.iterdir() if p.suffix != ".json"], [])
+
+    def test_a_failed_write_leaves_no_saved_file(self):
+        from unittest import mock
+
+        with mock.patch("os.replace", side_effect=OSError("disk")), self.assertRaises(OSError):
+            self.entity(Fake(entities_text(entity_reply(QID, "Hollow"))))
+        self.assertEqual(list(self.folder.glob("*.json")), [])
+
+    def test_a_truncated_saved_file_is_fetched_again(self):
+        text = entities_text(entity_reply(QID, "Hollow"))
+        self.entity(Fake(text))
+        (path,) = self.folder.glob("*.json")
+        path.write_text(text[: len(text) // 2], encoding="utf-8")
+        fake = Fake(text)
+        self.assertEqual(self.entity(fake).label, "Hollow")
+        self.assertEqual(len(fake.urls), 1)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), json.loads(text))
+
+    def test_a_saved_file_holding_an_error_is_fetched_again(self):
+        self.entity(Fake(entities_text(entity_reply(QID, "Hollow"))))
+        (path,) = self.folder.glob("*.json")
+        path.write_text(json.dumps({"error": {"code": "x"}}), encoding="utf-8")
+        fake = Fake(entities_text(entity_reply(QID, "Fresh")))
+        self.assertEqual(self.entity(fake).label, "Fresh")
+        self.assertEqual(len(fake.urls), 1)
+
+    def test_a_saved_file_that_is_not_an_object_is_fetched_again(self):
+        self.entity(Fake(entities_text(entity_reply(QID, "Hollow"))))
+        (path,) = self.folder.glob("*.json")
+        path.write_text("[]", encoding="utf-8")
+        fake = Fake(entities_text(entity_reply(QID, "Fresh")))
+        self.assertEqual(self.entity(fake).label, "Fresh")
+
+
 class RetryTest(Base):
     def test_a_failed_call_is_retried_then_succeeds(self):
         fake = Fake(urllib.error.URLError("down"), TimeoutError("slow"), entities_text(entity_reply(QID, "Hollow")))
@@ -189,6 +268,45 @@ class RetryTest(Base):
         replies = [json.dumps({"error": {"code": "badid"}}), "<html>oops</html>", "[]"]
         with self.assertRaises(w.WikidataError):
             self.entity(Fake(*replies))
+
+    def http_error(self, code, retry_after=None):
+        headers = Message()
+        if retry_after is not None:
+            headers["Retry-After"] = retry_after
+        return urllib.error.HTTPError("https://example.invalid/", code, "x", headers, io.BytesIO(b""))
+
+    def test_a_429_waits_as_long_as_retry_after_says(self):
+        waits = []
+        fake = Fake(self.http_error(429, "3"), entities_text(entity_reply(QID, "Hollow")))
+        got = w.entity(QID, self.folder, transport=fake, sleep=waits.append)
+        self.assertEqual((got.label, waits), ("Hollow", [3.0]))
+
+    def test_the_retry_after_wait_is_capped(self):
+        waits = []
+        fake = Fake(self.http_error(503, "9999"), entities_text(entity_reply(QID, "Hollow")))
+        w.entity(QID, self.folder, transport=fake, sleep=waits.append)
+        self.assertEqual(waits, [30.0])
+
+    def test_a_non_numeric_retry_after_falls_back_to_the_default_wait(self):
+        waits = []
+        fake = Fake(self.http_error(503, "Wed, 21 Oct 2026 07:28:00 GMT"), entities_text(entity_reply(QID, "Hollow")))
+        w.entity(QID, self.folder, transport=fake, sleep=waits.append)
+        self.assertEqual(waits, [1.0])
+
+    def test_a_404_is_not_retried(self):
+        fake = Fake(self.http_error(404))
+        with self.assertRaisesRegex(w.WikidataError, QID):
+            self.entity(fake)
+        self.assertEqual(len(fake.urls), 1)
+
+    def test_a_500_is_retried(self):
+        fake = Fake(self.http_error(500), entities_text(entity_reply(QID, "Hollow")))
+        self.assertEqual(self.entity(fake).label, "Hollow")
+
+    def test_an_incomplete_read_is_retried(self):
+        fake = Fake(http.client.IncompleteRead(b"ab"), entities_text(entity_reply(QID, "Hollow")))
+        self.assertEqual(self.entity(fake).label, "Hollow")
+        self.assertEqual(len(fake.urls), 2)
 
     def test_the_wait_grows_between_tries(self):
         waits = []

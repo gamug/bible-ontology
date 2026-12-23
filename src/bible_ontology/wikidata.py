@@ -3,12 +3,20 @@
 Only the stdlib is used and no key is needed. A call sends the Wikidata identifier or the place name in the query
 string and a generic client name, nothing else. Every reply is saved as raw JSON, so a rerun makes no call.
 
+The client name is deliberately generic (the owner's privacy rule: no contact detail, no repository owner). Wikidata
+asks clients to identify themselves with contact information, so a generic name can be throttled or blocked (HTTP 429
+or 403). A 429 or 5xx reply is retried and a numeric `Retry-After` header is honoured (capped at 30 s); any other 4xx
+fails at once. The run is resumable, so a blocked run is simply started again later. A merged item is resolved to its
+target: the returned `Entity.id` is the target identifier.
+
 Calls per request: `entity` makes one (`wbgetentities`); `search` makes two (`wbsearchentities`, then one batched
 `wbgetentities` for up to 5 ids) and only one when nothing is found.
 """
 
 import hashlib
+import http.client
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -22,6 +30,7 @@ USER_AGENT = "bible-ontology-script/1.0"
 CACHE = Path("build/wikidata")
 RETRIES = 3
 SEARCH_LIMIT = 5
+MAX_WAIT = 30.0
 
 Transport = Callable[[str], str]
 
@@ -58,6 +67,16 @@ def _saved(path: Path) -> dict | None:
     return data if isinstance(data, dict) and "error" not in data else None
 
 
+def _wait(error: Exception, attempt: int) -> float:
+    """The pause before the next try: a numeric Retry-After (capped) of an HTTP error, else 1 s then 2 s."""
+    if isinstance(error, urllib.error.HTTPError):
+        try:
+            return min(max(float(error.headers.get("Retry-After", "")), 0.0), MAX_WAIT)
+        except (TypeError, ValueError):
+            pass
+    return 2.0**attempt
+
+
 def _get(url: str, what: str, folder: Path, transport: Transport, sleep: Callable[[float], None]) -> dict:
     path = saved_path(folder, url)
     data = _saved(path)
@@ -72,13 +91,25 @@ def _get(url: str, what: str, folder: Path, transport: Transport, sleep: Callabl
                 raise TypeError("the reply is not a JSON object")
             if "error" in data:
                 raise ValueError(f"the API answered with an error ({data['error'].get('code', '')})")
-        except (urllib.error.URLError, TimeoutError, ValueError, TypeError, OSError, AttributeError) as error:
+        except (
+            urllib.error.URLError,
+            http.client.HTTPException,
+            TimeoutError,
+            ValueError,
+            TypeError,
+            OSError,
+            AttributeError,
+        ) as error:
             last = str(error)
+            if isinstance(error, urllib.error.HTTPError) and 400 <= error.code < 500 and error.code != 429:
+                raise WikidataError(f"{what}: the call was refused ({last}); it is not retried") from error
             if attempt + 1 < RETRIES:
-                sleep(2.0**attempt)
+                sleep(_wait(error, attempt))
             continue
         folder.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8", newline="\n")
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(temporary, path)
         return data
     raise WikidataError(f"{what}: the call failed {RETRIES} times ({last}); run it again to resume")
 
@@ -104,11 +135,18 @@ def _parse(qid: str, body: dict) -> Entity:
 def _entities(
     ids: list[str], what: str, folder: Path, transport: Transport, sleep: Callable[[float], None]
 ) -> dict[str, Entity]:
+    """The entities by requested id; a merged item is found under its target id."""
     data = _get(_entities_url("|".join(ids)), what, folder, transport, sleep)
     found = data.get("entities", {})
-    return {
-        qid: _parse(qid, found[qid]) for qid in ids if isinstance(found.get(qid), dict) and "missing" not in found[qid]
-    }
+    redirects = data.get("redirects", {})
+    pairs = redirects if isinstance(redirects, list) else [redirects]
+    target = {r["from"]: r["to"] for r in pairs if isinstance(r, dict) and "from" in r and "to" in r}
+    got = {}
+    for qid in ids:
+        real = target.get(qid, qid)
+        if isinstance(found.get(real), dict) and "missing" not in found[real]:
+            got[qid] = _parse(real, found[real])
+    return got
 
 
 def entity(
@@ -128,8 +166,14 @@ def search(
     url = _url(
         action="wbsearchentities", search=name, language="en", type="item", limit=str(SEARCH_LIMIT), format="json"
     )
+    if not name.strip():
+        return ()
     ids = [hit["id"] for hit in _get(url, name, folder, transport, sleep).get("search", []) if hit.get("id")]
     if not ids:
         return ()
     got = _entities(ids[:SEARCH_LIMIT], name, folder, transport, sleep)
-    return tuple(got[i] for i in ids[:SEARCH_LIMIT] if i in got)
+    unique = {}
+    for i in ids[:SEARCH_LIMIT]:
+        if i in got:
+            unique.setdefault(got[i].id, got[i])
+    return tuple(unique.values())
