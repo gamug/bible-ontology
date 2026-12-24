@@ -13,6 +13,7 @@ table entry and whether it is in the evidence. The question text and the verse t
 """
 
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
@@ -39,6 +40,25 @@ ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "REPLAY"  # the fence token of the evidence text; only the size of the text is kept
 
 
+def topics_in_facts(evidence, items) -> list[dict]:
+    """For each word with a `#` of a `text` item (a graph topic id), whether it is in the fact lines of the evidence.
+
+    Only the fact lines (`[F..]`) count: they are what the model sees of the graph. The report holds the id, no text.
+    """
+    facts = "\n".join(line for line in evidence.text.splitlines() if line.startswith("[F"))
+    return [
+        {
+            "item": item.describe(),
+            "id": word,
+            "in_facts": re.search(rf"(?<![\w#]){re.escape(word)}(?!\w)", facts) is not None,
+        }
+        for item in items
+        if item.kind == "text"
+        for word in item.values
+        if "#" in word
+    ]
+
+
 def question_row(number: int, gathered, evidence, books, table) -> dict:
     """One report row: counts, size and, per read or any_read item, whether it is in the evidence. No text.
 
@@ -62,6 +82,7 @@ def question_row(number: int, gathered, evidence, books, table) -> dict:
         "read_calls": dict(gathered.counts).get("read_verses", 0),
         "notes": len(gathered.notes),
         "items": items,
+        "topics": topics_in_facts(evidence, table[number]),
     }
 
 
@@ -71,10 +92,12 @@ def format_table(rows: list[dict]) -> str:
         met = sum(item["in_evidence"] for item in row["items"])
         missing = "; ".join(item["item"].removeprefix("read ") for item in row["items"] if not item["in_evidence"])
         first = sum(item["in_round_one"] for item in row["items"])
-        lines.append(
+        line = (
             f"Q{row['question_number']:02d}  {row['verses']:6d}  {row['facts']:5d}  {row['evidence_chars']:6d}  "
             f"reach {met}/{len(row['items'])}  r1 {first}/{len(row['items'])}  {missing or '-'}"
         )
+        lost = "; ".join(f"topic {t['id']} not in the facts" for t in row.get("topics", ()) if not t["in_facts"])
+        lines.append(f"{line}  {lost}" if lost else line)
     return "\n".join(lines)
 
 

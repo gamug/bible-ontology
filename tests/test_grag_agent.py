@@ -218,6 +218,35 @@ def test_default_books_read_the_common_spanish_abbreviations(bible):
     assert [first // 1_000_000 for first, _ in parse_references(text, books)] == [1, 13, 42, 58, 65, 12, 43, 44, 2]
 
 
+def test_a_book_number_is_not_stolen_by_the_word_before_it(bible):
+    books = default_books(bible)
+    john = [(62_005_016, 62_005_016)]
+    for text in ("de 1JN 5:16", "(1JN 5:16)", "Evidencia: 1JN 5:16", "y 1JN 5:16"):
+        assert parse_references(text, books) == john, text
+    assert parse_references("y 2CO 6:16", books) == [(47_006_016, 47_006_016)]
+    assert parse_references("la 3JN 4", books) == [(64_004_001, 64_004_999)]
+    assert parse_references("1 Juan 3:1", BOOKS) == [(62_003_001, 62_003_001)]
+    assert parse_references("Gn 5:23", books) == [(1_005_023, 1_005_023)]
+    assert parse_references("Gen 1-3", books) == [(1_001_001, 1_003_999)]
+    assert parse_references("EXO 3:10-15", books) == [(2_003_010, 2_003_015)]
+
+
+def test_a_number_with_a_thousands_separator_is_not_a_chapter(bible):
+    books = {**default_books(bible), "numeros": 4, "sellados": 66}
+    for text in ("el número 144.000", "los 144.000 sellados", "2.300 tardes", "número 1,000 veces", "Gn 2.300 tardes"):
+        assert parse_references(text, books) == [], text
+    assert parse_references("Gn 5:23.", books) == [(1_005_023, 1_005_023)]
+    assert parse_references("EXO 2:1-5, EXO 2:9-10", books) == [(2_002_001, 2_002_005), (2_002_009, 2_002_010)]
+    assert parse_references("véase Éx 3. Luego", books) == [(2_003_001, 2_003_999)]
+    # a comma or a dot before one or two digits is a verse or a sentence, not a thousands separator
+    assert parse_references("Gn 1,2", books) == [(1_001_001, 1_001_999)]
+    assert parse_references("Gn 5.23", books) == [(1_005_001, 1_005_999)]
+    # "Mt 5ss" (and the following) keeps its chapter; only letters followed by a number are a book ("de 1JN 5:16")
+    assert parse_references("Gn 5ss y más", books) == [(1_005_001, 1_005_999)]
+    # accepted: "Sal 119,105" (a comma before three digits) reads as a thousands number, so it gives no reference
+    assert parse_references("Gn 1,123", books) == []
+
+
 def test_spanish_abbreviations_do_not_turn_common_words_into_books(bible):
     books = default_books(bible)
     assert parse_references("mi 5 y os 3 y am 2", books) == []

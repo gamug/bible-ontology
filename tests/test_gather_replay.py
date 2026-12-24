@@ -112,3 +112,41 @@ def test_a_rerun_gives_the_same_report(world, queries):
 
 def test_the_default_must_reach_table_is_the_evaluators():
     assert replay.MUST_REACH is ev.MUST_REACH
+
+
+# --- TASK-152: the graph topic ids a `text` item names
+
+
+FACTS = '<<<DATA-REPLAY\n[F1] graph fact | Topic "Types" [TYPES#3] | source Nave\n[V1] GEN 1:1 | reached by: x\nGEN 1:1 NOTE#9 text\nDATA-REPLAY>>>'
+
+
+def test_a_text_item_naming_a_topic_id_is_reported_as_in_the_facts_or_not():
+    from types import SimpleNamespace
+
+    evidence = SimpleNamespace(text=FACTS)
+    table = (ev.text("TYPES#3"), ev.text("TYPES#4"), ev.text("plain words"), ev.text("NOTE#9"))
+    assert replay.topics_in_facts(evidence, table) == [
+        {"item": "the answer names TYPES#3", "id": "TYPES#3", "in_facts": True},
+        {"item": "the answer names TYPES#4", "id": "TYPES#4", "in_facts": False},
+        {"item": "the answer names NOTE#9", "id": "NOTE#9", "in_facts": False},  # a verse line is not a fact
+    ]
+
+
+def test_the_report_and_the_table_carry_the_topic_check(world, queries):
+    table = {**TABLE, 1: (ev.read("GEN 1:1"), ev.text("TYPES#3"))}
+    code, out, err = replayed(world, queries, table=table)
+    assert code == 0, err
+    row = report(world)["questions"][0]
+    assert row["topics"] == [{"item": "the answer names TYPES#3", "id": "TYPES#3", "in_facts": False}]
+    assert report(world)["questions"][1]["topics"] == []
+    assert "topic TYPES#3 not in the facts" in out
+
+
+def test_a_topic_id_is_matched_as_a_whole_word_in_the_facts():
+    from bible_ontology import evaluate_navigator as ev
+
+    class Evidence:
+        text = "[F1] topic TYPES#34 and X#1 here\n[V1] verse with TYPES#3 in text"
+
+    result = replay.topics_in_facts(Evidence(), (ev.text("TYPES#3", "X#1"),))
+    assert [(r["id"], r["in_facts"]) for r in result] == [("TYPES#3", False), ("X#1", True)]
