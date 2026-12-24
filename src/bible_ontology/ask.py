@@ -5,16 +5,19 @@ never printed. The only file written is the SQLite graph index, built on the fir
 """
 
 import argparse
+import json
+import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from bible_ontology import disambiguate
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
-from bible_ontology.bible_text import BibleTextError, load_bible
-from bible_ontology.grag_agent import ChatFn, GragError, answer, make_chats
+from bible_ontology.bible_text import USFM, BibleTextError, load_bible
+from bible_ontology.grag_agent import ChatFn, GragError, answer, default_books, make_chats, parse_references
 from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore, GraphStoreError, build_index
+from bible_ontology.navigator_tools import Session, span_ref
 from bible_ontology.retrieval_rows import DEFAULT_OUT
 from bible_ontology.retrieval_search import Retriever, SearchError
 from bible_ontology.retrieval_vectors import DEFAULT_MODEL_DIR, OnnxEncoder, VectorError
@@ -27,6 +30,64 @@ BUILD_HINT = (
     "build it with bible_ontology.retrieval_rows, then bible_ontology.retrieval_index, "
     "then bible_ontology.retrieval_vectors"
 )
+AGENT_HINT = "the navigator needs the optional group agent: run `uv sync --group agent`"
+NAVIGATOR_WARNING = (
+    "Warning: with --agent navigator the question, the graph facts and the verse text the agent reads are sent to "
+    "DeepSeek over several model turns (adr-038). Do not type anything private."
+)
+LANGUAGES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German", "it": "Italian"}
+
+
+def language_name(code: str) -> str:
+    """The full language name the navigator prompt needs; an unknown code stays as it is."""
+    return LANGUAGES.get(code.strip().lower(), code)
+
+
+def check_citations(answer_text: str, read: Iterable[str], books: dict[str, int] | None = None) -> list[str]:
+    """The references cited in the answer that the ledger of verses read does not cover (once each, in order).
+
+    A range counts only if every verse in it was read; a whole chapter counts if one verse of it was read.
+    """
+    table = books if books is not None else _TABLE
+    read_set = {o for span in parse_references(" ".join(read), table) for o in range(span[0], span[1] + 1)}
+    flagged: list[str] = []
+    for first, last in parse_references(answer_text, table):
+        whole_chapter = last % 1000 == 999
+        covered = (
+            any(first <= o <= last for o in read_set)
+            if whole_chapter
+            else all(o in read_set for o in range(first, last + 1))
+        )
+        if not covered:
+            text = span_ref(first, last)
+            if text not in flagged:
+                flagged.append(text)
+    return flagged
+
+
+def check_trace_path(path: Path) -> str | None:
+    """Why the path cannot take a trace file, or None. An existing non-empty file must already be a trace file."""
+    if path.is_dir():
+        return "it is a folder"
+    if not path.parent.is_dir():
+        return "its parent folder does not exist"
+    try:
+        if path.exists() and path.stat().st_size:
+            with path.open("rb") as handle:
+                first = handle.readline()
+            row = json.loads(first.decode("utf-8"))
+            if not isinstance(row, dict) or "tool" not in row:
+                raise ValueError
+        existed = path.exists()
+        with path.open("a", encoding="utf-8"):
+            pass
+        if not existed:
+            path.unlink()
+    except (ValueError, UnicodeDecodeError):
+        return "the file exists and is not a trace file (its first line is not a JSON row with a tool)"
+    except OSError:
+        return "it cannot be written"
+    return None
 
 
 def _positive(value: str) -> int:
@@ -49,6 +110,101 @@ def _show(chat: ChatFn, out) -> ChatFn:
     return shown
 
 
+_TABLE = {code.lower(): order for order, code in USFM.items()}  # the USFM codes, the default book table
+TRACE_TEXT_CAP = 80  # characters of a string argument kept in the trace
+TRACE_LIST_CAP = 10  # items of a list argument kept in the trace
+
+
+def _scalar(value):
+    if isinstance(value, str):
+        return value if len(value) <= TRACE_TEXT_CAP else value[:TRACE_TEXT_CAP] + "…"
+    return value if value is None or isinstance(value, (bool, int, float)) else _DROP
+
+
+_DROP = object()
+
+
+def _trace_arguments(arguments: dict) -> dict:
+    """The arguments a trace may show: scalars and short lists of scalars, strings cut, so no verse text passes."""
+    kept = {}
+    for name, value in arguments.items():
+        if isinstance(value, (list, tuple)):
+            items = [_scalar(v) for v in value]
+            if len(items) <= TRACE_LIST_CAP and _DROP not in items:
+                kept[name] = items
+        elif (item := _scalar(value)) is not _DROP:
+            kept[name] = item
+    return kept
+
+
+_REFERENCE_ARGUMENT = re.compile(
+    r"(?:[1-3]\s?)?[^\W\d_]+\.?(?:\s[^\W\d_]+\.?){0,2}\s\d{1,3}(?:\s*:\s*\d{1,3})?"
+    r"(?:\s*[-\u2013]\s*(?:\d{1,3}\s*:\s*)?\d{1,3})?"
+)
+FILE_TOKEN_CAP = 12  # characters of a plain token (a name, a kind) kept in the trace file
+
+
+def _file_scalar(value):
+    """A value for the trace file: numbers, booleans, references and short tokens; other text becomes its length."""
+    if isinstance(value, str):
+        reference = len(value) <= 40 and _REFERENCE_ARGUMENT.fullmatch(value) and parse_references(value, _TABLE)
+        if reference or len(value) <= FILE_TOKEN_CAP:
+            return value
+        return f"<{len(value)} chars>"
+    return _scalar(value)
+
+
+def _file_arguments(arguments: dict) -> dict:
+    kept = {}
+    for name, value in arguments.items():
+        if isinstance(value, (list, tuple)):
+            items = [_file_scalar(v) for v in value]
+            if len(items) <= TRACE_LIST_CAP and _DROP not in items:
+                kept[name] = items
+        elif (item := _file_scalar(value)) is not _DROP:
+            kept[name] = item
+    return kept
+
+
+def _trace_lines(session, *, for_file: bool = False) -> list[dict]:
+    """The tool calls of a session as rows: tool, arguments, references, hits and result size; never verse text."""
+    return [
+        {
+            "tool": row["tool"],
+            "arguments": (_file_arguments if for_file else _trace_arguments)(row["arguments"]),
+            **{key: row[key] for key in ("references", "hits", "result_chars")},
+        }
+        for row in session.trace
+    ]
+
+
+def _print_navigator(result, bible_books, out, trace: bool) -> None:
+    session = result.session
+    print(f"\n{result.answer}", file=out)
+    notes = []
+    if result.stop_reason != "answer":
+        notes.append(
+            f"stopped early ({result.stop_reason}): {result.turns} model turns, {session.calls} tool calls, "
+            f"{session.input_tokens} input tokens"
+        )
+    unread = check_citations(result.answer, session.read_references, bible_books)
+    if unread:
+        notes.append("cited without being read: " + ", ".join(unread))
+    notes.append(f"{session.calls} tool calls, {session.verses_read} verses read, {session.input_tokens} input tokens")
+    for note in notes:
+        print(f"Note: {note}", file=out)
+    rows = _trace_lines(session)
+    if trace:
+        print("\nTrace:", file=out)
+        for number, row in enumerate(rows, 1):
+            arguments = json.dumps(row["arguments"], ensure_ascii=False)
+            print(
+                f"  {number}. {row['tool']} {arguments} hits={row['hits']} references={len(row['references'])} "
+                f"result_chars={row['result_chars']}",
+                file=out,
+            )
+
+
 def _print(result, out) -> None:
     print(f"\n{result.text}", file=out)
     print("\nReferences:", file=out)
@@ -65,6 +221,7 @@ def main(
     input_fn: Callable[[str], str] = input,
     out=None,
     make_encoder=None,
+    model=None,
 ) -> int:
     parser = argparse.ArgumentParser(
         prog="bible_ontology.ask", description="Ask questions to the graph and the Bible text (FR-027)."
@@ -80,6 +237,13 @@ def main(
     parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="the folder of the model files")
     parser.add_argument("--show-evidence", action="store_true", help="print the evidence sent to DeepSeek")
     parser.add_argument("--rebuild-index", action="store_true", help="delete the graph index and parse every shard")
+    parser.add_argument(
+        "--agent", choices=("pipeline", "navigator"), default="pipeline",
+        help="pipeline: the fixed stages (default); navigator: the tool-using agent (needs `uv sync --group agent`)",
+    )  # fmt: skip
+    parser.add_argument("--trace", action="store_true", help="navigator: print the tool calls after the answer")
+    parser.add_argument("--trace-file", help="navigator: write the tool calls as JSON lines (never verse text)")
+    parser.add_argument("--language", default="es", help="navigator: the ISO 639-1 code of the answer language")
     parser.add_argument("--no-progress", action="store_true", help="no progress bar while the index is built")
     args = parser.parse_args(argv)
     out = out if out is not None else sys.stdout
@@ -87,6 +251,21 @@ def main(
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(errors="replace")
+    if args.agent == "navigator" and args.trace_file:  # checked first: a wrong path must not cost a build or a key
+        problem = check_trace_path(Path(args.trace_file))
+        if problem:
+            print(f"ask: --trace-file {args.trace_file}: {problem}", file=sys.stderr)
+            return 2
+    navigator_module = None
+    if args.agent == "navigator":  # imported here only: `--agent pipeline` never loads Strands
+        try:
+            from bible_ontology import navigator_strands as navigator_module
+        except ImportError as error:
+            if (error.name or "").split(".")[0] == "strands":
+                print(f"ask: {AGENT_HINT}", file=sys.stderr)
+            else:  # a different import failure inside the navigator: its type only, never the group hint
+                print(f"ask: the navigator could not be loaded ({type(error).__name__})", file=sys.stderr)
+            return 2
     make_encoder = make_encoder or (lambda model_dir, cpu: OnnxEncoder(model_dir, cpu=cpu))
     load_model = retriever is None
     if retriever is None:  # the dataset loads first: a missing one fails fast, before the model
@@ -96,9 +275,13 @@ def main(
             print(f"ask: {error}; {BUILD_HINT}", file=sys.stderr)
             return 2
     features_chat = answer_chat = chat
-    if chat is None:  # the key is checked before the index is built or the Bible file is read
+    key = None
+    if chat is None and not (navigator_module and model is not None):
+        # the key is checked before the index is built or the Bible file is read
         try:
-            features_chat, answer_chat = make_chats(disambiguate.load_key())
+            key = disambiguate.load_key()
+            if not navigator_module:
+                features_chat, answer_chat = make_chats(key)
         except disambiguate.RunError:
             print(f"ask: {disambiguate.KEY_NAME} is not set in the environment or in .env", file=sys.stderr)
             return 1
@@ -132,7 +315,19 @@ def main(
                 return 1
         if args.show_evidence:
             answer_chat = _show(answer_chat, out)
-        print(WARNING, file=out)
+        print(NAVIGATOR_WARNING if navigator_module else WARNING, file=out)
+        navigator = None
+        agent_errors = (navigator_module.NavigatorError,) if navigator_module else ()
+        trace_path = Path(args.trace_file) if args.trace_file else None
+        if navigator_module:
+            navigator = navigator_module.Navigator(
+                lambda: Session(store, bible, retriever),
+                model=model,
+                key=key,
+                language=language_name(args.language),
+            )
+            if trace_path:
+                trace_path.write_text("", encoding="utf-8")
         print(f"Graph index: {index}: {parsed} shards parsed; {len(bible)} verses loaded.", file=out)
         print("Type a question; an empty line or /quit leaves.", file=out)
         while True:
@@ -144,6 +339,14 @@ def main(
             if not question or question == "/quit":
                 return 0
             try:
+                if navigator:
+                    result = navigator.run(question)
+                    _print_navigator(result, default_books(bible), out, args.trace)
+                    if trace_path:
+                        with trace_path.open("a", encoding="utf-8", newline="\n") as handle:
+                            for row in _trace_lines(result.session, for_file=True):
+                                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    continue
                 _print(
                     answer(
                         question, retriever, store, bible, features_chat,
@@ -154,6 +357,8 @@ def main(
             except KeyboardInterrupt:
                 print(file=out)
                 return 0
+            except agent_errors as error:
+                print(f"ask: the agent failed ({error}); ask it again", file=sys.stderr)
             except (GragError, SearchError, VectorError, GraphStoreError) as error:
                 print(f"ask: {error}", file=sys.stderr)
             except (disambiguate.RunError, OSError, ValueError, KeyError) as error:
