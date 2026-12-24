@@ -27,7 +27,7 @@ This Work Item implements `FR-025` (Should Have) as `adr-035` describes: it buil
 
 ### TASK-122 - Build the SQLite name and passage index
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-032
 - **Depends on:** TASK-121
 - **Acceptance criteria:** AC-FR025-01
