@@ -18,6 +18,12 @@ class FakeClient:
 
     def __init__(self, files: dict[str, bytes], token: str = TOKEN, fail_on: str | None = None):
         self.branches = {"staging": dict(files), "main": {}}
+        self.staging_commits = 0
+        self.main_commits = 0
+        self.merged: dict[str, str] = {}  # staging head -> main commit
+        self.merges = 0
+        self.uploads: list[tuple[str, str]] = []
+        self.fail_upload = False
         self._token = token
         self.fail_on = fail_on
         self.downloaded: list[Path] = []
@@ -34,16 +40,30 @@ class FakeClient:
         self.downloaded.append(dest)
 
     def upload(self, branch, path, data):
+        if self.fail_upload:
+            raise OSError(f"network down, token {self._token}")
         self.branches[branch][path] = data
+        self.uploads.append((branch, path))
+        self._bump(branch)
+
+    def _bump(self, branch):
+        if branch == "main":
+            self.main_commits += 1
+        else:
+            self.staging_commits += 1
 
     def merge(self, source, target):
+        self.merges += 1
+        head = self.commit_id(source)
         self.branches[target].update(self.branches[source])
+        self._bump(target)
+        self.merged[head] = self.commit_id(target)
 
     def commit_id(self, branch):
-        return f"commit-{branch}"
+        return f"{branch}-{self.main_commits if branch == 'main' else self.staging_commits}"
 
     def merge_commit_of(self, staging_commit):
-        return f"merge-{staging_commit}"
+        return self.merged.get(staging_commit, "")
 
 
 class PublishBase(RetrievalBase):
@@ -211,3 +231,83 @@ class ParquetTest(PublishBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PromoteTest(PublishBase):
+    def promote(self):
+        return publish.promote(self.data, self.graph, self.retr, pins=self.pins)
+
+    def test_happy_path(self):
+        result = self.promote()
+        copy = result["manifest"]
+        self.assertEqual(result["graph_revision"], "main-1")
+        self.assertEqual(result["retrieval_revision"], "main-1")
+        self.assertEqual(copy["datasetRevision"], "main-1")
+        self.assertEqual(copy["retrieval"]["revision"], "main-1")
+        self.assertIsNone(self.data["datasetRevision"])  # the input is not changed
+        self.assertNotIn("revision", self.data["retrieval"])
+        for client in (self.graph, self.retr):
+            self.assertIn("manifest.json", client.branches["main"])
+            self.assertEqual(client.merges, 1)
+        self.assertEqual(self.graph.branches["main"]["manifest.json"], publish._serialise(copy))
+        self.assertEqual(
+            self.graph.branches["main"]["alpha/name-0001.ttl"], self.graph.branches["staging"]["alpha/name-0001.ttl"]
+        )
+        publish.check_release(copy)
+
+    def test_unverified_staging_merges_nothing(self):
+        del self.retr.branches["staging"]["index.sqlite"]
+        with self.assertRaises(publish.PublishError) as caught:
+            self.promote()
+        self.assertIn("index.sqlite", str(caught.exception))
+        self.assertEqual((self.graph.merges, self.retr.merges), (0, 0))
+        self.assertEqual(self.graph.branches["main"], {})
+
+    def test_rerun_after_a_failure_promotes_only_the_second(self):
+        first = self.graph
+        failing = mock.patch.object(self.retr, "merge", side_effect=OSError(f"boom {TOKEN}"))
+        with failing, self.assertRaises(OSError):
+            self.promote()
+        self.assertEqual((first.merges, self.retr.merges), (1, 0))
+        result = self.promote()
+        self.assertEqual((first.merges, self.retr.merges), (1, 1))
+        self.assertEqual(result["graph_revision"], "main-1")  # recovered although the copy sits on top
+        self.assertEqual(first.uploads.count(("main", "manifest.json")), 1)
+
+    def test_rerun_after_the_copy_was_uploaded_recovers_the_revision(self):
+        self.promote()
+        self.assertEqual(self.graph.commit_id("main"), "main-2")
+        self.assertEqual(self.promote()["graph_revision"], "main-1")
+
+    def test_full_rerun_is_a_no_op(self):
+        first = self.promote()
+        uploads = (list(self.graph.uploads), list(self.retr.uploads))
+        second = self.promote()
+        self.assertEqual(first, second)
+        self.assertEqual((self.graph.merges, self.retr.merges), (1, 1))
+        self.assertEqual((self.graph.uploads, self.retr.uploads), uploads)
+
+    def test_a_different_copy_is_replaced(self):
+        self.promote()
+        self.graph.branches["main"]["manifest.json"] = b"old"
+        self.promote()
+        self.assertEqual(self.graph.uploads.count(("main", "manifest.json")), 2)
+        self.assertEqual(self.retr.uploads.count(("main", "manifest.json")), 1)
+
+    def test_release_check_refuses_a_null_revision(self):
+        for bad in (None, "", "  "):
+            with self.subTest(revision=bad):
+                copy = {"datasetRevision": bad, "retrieval": {"revision": "r"}}
+                with self.assertRaises(publish.PublishError):
+                    publish.check_release(copy)
+        with self.assertRaises(publish.PublishError):
+            publish.check_release({"datasetRevision": "abc", "retrieval": {}})
+        publish.check_release({"datasetRevision": "abc"})
+        self.assertTrue(manifest.revision_is_unset(self.data))  # the committed manifest may keep null
+
+    def test_the_token_is_in_no_message(self):
+        self.graph.fail_on = "alpha/name-0001.ttl"
+        with self.assertRaises(publish.PublishError) as caught:
+            self.promote()
+        self.assertNotIn(TOKEN, str(caught.exception))
+        self.assertNotIn(TOKEN, repr(self.graph))
