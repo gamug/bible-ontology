@@ -62,4 +62,4 @@ jobs:
       - name: Install locked dependencies with the group agent
         run: uv sync --locked --group agent
       - name: pytest (scripted-model test of the Strands layer and the import isolation)
-        run: uv run pytest -q tests/test_navigator_strands.py tests/test_navigator_strands_isolation.py
+        run: uv run pytest -q tests/test_navigator_strands.py tests/test_navigator_strands_isolation.py tests/test_ask_navigator_strands.py

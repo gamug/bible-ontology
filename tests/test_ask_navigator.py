@@ -102,86 +102,46 @@ def test_an_unknown_agent_is_refused_by_the_parser(world):
         console(world, [], "--agent", "other")
 
 
-# --- the console with the navigator (a scripted model; needs the group agent)
-
-pytest.importorskip("strands")
-from test_navigator_strands import KEY, ScriptedModel, text, tool_call
-
-VERSE = "verse one"  # the invented verse text of tests/test_ask.py
+LONG = "En el principio creó Dios los cielos y la tierra y la tierra estaba desordenada y vacía y las tinieblas"
 
 
-def navigate(world, script, *extra, lines=("Who is Abraham?",), **model_args):
-    model = ScriptedModel(script, **model_args)
-    code, out, err = console(world, list(lines), "--agent", "navigator", *extra, model=model)
-    return code, out, err, model
+class FakeSession:
+    def __init__(self, arguments):
+        self.trace = [
+            {"tool": "search_text", "arguments": arguments, "references": ["GEN 1:1"], "hits": 2, "result_chars": 9}
+        ]
 
 
-def test_the_navigator_prints_the_answer_the_notes_and_the_counts(world):
-    code, out, err, _ = navigate(world, [tool_call("read_verses", reference="GEN 1:1"), text("Abraham. GEN 1:1")])
-    assert code == 0, err
-    assert "Abraham. GEN 1:1" in out
-    assert out.count("DeepSeek") == 1 and "several model turns" in out
-    assert "Note: 1 tool calls, 1 verses read," in out
-    assert "cited without being read" not in out
-    assert "Trace:" not in out
-    assert out.index("DeepSeek") < out.index("Abraham. GEN 1:1")
+def test_a_long_string_argument_is_cut_to_80_characters_with_an_ellipsis():
+    (row,) = ask._trace_lines(FakeSession({"query": LONG, "limit": 5}))
+    assert row["arguments"]["query"] == LONG[:80] + "…"
+    assert row["arguments"]["limit"] == 5
+    assert LONG[:81] not in json.dumps(row, ensure_ascii=False)
 
 
-def test_an_unread_citation_is_listed_in_the_notes(world):
-    _, out, _, _ = navigate(world, [text("Dice GEN 1:1 y JHN 3:16.")])
-    assert "Note: cited without being read: GEN 1:1, JHN 3:16" in out
+def test_only_scalars_and_short_lists_of_scalars_are_kept_in_the_trace():
+    arguments = {"a": ["x", 1, True, None], "b": {"nested": LONG}, "c": [[LONG]], "d": [LONG] * 3, "e": list(range(30))}
+    (row,) = ask._trace_lines(FakeSession(arguments))
+    kept = row["arguments"]
+    assert kept["a"] == ["x", 1, True, None]
+    assert "b" not in kept and "c" not in kept
+    assert kept["d"] == [LONG[:80] + "…"] * 3
+    assert "e" not in kept
+    assert LONG[:81] not in json.dumps(row, ensure_ascii=False)
 
 
-@pytest.mark.parametrize("reason", ["turns", "tokens"])
-def test_the_stop_reason_is_shown_in_the_notes(world, reason):
-    usage = 100_000 if reason == "tokens" else 10
-    model = ScriptedModel([], repeat=lambda i: tool_call("lookup_name", text=f"n{i}"), usage=usage)
-    code, out, _ = console(world, ["Q?"], "--agent", "navigator", model=model)
-    assert code == 0
-    assert f"Note: stopped early ({reason}):" in out
+def test_a_different_import_error_is_not_reported_as_a_missing_group(world, monkeypatch):
+    monkeypatch.delitem(sys.modules, "bible_ontology.navigator_strands", raising=False)
+    monkeypatch.delattr("bible_ontology.navigator_strands", raising=False)
+    real = builtins.__import__
 
+    def refuse(name, globals=None, locals=None, fromlist=(), level=0):
+        if "navigator_strands" in (name, *(fromlist or ())):
+            raise ImportError("broken inner import", name="some_other_module")
+        return real(name, globals, locals, fromlist, level)
 
-def test_the_trace_is_printed_after_the_answer_without_verse_text(world):
-    _, out, _, _ = navigate(world, [tool_call("read_verses", reference="GEN 1:1"), text("Fin GEN 1:1")], "--trace")
-    trace = out.split("Trace:")[1]
-    assert out.index("Fin GEN 1:1") < out.index("Trace:")
-    assert "read_verses" in trace and "GEN 1:1" in trace and "result_chars=" in trace and "hits=" in trace
-    assert VERSE not in out
-    assert KEY not in out
-
-
-def test_the_trace_file_holds_json_lines_without_verse_text_or_key(world):
-    path = world / "trace.jsonl"
-    _, out, _err, _ = navigate(
-        world,
-        [tool_call("read_verses", reference="GEN 1:1"), text("Fin")],
-        "--trace-file", str(path),
-    )  # fmt: skip
-    raw = path.read_bytes().decode("utf-8")
-    rows = [json.loads(line) for line in raw.splitlines()]
-    assert rows[0]["tool"] == "read_verses" and rows[0]["references"] == ["GEN 1:1"]
-    assert set(rows[0]) == {"tool", "arguments", "references", "hits", "result_chars"}
-    assert VERSE not in raw and KEY not in raw
-    assert "Trace:" not in out
-
-
-def test_a_second_question_appends_to_the_trace_file(world):
-    path = world / "trace.jsonl"
-    navigate(
-        world,
-        [tool_call("read_verses", reference="GEN 1:1"), text("a"), tool_call("read_verses", reference="GEN 1:1"), text("b")],
-        "--trace-file", str(path), lines=("one", "two"),
-    )  # fmt: skip
-    assert len(path.read_text(encoding="utf-8").splitlines()) >= 1
-
-
-def test_the_language_name_reaches_the_question_prompt(world):
-    _, _, _, model = navigate(world, [text("ok")], "--language", "en")
-    assert "Answer language: English." in json.dumps(model.requests[0])
-
-
-def test_a_navigator_failure_prints_the_type_only(world):
-    _, out, err, _ = navigate(world, [], error=ValueError(f"secret {KEY} verse one"))
-    assert "ValueError" in err
-    assert KEY not in out + err and VERSE not in out + err
-    assert "Traceback" not in err
+    monkeypatch.setattr(builtins, "__import__", refuse)
+    code, out, err = console(world, ["Who?"], "--agent", "navigator")
+    assert code == 2
+    assert "ImportError" in err and "uv sync --group agent" not in err
+    assert "Traceback" not in err and out == ""

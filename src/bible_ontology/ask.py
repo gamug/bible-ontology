@@ -84,10 +84,41 @@ def _show(chat: ChatFn, out) -> ChatFn:
     return shown
 
 
+TRACE_TEXT_CAP = 80  # characters of a string argument kept in the trace
+TRACE_LIST_CAP = 10  # items of a list argument kept in the trace
+
+
+def _scalar(value):
+    if isinstance(value, str):
+        return value if len(value) <= TRACE_TEXT_CAP else value[:TRACE_TEXT_CAP] + "…"
+    return value if value is None or isinstance(value, (bool, int, float)) else _DROP
+
+
+_DROP = object()
+
+
+def _trace_arguments(arguments: dict) -> dict:
+    """The arguments a trace may show: scalars and short lists of scalars, strings cut, so no verse text passes."""
+    kept = {}
+    for name, value in arguments.items():
+        if isinstance(value, (list, tuple)):
+            items = [_scalar(v) for v in value]
+            if len(items) <= TRACE_LIST_CAP and _DROP not in items:
+                kept[name] = items
+        elif (item := _scalar(value)) is not _DROP:
+            kept[name] = item
+    return kept
+
+
 def _trace_lines(session) -> list[dict]:
     """The tool calls of a session as rows: tool, arguments, references, hits and result size; never verse text."""
     return [
-        {key: row[key] for key in ("tool", "arguments", "references", "hits", "result_chars")} for row in session.trace
+        {
+            "tool": row["tool"],
+            "arguments": _trace_arguments(row["arguments"]),
+            **{key: row[key] for key in ("references", "hits", "result_chars")},
+        }
+        for row in session.trace
     ]
 
 
@@ -169,8 +200,11 @@ def main(
     if args.agent == "navigator":  # imported here only: `--agent pipeline` never loads Strands
         try:
             from bible_ontology import navigator_strands as navigator_module
-        except ImportError:
-            print(f"ask: {AGENT_HINT}", file=sys.stderr)
+        except ImportError as error:
+            if (error.name or "").split(".")[0] == "strands":
+                print(f"ask: {AGENT_HINT}", file=sys.stderr)
+            else:  # a different import failure inside the navigator: its type only, never the group hint
+                print(f"ask: the navigator could not be loaded ({type(error).__name__})", file=sys.stderr)
             return 2
     make_encoder = make_encoder or (lambda model_dir, cpu: OnnxEncoder(model_dir, cpu=cpu))
     load_model = retriever is None
