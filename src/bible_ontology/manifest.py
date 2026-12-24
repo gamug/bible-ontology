@@ -1,4 +1,4 @@
-"""The release manifest (adr-034): the records of sources.toml, the shards and the accepted risks."""
+"""The release manifest (adr-034): the records of sources.toml, the shards, the accepted risks and the retrieval dataset."""
 
 import argparse
 import json
@@ -196,7 +196,135 @@ def _tag(tag: str) -> str:
     return tag
 
 
-def build_manifest(tag, build, *, pins=None, metadata=None) -> dict:
+RETRIEVAL_REPOSITORY = "gamug/bible-ontology-retrieval"  # adr-035
+RETRIEVAL_RANGES = "ranges.json"
+RETRIEVAL_INDEX = "index.sqlite"
+_CLASS = re.compile(r"[A-Za-z]+")
+
+
+def _parquet():
+    """pyarrow.parquet, or None when the optional group is not installed (the row and dimension checks then report it)."""
+    try:
+        import pyarrow.parquet as pq
+    except ImportError:
+        return None
+    return pq
+
+
+def _file_record(folder: Path, name: str) -> dict:
+    try:
+        data = (folder / name).read_bytes()
+    except OSError as error:
+        raise ManifestError(f"retrieval/{name}: the file cannot be read ({error})") from None
+    return {"path": name, "bytes": len(data), "sha256": sha256(data).hexdigest()}
+
+
+def retrieval_record(folder) -> dict:
+    """The record of the retrieval dataset in `folder` (adr-035): one Parquet per non-empty class, the SQLite index, ranges.json."""
+    folder = Path(folder)
+    ranges_record = _file_record(folder, RETRIEVAL_RANGES)
+    try:
+        ranges = json.loads((folder / RETRIEVAL_RANGES).read_text(encoding="utf-8"))
+        rows = {name: int(count) for name, count in ranges["rows"].items()}
+        model = {"name": str(ranges["model"]), "revision": str(ranges["model_revision"])}
+        dimension = int(ranges["dimension"])
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise ManifestError(f"retrieval/{RETRIEVAL_RANGES}: cannot be read as the ranges file ({error!r})") from None
+    rows = {name: count for name, count in sorted(rows.items()) if count > 0}  # an empty class has no file, no record
+    files = []
+    for name, count in rows.items():
+        if not _CLASS.fullmatch(name):
+            raise ManifestError(f"retrieval/{RETRIEVAL_RANGES}: {name!r} is not a class name")
+        files.append({**_file_record(folder, f"{name}.parquet"), "class": name, "rows": count})
+    files += [_file_record(folder, RETRIEVAL_INDEX), ranges_record]
+    return {
+        "repository": RETRIEVAL_REPOSITORY,
+        "model": model,
+        "dimension": dimension,
+        "ranges": RETRIEVAL_RANGES,
+        "rows": rows,
+        "files": sorted(files, key=lambda f: f["path"]),
+    }
+
+
+def check_retrieval(record: dict, folder=None) -> list[str]:
+    """Raise ManifestError on the first rule broken; return the notes about checks that could not run.
+
+    Without `folder` only the record is checked. Without pyarrow the Parquet row count and vector dimension are not
+    verified, and a note says so (never a silent pass).
+    The notes are only returned: a caller that ignores the return value gets no warning, so print them
+    (`write_manifest` does).
+    """
+    if record.get("repository") != RETRIEVAL_REPOSITORY:
+        raise ManifestError(
+            f"retrieval: the repository must be {RETRIEVAL_REPOSITORY}, not {record.get('repository')!r}"
+        )
+    model = record.get("model")
+    if not isinstance(model, dict) or not all(isinstance(model.get(k), str) and model[k] for k in ("name", "revision")):
+        raise ManifestError("retrieval: the record has no model name and revision")
+    dimension = record.get("dimension")
+    if not isinstance(dimension, int) or isinstance(dimension, bool) or dimension <= 0:
+        raise ManifestError("retrieval: the record has no vector dimension")
+    rows, files = record.get("rows"), record.get("files")
+    if not isinstance(rows, dict) or not isinstance(files, list) or not record.get("ranges"):
+        raise ManifestError("retrieval: the record has no rows, files or ranges file")
+    by_path = {f.get("path"): f for f in files}
+    if record["ranges"] not in by_path or RETRIEVAL_INDEX not in by_path:
+        raise ManifestError(f"retrieval: the record lacks {record['ranges']} or {RETRIEVAL_INDEX}")
+    for name, count in rows.items():
+        if not _CLASS.fullmatch(str(name)):
+            raise ManifestError(f"retrieval: {name!r} is not a class name")
+        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+            raise ManifestError(f"retrieval: the class {name} has {count!r} rows (an empty class has no record)")
+        entry = by_path.get(f"{name}.parquet")
+        if entry is None:
+            raise ManifestError(f"retrieval: the class {name} has rows but no file record")
+        if entry.get("rows") != count:
+            raise ManifestError(f"retrieval/{name}.parquet: the file record says {entry.get('rows')} rows, not {count}")
+    notes = []
+    if folder is None:
+        return notes
+    folder = Path(folder)
+    pq = _parquet()
+    for path, entry in sorted(by_path.items()):
+        actual = _file_record(folder, path)
+        if actual["sha256"] != entry.get("sha256"):
+            raise ManifestError(f"retrieval/{path}: the hash does not match the file")
+        if actual["bytes"] != entry.get("bytes"):
+            raise ManifestError(f"retrieval/{path}: the bytes do not match the file")
+    try:
+        ranges = json.loads((folder / record["ranges"]).read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ManifestError(f"retrieval/{record['ranges']}: cannot be read ({error})") from None
+    if not isinstance(ranges, dict):
+        raise ManifestError(f"retrieval/{record['ranges']}: must hold a JSON object")
+    if ranges.get("dimension") != dimension:
+        raise ManifestError(f"retrieval/{record['ranges']}: the dimension {ranges.get('dimension')} is not {dimension}")
+    if pq is None and rows:
+        notes.append(
+            "retrieval: pyarrow is not installed, so the Parquet row counts and vector dimension were NOT verified"
+        )
+        return notes
+    for name, count in sorted(rows.items()):
+        path = f"{name}.parquet"
+        try:
+            parquet = pq.ParquetFile(folder / path)
+            actual_rows = parquet.metadata.num_rows
+            vector = parquet.schema_arrow.field("vector").type
+            actual_dimension = vector.list_size
+            value_type = str(vector.value_type)
+        except (OSError, ValueError, KeyError, AttributeError) as error:
+            raise ManifestError(f"retrieval/{path}: cannot be read as a vector file ({error})") from None
+        if actual_dimension != dimension or value_type != "int8":
+            raise ManifestError(
+                f"retrieval/{path}: the vector dimension is {actual_dimension} of {value_type}, not {dimension} of int8"
+            )
+        if actual_rows != count:
+            raise ManifestError(f"retrieval/{path}: the file holds {actual_rows} rows, the record says {count}")
+    return notes
+
+
+def build_manifest(tag, build, *, pins=None, metadata=None, retrieval=None) -> dict:
     """Join the source records, the shard records and the metadata into one manifest (adr-034)."""
     tag = _tag(tag)
     pins = load_pins() if pins is None else pins
@@ -205,7 +333,7 @@ def build_manifest(tag, build, *, pins=None, metadata=None) -> dict:
     for shard in shards:
         totals[shard["path"].split("/", 1)[0]] += shard["triples"]
     sources = [{**record, "triples": totals[record["key"]]} for record in source_records(pins)]
-    return {
+    data = {
         "tag": tag,
         **dataset_metadata(metadata, list(pins)),
         "datasetRevision": DATASET_REVISION,
@@ -214,10 +342,17 @@ def build_manifest(tag, build, *, pins=None, metadata=None) -> dict:
         "shards": shards,
         "totalTriples": sum(totals.values()),
     }
+    if retrieval is not None:
+        data["retrieval"] = retrieval_record(retrieval)
+    return data
 
 
-def check(manifest: dict, build=None, *, pins=None) -> None:
-    """Raise ManifestError on the first rule broken. Without `build`, the shard hashes are not compared to files."""
+def check(manifest: dict, build=None, *, pins=None, retrieval=None) -> list[str]:
+    """Raise ManifestError on the first rule broken. Without `build`, the shard hashes are not compared to files.
+
+    A `retrieval` record is checked too, against the files of `retrieval` when given. Returns the notes about checks
+    that could not run (pyarrow missing), empty when every check ran.
+    """
     pins = load_pins() if pins is None else pins
     if "datasetRevision" not in manifest:
         raise ManifestError("the manifest has no datasetRevision key (a null value is allowed, a missing key is not)")
@@ -255,14 +390,18 @@ def check(manifest: dict, build=None, *, pins=None) -> None:
         raise ManifestError(
             f"the total {manifest.get('totalTriples')} is not the sum of the shards, {sum(sums.values())}"
         )
+    if "retrieval" in manifest:
+        return check_retrieval(manifest["retrieval"], retrieval)
+    return []
 
 
-def write_manifest(tag, build, out, *, pins=None, metadata=None) -> Path:
+def write_manifest(tag, build, out, *, pins=None, metadata=None, retrieval=None) -> Path:
     """Build, check and write `<out>/<tag>.json`: a temporary file renamed at the end, so a stop leaves no half file."""
     tag = _tag(tag)
     pins = load_pins() if pins is None else pins
-    data = build_manifest(tag, build, pins=pins, metadata=metadata)
-    check(data, build, pins=pins)
+    data = build_manifest(tag, build, pins=pins, metadata=metadata, retrieval=retrieval)
+    for note in check(data, build, pins=pins, retrieval=retrieval):
+        print(f"manifest: note: {note}", file=sys.stderr)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{tag}.json"
@@ -279,10 +418,13 @@ def main(argv=None) -> int:
     parser.add_argument("--tag", required=True, help="the release tag; it becomes <out>/<tag>.json")
     parser.add_argument("--build", default="build", help="the build folder of finished shards")
     parser.add_argument("--out", default=str(RELEASES), help="the folder the manifest is written to")
+    parser.add_argument(
+        "--retrieval", help="the folder of the retrieval dataset (adr-035), e.g. .cache/retrieval; adds its record"
+    )
     args = parser.parse_args(argv)
     progress.enable(True)
     try:
-        path = write_manifest(args.tag, Path(args.build), Path(args.out))
+        path = write_manifest(args.tag, Path(args.build), Path(args.out), retrieval=args.retrieval)
     except ManifestError as error:
         print(f"manifest: {error}", file=sys.stderr)
         return 1
