@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from bible_ontology import retrieval_vectors as rv
 
@@ -102,9 +103,7 @@ class ProfileTests(unittest.TestCase):
         )
         self.assertIn("2 layers", text)
         self.assertIn("MatMulInteger", text)
-        self.assertIn(
-            "CPU", rv.describe_fallback({"CUDAExecutionProvider": {"MatMul": 1}, "CPUExecutionProvider": {}}) + "CPU"
-        )
+        self.assertEqual(rv.describe_fallback({"CUDAExecutionProvider": {"MatMul": 1}}), "all 1 layers run on CUDA")
 
 
 class GpuBuildTests(unittest.TestCase):
@@ -172,11 +171,20 @@ class FloatCacheTests(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             rv.encode_class("Topic", rows, self.out, FakeEncoder(stop_after=2), batch_size=2)
         with open(rv.float_path("Topic", self.out), "ab") as handle:
-            handle.write(b"\x00" * 10)  # bytes written after the last recorded batch
+            handle.write(b"\x00" * (20 * DIM * 4))  # far more than the remaining batches overwrite
         enc = FakeEncoder()
         rv.encode_class("Topic", rows, self.out, enc, batch_size=2)
         self.assertEqual(len(enc.seen), 3)
         self.assertEqual(rv.load_floats("Topic", self.out).shape, (5, DIM))
+        self.assertEqual(rv.float_path("Topic", self.out).stat().st_size, 5 * DIM * 4)
+
+    def test_changed_model_revision_restarts_the_class(self):
+        rows = rv.read_rows(self.rows / "Topic.jsonl")
+        rv.encode_class("Topic", rows, self.out, FakeEncoder(), batch_size=2)
+        enc = FakeEncoder()
+        with mock.patch.object(rv, "MODEL_REVISION", "0" * 40):
+            rv.encode_class("Topic", rows, self.out, enc, batch_size=2)
+        self.assertEqual(len(enc.seen), 5)
 
     def test_changed_rows_restart_the_class(self):
         rows = rv.read_rows(self.rows / "Topic.jsonl")
