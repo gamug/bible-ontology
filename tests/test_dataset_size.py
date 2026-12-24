@@ -288,7 +288,8 @@ class RetrievalRenderTest(RetrievalBase):
         self.assertIn("768", text)
         for part in ("name index", "passage index", "Parquet overhead"):
             line = next(x for x in text.splitlines() if part in x and "not decided" in x)
-            self.assertTrue(line)
+            self.assertIn("not measured by this tool", line)
+        self.assertNotIn("WI-032", text)
 
     def test_the_assumptions_are_listed(self):
         text = self.render()
