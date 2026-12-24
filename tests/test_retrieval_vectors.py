@@ -157,6 +157,18 @@ class FloatCacheTests(unittest.TestCase):
         self.assertEqual(len(enc.seen), 5)
         self.assertEqual(rv.load_floats("Topic", self.out).shape, (5, DIM))
 
+    @unittest.skipIf(np is None, "numpy is an optional dependency")
+    def test_non_finite_values_are_refused_before_ranges(self):
+        for bad in (float("nan"), float("inf")):
+
+            def encoder(texts, bad=bad):
+                return [[bad] + [0.0] * (DIM - 1) for _ in texts]
+
+            with self.assertRaisesRegex(rv.VectorError, "NaN or infinite"):
+                rv.encode_class("Topic", rv.read_rows(self.rows / "Topic.jsonl"), self.out, encoder, batch_size=2)
+            self.assertFalse((self.out / "ranges.json").exists())
+            self.assertEqual(rv.float_path("Topic", self.out).stat().st_size, 0)  # nothing from the bad batch is kept
+
     def test_stop_keeps_finished_batches_and_rerun_skips_them(self):
         rows = rv.read_rows(self.rows / "Topic.jsonl")
         first = FakeEncoder(stop_after=4)
@@ -272,6 +284,17 @@ class CliTests(unittest.TestCase):
     def test_batch_size_must_be_positive(self):
         with self.assertRaises(SystemExit):
             rv.main(["--batch-size", "0"])
+
+    def test_batch_size_has_an_upper_cap(self):
+        self.assertEqual(rv._batch_size(str(rv.MAX_BATCH)), rv.MAX_BATCH)
+        with self.assertRaisesRegex(Exception, "at most"):
+            rv._batch_size(str(rv.MAX_BATCH + 1))
+        with self.assertRaises(SystemExit):
+            rv.main(["--batch-size", str(rv.MAX_BATCH + 1)])
+
+    def test_probe_with_an_injected_encoder_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(rv.main(["--probe", "--rows", tmp, "--out", tmp], encoder=FakeEncoder()), 1)
 
 
 if __name__ == "__main__":
