@@ -299,3 +299,15 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TokenizersPinTest(unittest.TestCase):
+    def test_tokenizers_stays_below_one(self):
+        """tokenizers 1.0 removed Tokenizer.enable_truncation and enable_padding that OnnxEncoder calls."""
+        import tomllib
+
+        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+        group = tomllib.loads(text)["dependency-groups"]["retrieval"]
+        specs = [item for item in group if item.startswith("tokenizers")]
+        self.assertEqual(len(specs), 1)
+        self.assertIn("<1", specs[0].replace(" ", ""))
