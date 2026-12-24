@@ -212,6 +212,17 @@ def test_default_books_reads_codes_and_names(bible):
     assert parse_references("1 Cor 13", books) == [(46_013_001, 46_013_999)]
 
 
+def test_default_books_read_the_common_spanish_abbreviations(bible):
+    books = default_books(bible)
+    text = "Gn 5:23, 1Cr 1:3, Lc 3:37, Heb 11:5, Jud 1:14, 2R 2:11, Jn 8:51, Hch 2:24, Éx 2:10"
+    assert [first // 1_000_000 for first, _ in parse_references(text, books)] == [1, 13, 42, 58, 65, 12, 43, 44, 2]
+
+
+def test_spanish_abbreviations_do_not_turn_common_words_into_books(bible):
+    books = default_books(bible)
+    assert parse_references("mi 5 y os 3 y am 2", books) == []
+
+
 # --- resolve_seeds
 
 
@@ -624,3 +635,28 @@ def test_a_token_factory_fixes_the_delimiter(store, bible, monkeypatch):
     answer("q", FakeRetriever(), store, bible, chat, token_factory=lambda: "fixedtoken01")
     assert "<<<EVIDENCE-fixedtoken01" in chat.sent[1][1]["content"]
     assert "EVIDENCE-fixedtoken01>>>" in chat.sent[1][1]["content"]
+
+
+def test_every_spanish_abbreviation_maps_to_its_book(bible):
+    from bible_ontology.bible_text import USFM
+    from bible_ontology.grag_agent import SPANISH_ABBREVIATIONS
+
+    books = default_books(bible)
+    codes = {code: order for order, code in USFM.items()}
+    for code, abbreviations in SPANISH_ABBREVIATIONS.items():
+        for abbreviation in abbreviations:
+            assert parse_references(f"{abbreviation} 2:3", books) == [
+                (codes[code] * 1_000_000 + 2_003, codes[code] * 1_000_000 + 2_003)
+            ], abbreviation
+
+
+def test_a_bible_file_name_wins_over_an_abbreviation(bible):
+    from bible_ontology.grag_agent import SPANISH_ABBREVIATIONS
+
+    class Named:
+        def book_name(self, order):
+            return "Gn" if order == 5 else ""
+
+    books = default_books(Named())
+    assert "GEN" in SPANISH_ABBREVIATIONS
+    assert parse_references("Gn 1:1", books) == [(5_001_001, 5_001_001)]
