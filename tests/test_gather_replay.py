@@ -140,3 +140,13 @@ def test_the_report_and_the_table_carry_the_topic_check(world, queries):
     assert row["topics"] == [{"item": "the answer names TYPES#3", "id": "TYPES#3", "in_facts": False}]
     assert report(world)["questions"][1]["topics"] == []
     assert "topic TYPES#3 not in the facts" in out
+
+
+def test_a_topic_id_is_matched_as_a_whole_word_in_the_facts():
+    from bible_ontology import evaluate_navigator as ev
+
+    class Evidence:
+        text = "[F1] topic TYPES#34 and X#1 here\n[V1] verse with TYPES#3 in text"
+
+    result = replay.topics_in_facts(Evidence(), (ev.text("TYPES#3", "X#1"),))
+    assert [(r["id"], r["in_facts"]) for r in result] == [("TYPES#3", False), ("X#1", True)]

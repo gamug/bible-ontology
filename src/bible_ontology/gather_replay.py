@@ -13,6 +13,7 @@ table entry and whether it is in the evidence. The question text and the verse t
 """
 
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
@@ -46,7 +47,11 @@ def topics_in_facts(evidence, items) -> list[dict]:
     """
     facts = "\n".join(line for line in evidence.text.splitlines() if line.startswith("[F"))
     return [
-        {"item": item.describe(), "id": word, "in_facts": word in facts}
+        {
+            "item": item.describe(),
+            "id": word,
+            "in_facts": re.search(rf"(?<![\w#]){re.escape(word)}(?!\w)", facts) is not None,
+        }
         for item in items
         if item.kind == "text"
         for word in item.values

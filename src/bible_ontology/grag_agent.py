@@ -150,9 +150,9 @@ def extract_features(question: str, chat: ChatFn) -> Features:
 
 # --- references
 
-# The chapter is not followed by a letter ("de 1JN 5:16": 1JN is a book) or by a dot or comma and exactly three digits (".000": a thousands number, not a chapter).
+# The chapter is not followed by letters and a number ("de 1JN 5:16": 1JN is a book; "Mt 5ss" keeps its chapter) or by a dot or comma and exactly three digits (".000": a thousands number, not a chapter).
 _REFERENCE = re.compile(
-    r"(?P<book>(?:[1-3]\s?)?[^\W\d_]+\.?(?:\s+[^\W\d_]+\.?){0,2})\s+(?P<c1>\d{1,3})(?![^\W_]|[.,]\d{3}(?!\d))"
+    r"(?P<book>(?:[1-3]\s?)?[^\W\d_]+\.?(?:\s+[^\W\d_]+\.?){0,2})\s+(?P<c1>\d{1,3})(?!\d|[^\W\d_]+\s*\d|[.,]\d{3}(?!\d))"
     r"(?:\s*:\s*(?P<v1>\d{1,3})(?!\d))?"
     r"(?:\s*[-\u2013]\s*(?:(?P<c2>\d{1,3})\s*:\s*)?(?P<v2>\d{1,3})(?!\d))?"
 )

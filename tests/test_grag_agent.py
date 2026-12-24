@@ -241,6 +241,10 @@ def test_a_number_with_a_thousands_separator_is_not_a_chapter(bible):
     # a comma or a dot before one or two digits is a verse or a sentence, not a thousands separator
     assert parse_references("Gn 1,2", books) == [(1_001_001, 1_001_999)]
     assert parse_references("Gn 5.23", books) == [(1_005_001, 1_005_999)]
+    # "Mt 5ss" (and the following) keeps its chapter; only letters followed by a number are a book ("de 1JN 5:16")
+    assert parse_references("Gn 5ss y más", books) == [(1_005_001, 1_005_999)]
+    # accepted: "Sal 119,105" (a comma before three digits) reads as a thousands number, so it gives no reference
+    assert parse_references("Gn 1,123", books) == []
 
 
 def test_spanish_abbreviations_do_not_turn_common_words_into_books(bible):
