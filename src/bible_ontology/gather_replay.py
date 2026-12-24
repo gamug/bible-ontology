@@ -1,0 +1,198 @@
+"""The offline replay of the gather (FR-027, WI-037): the evidence of the 13 questions with no model and no DeepSeek call (a first run may download the embedding model files; set HF_HUB_OFFLINE=1 to forbid it).
+
+`python -m bible_ontology.gather_replay --out <folder>` runs stages 1 to 3 of the thinking agent (the pivots, the gather,
+the selection and the reads, then the evidence formatting) for each question of `validation/queries.txt` on the local
+data only: the graph index, the local Bible CSV and the retrieval model. It never loads the key, never calls DeepSeek and
+never opens a network connection. For each question it checks every `read` and `any_read` item of the must-reach table of
+`evaluate_navigator` against the evidence (the range rule of the evaluator) and counts verses, fact chunks and the size
+of the evidence in characters, so a change of the gather is measured before any real run.
+
+Where things go. `replay.json` in `--out` holds, per question, only its number, the counts, the size and, per item, the
+table entry and whether it is in the evidence. The question text and the verse text are never written or printed.
+`--out` must be OUTSIDE the repository, as for the evaluator. The run is cheap and deterministic: a rerun overwrites.
+"""
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+from bible_ontology import ask, thinking_answer, thinking_gather
+from bible_ontology import progress as bars
+from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
+from bible_ontology.bible_text import BibleTextError, load_bible
+from bible_ontology.evaluate_navigator import (
+    DEFAULT_QUERIES,
+    MUST_REACH,
+    _inside_repository,
+    _parse_only,
+    _read_questions,
+    check_must_reach,
+    write_atomic,
+)
+from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore, GraphStoreError, build_index
+from bible_ontology.retrieval_rows import DEFAULT_OUT
+from bible_ontology.retrieval_search import Retriever, SearchError
+from bible_ontology.retrieval_vectors import DEFAULT_MODEL_DIR, OnnxEncoder, VectorError
+
+ROOT = Path(__file__).resolve().parents[2]
+TOKEN = "REPLAY"  # the fence token of the evidence text; only the size of the text is kept
+
+
+def question_row(number: int, gathered, evidence, books, table) -> dict:
+    """One report row: counts, size and, per read or any_read item, whether it is in the evidence. No text."""
+    verdict = check_must_reach(number, "", evidence.verse_refs, (), stop_reason="answer", books=books, table=table)
+    items = [
+        {"item": row["item"], "in_evidence": row["in_evidence"]} for row in verdict["items"] if "in_evidence" in row
+    ]
+    return {
+        "question_number": number,
+        "verses": evidence.verse_count,
+        "facts": evidence.fact_count,
+        "evidence_chars": len(evidence.text),
+        "read_calls": dict(gathered.counts).get("read_verses", 0),
+        "notes": len(gathered.notes),
+        "items": items,
+    }
+
+
+def format_table(rows: list[dict]) -> str:
+    lines = ["Q    verses  facts   chars  reach  missing"]
+    for row in rows:
+        met = sum(item["in_evidence"] for item in row["items"])
+        missing = "; ".join(item["item"].removeprefix("read ") for item in row["items"] if not item["in_evidence"])
+        lines.append(
+            f"Q{row['question_number']:02d}  {row['verses']:6d}  {row['facts']:5d}  {row['evidence_chars']:6d}  "
+            f"reach {met}/{len(row['items'])}  {missing or '-'}"
+        )
+    return "\n".join(lines)
+
+
+def build_report(rows: list[dict]) -> dict:
+    items = [item for row in rows for item in row["items"]]
+    return {
+        "questions": rows,
+        "totals": {
+            "questions": len(rows),
+            "items": len(items),
+            "items_in_evidence": sum(item["in_evidence"] for item in items),
+            "largest_evidence_chars": max((row["evidence_chars"] for row in rows), default=0),
+        },
+    }
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="bible_ontology.gather_replay",
+        description="Replay the gather of the thinking agent for the 13 questions: no model, no DeepSeek call.",
+    )
+    parser.add_argument("--queries", default=str(DEFAULT_QUERIES), help="the questions, one per line (never committed)")
+    parser.add_argument("--out", required=True, help="the report folder; it must be outside the repository")
+    parser.add_argument("--only", help="1-based question numbers to replay, for example 2,5")
+    parser.add_argument("--retrieval", default=str(DEFAULT_OUT), help="the folder of the retrieval dataset")
+    parser.add_argument("--build", default="build", help="the build folder of finished shards")
+    parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY), help="the folder of the ontology Turtle files")
+    parser.add_argument("--index", default=str(DEFAULT_DB), help="the SQLite graph index (written here)")
+    parser.add_argument("--bible", default=str(DEFAULT_BIBLE), help="the local Bible CSV file (never committed)")
+    parser.add_argument("--gpu", action="store_true", help="encode the questions on CUDA (default: CPU)")
+    parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="the folder of the model files")
+    parser.add_argument("--no-progress", action="store_true", help="no progress bar")
+    return parser
+
+
+def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) -> int:
+    args = _parser().parse_args(argv)
+    out = out if out is not None else sys.stdout
+    for stream in (sys.stdout, sys.stderr):  # a Windows console may not hold Hebrew or Greek labels
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="replace")
+    table = table if table is not None else MUST_REACH
+    out_dir = Path(args.out)
+    if _inside_repository(out_dir):
+        print(
+            f"replay: --out {args.out} is inside the repository; use a folder outside the repository", file=sys.stderr
+        )
+        return 2
+    try:
+        questions = _read_questions(Path(args.queries))
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"replay: the queries file {args.queries} cannot be read ({type(error).__name__})", file=sys.stderr)
+        return 2
+    if len(questions) != len(table):
+        print(
+            f"replay: the file holds {len(questions)} questions and the must-reach table {len(table)}", file=sys.stderr
+        )
+        return 2
+    try:
+        numbers = _parse_only(args.only, len(questions))
+    except ValueError as error:
+        print(f"replay: {error}", file=sys.stderr)
+        return 2
+    load_model = retriever is None
+    if retriever is None:
+        try:
+            retriever = Retriever(args.retrieval, None)
+        except SearchError as error:
+            print(f"replay: {error}; {ask.BUILD_HINT}", file=sys.stderr)
+            return 2
+    index = Path(args.index)
+    bars.enable(sys.stderr.isatty() and not args.no_progress)
+    try:
+        parsed = build_index(Path(args.build), index, Path(args.ontology), progress=not args.no_progress)
+        store = GraphStore(index)
+    except (GraphStoreError, OSError) as error:
+        print(f"replay: {error}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("replay: interrupted; run it again", file=sys.stderr)
+        return 130
+    try:
+        try:
+            bible = load_bible(Path(args.bible))
+        except BibleTextError as error:
+            print(f"replay: {error}; put the Bible CSV there or pass --bible", file=sys.stderr)
+            return 2
+        if load_model:
+            make_encoder = make_encoder or (lambda model_dir, cpu: OnnxEncoder(model_dir, cpu=cpu))
+            try:
+                retriever.encoder = make_encoder(args.model_dir, not args.gpu)
+            except VectorError as error:
+                print(f"replay: {error}", file=sys.stderr)
+                return 1
+        out_dir.mkdir(parents=True, exist_ok=True)
+        print(
+            f"Graph index: {index}: {parsed} shards parsed; {len(bible)} verses loaded. Offline: no model call.",
+            file=out,
+        )
+        books = ask.default_books(bible)
+        rows = []
+        started = time.monotonic()
+        try:
+            for number in bars.track(numbers, "questions", "question"):
+                question = questions[number - 1]
+                found = thinking_gather.question_pivots(question, books)
+                session = thinking_gather.gather_session(store, bible, retriever)
+                gathered = thinking_gather.gather(found, session, retriever, question=question)
+                evidence = thinking_answer.build_evidence(gathered, TOKEN)
+                rows.append(question_row(number, gathered, evidence, books, table))
+        except KeyboardInterrupt:
+            print("replay: interrupted; nothing was written, run it again", file=sys.stderr)
+            return 130
+        report = build_report(rows)
+        report["elapsed_seconds"] = round(time.monotonic() - started, 1)
+        write_atomic(out_dir / "replay.json", report)
+        totals = report["totals"]
+        print(format_table(rows), file=out)
+        print(
+            f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence; "
+            f"largest evidence {totals['largest_evidence_chars']} characters; report in {out_dir / 'replay.json'}",
+            file=out,
+        )
+        return 0
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
