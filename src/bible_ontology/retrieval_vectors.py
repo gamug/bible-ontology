@@ -135,7 +135,7 @@ def scale_int8(vectors, lo, hi):
 class OnnxEncoder:
     """The real encoder: tokenizer + int8 ONNX model on CUDA. Never built by the tests."""
 
-    def __init__(self, model_dir=DEFAULT_MODEL_DIR):
+    def __init__(self, model_dir=DEFAULT_MODEL_DIR, cpu=False):
         np = _numpy()
         try:
             import onnxruntime
@@ -144,25 +144,27 @@ class OnnxEncoder:
             raise VectorError(f"{error.name} is missing; {OPTIONAL_HINT}") from error
         self._np = np
         self._ort = onnxruntime
-        preload = getattr(onnxruntime, "preload_dlls", None)
-        if preload is not None:
-            preload()  # finds the CUDA and cuDNN libraries of the nvidia-* packages in the environment
-        require_cuda(onnxruntime.get_available_providers())
+        self.cpu = cpu
+        if not cpu:
+            preload = getattr(onnxruntime, "preload_dlls", None)
+            if preload is not None:
+                preload()  # finds the CUDA and cuDNN libraries of the nvidia-* packages in the environment
+            require_cuda(onnxruntime.get_available_providers())
         self.model_path, tokenizer_path = download_model(model_dir)
         self.tokenizer = Tokenizer.from_file(str(tokenizer_path))
         self.tokenizer.enable_truncation(max_length=MAX_TOKENS)
         self.tokenizer.enable_padding(pad_id=self.tokenizer.token_to_id("<pad>"), pad_token="<pad>")
         self.session = self._session()
-        require_cuda(self.session.get_providers())
+        if not cpu:
+            require_cuda(self.session.get_providers())
 
     def _session(self, profile_prefix=None):
         options = self._ort.SessionOptions()
         if profile_prefix:
             options.enable_profiling = True
             options.profile_file_prefix = profile_prefix
-        return self._ort.InferenceSession(
-            str(self.model_path), options, providers=["CUDAExecutionProvider", "CPUExecutionProvider"]
-        )
+        providers = ["CPUExecutionProvider"] if self.cpu else ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        return self._ort.InferenceSession(str(self.model_path), options, providers=providers)
 
     def _run(self, session, texts):
         np = self._np
