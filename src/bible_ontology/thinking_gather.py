@@ -5,6 +5,7 @@ for. Everything is deterministic and in question order. See `docs/design/grag-th
 """
 
 import re
+import unicodedata
 from collections.abc import Mapping
 from typing import NamedTuple
 
@@ -33,7 +34,6 @@ QUESTION_WORDS = frozenset(
         "cuantas",
         "como",
         "por",
-        "cuantas",
     ]
 )
 
@@ -116,6 +116,13 @@ def _names(question: str, spans: list[tuple[int, int]]) -> list[str]:
     return names
 
 
+def _mask(text: str, spans: list[tuple[int, int]]) -> str:
+    """The text with each reference span replaced by a sentence break, so no window crosses a reference."""
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + " . " + text[end:]
+    return text
+
+
 def _windows(question: str) -> list[str]:
     found: dict[int, list[str]] = {size: [] for size in range(MIN_WINDOW, MAX_WINDOW + 1)}
     for segment in _STOP_PUNCT.split(question):
@@ -130,16 +137,17 @@ def _windows(question: str) -> list[str]:
 
 def question_pivots(question: str, books: Mapping[str, int]) -> Pivots:
     """The pivots of the question; `books` is the book table `grag_agent.default_books` returns."""
-    text = question or ""
+    text = unicodedata.normalize("NFC", question or "")
     spans = _reference_spans(text, books)
+    masked = _mask(text, spans)
     numbers = [m.group() for m in _NUMBER.finditer(text) if not _inside(m.start(), spans)]
     quotes = [next(g for g in m.groups() if g).strip() for m in _QUOTE.finditer(text)]
-    words = [w for w in _WORD.findall(text) if len(w) >= MIN_WORD and fold(w) not in STOPWORDS]
+    words = [w for w in _WORD.findall(masked) if len(w) >= MIN_WORD and fold(w) not in STOPWORDS]
     return Pivots(
         references=tuple(parse_references(text, books)),
         numbers=_unique(numbers),
         quotes=_unique([q for q in quotes if q]),
         names=_unique(_names(text, spans)),
-        windows=_unique(_windows(text)),
+        windows=_unique(_windows(masked)),
         words=_unique(words),
     )

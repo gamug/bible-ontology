@@ -1,5 +1,7 @@
 """Stage 1 of the gather-then-think agent: pivots from a question (invented data only)."""
 
+import unicodedata
+
 from bible_ontology import answer_labels, navigator_strands
 from bible_ontology.navigator_tools import STOPWORDS
 from bible_ontology.thinking_gather import Pivots, question_pivots
@@ -50,10 +52,66 @@ def test_two_word_name_is_joined():
     assert "Pentecostés" in pivots.names
 
 
-def test_names_after_sentence_end_are_still_names_but_initial_question_word_is_not():
+def test_sentence_initial_words_are_not_names_but_the_same_word_elsewhere_is():
     pivots = question_pivots("Hola. Cuál es Sión? Dime de Sión.", BOOKS)
     assert "Cuál" not in pivots.names
     assert "Sión" in pivots.names
+
+
+def test_capital_word_opening_a_later_sentence_is_not_a_name():
+    pivots = question_pivots("Hola. Dime de Sión.", BOOKS)
+    assert pivots.names == ("Hola", "Sión")
+    assert "Dime" not in pivots.names
+    assert question_pivots("Dime de Sión.", BOOKS).names == ("Dime", "Sión")
+
+
+def test_stopwords_of_three_or_more_letters_and_accented_ones_never_bound_a_window():
+    pivots = question_pivots("para perdón sobre más gracia para más", BOOKS)
+    assert pivots.windows
+    for window in pivots.windows:
+        words = window.split()
+        assert words[0] not in {"para", "sobre", "más"} and words[-1] not in {"para", "sobre", "más"}
+    assert "perdón sobre más gracia" in pivots.windows
+    assert "para perdón" not in pivots.windows
+    assert "gracia para" not in pivots.windows
+    assert "gracia para más" not in pivots.windows
+
+
+def test_windows_do_not_join_words_across_a_reference():
+    pivots = question_pivots("¿Qué dice Zeta 3:4-6 sobre días santos?", BOOKS)
+    assert not any("Zeta" in w.split() or ("dice" in w.split() and "días" in w.split()) for w in pivots.windows)
+    assert "días santos" in pivots.windows
+
+
+def test_nfd_question_is_normalised():
+    nfd = unicodedata.normalize("NFD", "¿Qué es Sión? Perdón más tarde")
+    assert nfd != unicodedata.normalize("NFC", nfd)
+    pivots = question_pivots(nfd, BOOKS)
+    assert pivots == question_pivots(unicodedata.normalize("NFC", nfd), BOOKS)
+    assert "Sión" in pivots.names
+    assert "Perdón" not in pivots.names
+
+
+def test_pure_modules_import_no_strands():
+    import ast
+    import pathlib
+
+    import bible_ontology
+
+    root = pathlib.Path(bible_ontology.__file__).parent
+    for name in ("thinking_gather.py", "answer_labels.py"):
+        tree = ast.parse((root / name).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            modules = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+            if isinstance(node, ast.ImportFrom):
+                modules = [node.module or ""]
+            assert not any(m.split(".")[0] == "strands" for m in modules), name
+
+
+def test_question_words_have_no_duplicates():
+    from bible_ontology import thinking_gather
+
+    assert len(thinking_gather.QUESTION_WORDS) == len(set(thinking_gather.QUESTION_WORDS))
 
 
 def test_windows_never_start_or_end_with_a_stopword_and_longest_first():
