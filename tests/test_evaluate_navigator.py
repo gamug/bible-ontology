@@ -67,6 +67,14 @@ def test_a_text_item_looks_in_the_answer_ignoring_case():
     assert not verdict(1, "sin tema", [], table=table)["passed"]
 
 
+def test_a_text_item_matches_whole_words_only_and_ignores_accents():
+    table = {1: (ev.text("365", "Jonás"),)}
+    assert verdict(1, "vivió 365 años", [], table=table)["passed"]
+    assert verdict(1, "fue JONAS el profeta", [], table=table)["passed"]
+    assert not verdict(1, "vivió 1365 o 3650 años", [], table=table)["passed"]
+    assert not verdict(1, "Jonasson", [], table=table)["passed"]
+
+
 def test_an_item_that_needs_judgement_never_decides_pass_or_fail():
     table = {1: (ev.read("GEN 1:1"), ev.judge("marks the meaning as interpretation"))}
     result = verdict(1, "GEN 1:1", ["GEN 1:1"], table=table)
@@ -106,7 +114,8 @@ def test_the_price_tables_hold_both_models_off_peak_and_at_peak():
 
 def test_the_thinking_estimate_uses_the_evidence_cap_and_max_tokens_for_both_models():
     estimate = ev.estimate_cost(13, "thinking")
-    cap, out = thinking_answer.MAX_EVIDENCE_CHARS, thinking_answer.THINKING_MAX_TOKENS
+    cap = thinking_answer.MAX_EVIDENCE_CHARS + ev.PROMPT_ALLOWANCE_TOKENS
+    out = thinking_answer.THINKING_MAX_TOKENS
     assert estimate["input_tokens"] == 13 * cap and estimate["output_tokens"] == 13 * out
     flash = ev.PRICE["deepseek-flash"]["off_peak"]
     expected = (13 * cap * flash["input_miss"] + 13 * out * flash["output"]) / 1e6
@@ -116,6 +125,12 @@ def test_the_thinking_estimate_uses_the_evidence_cap_and_max_tokens_for_both_mod
     assert models["deepseek-v4-pro"]["off_peak_usd"] > models["deepseek-flash"]["off_peak_usd"]
     assert models["deepseek-flash"]["peak_usd"] > models["deepseek-flash"]["off_peak_usd"] > 0
     assert ev.estimate_cost(0, "thinking")["models"]["deepseek-flash"]["off_peak_usd"] == 0
+
+
+def test_the_thinking_input_bound_adds_the_prompt_and_question_allowance():
+    estimate = ev.estimate_cost(2, "thinking")
+    assert ev.PROMPT_ALLOWANCE_TOKENS >= 3_000
+    assert estimate["input_tokens"] == 2 * (thinking_answer.MAX_EVIDENCE_CHARS + ev.PROMPT_ALLOWANCE_TOKENS)
 
 
 def test_the_navigator_estimate_uses_the_navigator_budget_and_one_model():
@@ -177,6 +192,28 @@ def test_a_run_folder_inside_the_repository_is_refused(queries):
 def test_a_run_folder_below_a_repository_folder_is_refused_too(queries):
     code, _, err = evaluate(["--queries", str(queries), "--out", str(ev.ROOT / "docs" / ".." / "x" / "y")])
     assert code == 2 and "outside the repository" in err
+
+
+def test_a_run_folder_with_dotdot_into_the_repository_is_refused(queries, tmp_path):
+    try:
+        relative = os.path.relpath(ev.ROOT / "sneaky-runs", tmp_path)
+    except ValueError:
+        pytest.skip("no relative path between the drives")
+    sneaky = tmp_path / relative  # climbs out of tmp_path with `..` and comes back into the repository
+    assert ".." in sneaky.parts
+    code, _, err = evaluate(["--queries", str(queries), "--out", str(sneaky), "--dry-run"])
+    assert code == 2 and "outside the repository" in err
+
+
+def test_a_run_folder_that_is_a_symlink_into_the_repository_is_refused(queries, tmp_path):
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(ev.ROOT, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are not permitted here")
+    code, _, err = evaluate(["--queries", str(queries), "--out", str(link / "runs"), "--dry-run"])
+    assert code == 2 and "outside the repository" in err
+    assert not (ev.ROOT / "runs").exists()
 
 
 @pytest.mark.parametrize("agent", ["thinking", "navigator"])
@@ -447,6 +484,17 @@ def test_ctrl_c_exits_130_and_keeps_the_finished_files(keyed, queries):
     assert code == 130 and "interrupted" in err
     assert ev.is_complete(runs / "q01.json", 1, "thinking") and not (runs / "q02.json").exists()
     assert not list(runs.glob("*.tmp"))
+
+
+def test_a_failure_prints_only_the_exception_type_name(keyed, queries, monkeypatch):
+    secret = "SECRET-" + KEY
+
+    def boom(*args, **kwargs):
+        raise ValueError(secret)
+
+    monkeypatch.setattr(ev.thinking_gather, "gather", boom)
+    code, out, err = go(keyed, queries, Boom(), "--only", "1")
+    assert code == 1 and "the agent failed (ValueError)" in err and secret not in out + err
 
 
 def test_a_missing_key_exits_1_before_anything_is_built(world, queries, monkeypatch):

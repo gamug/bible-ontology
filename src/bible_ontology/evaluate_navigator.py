@@ -20,8 +20,10 @@ The thinking path imports no Strands; the navigator path imports it only when se
 import argparse
 import json
 import os
+import re
 import sys
 import time
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,6 +53,7 @@ EVAL_WARNINGS = {
         "model turns (adr-038). The run files go to --out, outside the repository, and may quote verses."
     ),
 }
+PROMPT_ALLOWANCE_TOKENS = 3_000  # the fixed system prompt and the question, on top of the evidence cap (a bound)
 OUTPUT_TOKENS = 2_000  # per navigator question, for the estimate only
 NAVIGATOR_PRICE_MODEL = "deepseek-flash"  # navigator_strands.NAVIGATOR_MODEL, not imported: it would load Strands
 MODELS = {"thinking": (thinking_answer.THINKING_MODEL, "deepseek-v4-pro"), "navigator": (NAVIGATOR_PRICE_MODEL,)}
@@ -72,12 +75,13 @@ PRICE = {
 def estimate_cost(questions: int, agent: str = "thinking") -> dict:
     """The upper bound of a run: every question at its budget with no cache hit, off-peak and at peak, per model.
 
-    thinking: the evidence cap in characters, counted as tokens (the cap is in characters; a token is at least one
+    thinking: the evidence cap in characters, counted as tokens, plus `PROMPT_ALLOWANCE_TOKENS` (the cap is in characters; a token is at least one
     character in the worst case) and `THINKING_MAX_TOKENS` of output, for both candidate models. navigator: the token
     budget and a fixed output allowance, for the navigator's model.
     """
     if agent == "thinking":
-        per_input, per_output = thinking_answer.MAX_EVIDENCE_CHARS, thinking_answer.THINKING_MAX_TOKENS
+        per_input = thinking_answer.MAX_EVIDENCE_CHARS + PROMPT_ALLOWANCE_TOKENS
+        per_output = thinking_answer.THINKING_MAX_TOKENS
     else:
         per_input, per_output = MAX_INPUT_TOKENS, OUTPUT_TOKENS
     input_tokens, output_tokens = questions * per_input, questions * per_output
@@ -151,6 +155,17 @@ MUST_REACH: dict[int, tuple[Item, ...]] = {
 }
 
 
+def _fold(value: str) -> str:
+    """Lower case without accents, so `Jonás` and `JONAS` are the same word."""
+    decomposed = unicodedata.normalize("NFD", value.lower())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+def _has_word(folded_answer: str, word: str) -> bool:
+    """The word as a whole token: `365` is not found in `1365` or `3650`; letters and digits bound a token."""
+    return re.search(rf"(?<!\w){re.escape(_fold(word))}(?!\w)", folded_answer) is not None
+
+
 def check_must_reach(
     number: int,
     answer: str,
@@ -178,7 +193,7 @@ def check_must_reach(
         spans = parse_references(reference, lookup)
         return bool(spans) and all(o in cited_ordinals for first, last in spans for o in range(first, last + 1))
 
-    lowered = answer.lower()
+    folded = _fold(answer)
     rows = []
     for item in (table if table is not None else MUST_REACH).get(number, ()):
         row = {"item": item.describe()}
@@ -192,7 +207,7 @@ def check_must_reach(
             if row["status"] == "missed":
                 row["miss"] = "thinking" if row["in_evidence"] else "gather"
         else:
-            row["status"] = "met" if any(v.lower() in lowered for v in item.values) else "missed"
+            row["status"] = "met" if any(_has_word(folded, v) for v in item.values) else "missed"
         rows.append(row)
     judgement = [row["item"] for row in rows if row["status"] == "needs_owner_judgement"]
     passed = stop_reason == "answer" and not unread and all(row["status"] != "missed" for row in rows)
@@ -585,6 +600,8 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                 return navigator_record(number, question, result, books, run.table, time.monotonic() - started)
         else:
             send = run.transport or thinking_answer.urllib_transport  # looked up now: the tests replace it
+            # broad on purpose: any failure of one question (gather, store, transport) must leave the others to run;
+            # only the type name is printed, and KeyboardInterrupt is not an Exception, so it still gives 130
             agent_errors = (Exception,)
 
             def ask_one(question: str, number: int) -> dict | None:
