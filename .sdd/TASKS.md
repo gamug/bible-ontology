@@ -84,3 +84,27 @@ Gate for the whole Work Item: `adr-039` was accepted by the owner on 2026-12-24 
   - **Gate: one real run of the 13 questions, with their evidence sent to DeepSeek, only with the owner's explicit approval for this task**; every later run needs a new approval. Before it: read the current DeepSeek prices and report the estimate; `uv sync --locked --group retrieval`.
   - Report per question: pass or fail, stop reason, gather misses and thinking misses of the must-reach list, evidence verses and facts, input and output tokens, reasoning tokens, elapsed time; and the totals. If at least 10 pass, propose the default switch as a later Work Item (do not switch here); if rows fail by gather misses, report them for open decision 1.
   - Last task of WI-036: tick `WI-036` and its tasks, and move WI-036 to `CHANGELOG.md` in the same pull request.
+
+## WI-037 — The extra gather round
+
+- [ ] **WI-037** (parent FR-027; implements `AC-FR027-07` and `AC-FR027-10`; design `docs/design/grag-thinking.md` section 14; depends on WI-036)
+
+Gate for the whole Work Item: the owner's answers of 2026-12-24 (section 14.8 of the design). Shared rules: test-first, pytest, no network, no real LLM, no real Bible text, no key; every fixture is small invented data; one pull request per task, at least two commented review rounds. The gather stays code with no model call and sends nothing new to DeepSeek. Every budget is a proposal of the design file.
+
+- [x] **TASK-148** (WI-037; documentation) `docs/design/grag-thinking.md` section 14, WI-037 in `.sdd/PLAN.md` and `.sdd/TASKS.md`, and the amendment line of `adr-039`. No dependency. Ticked in its pull request when merged.
+
+- [ ] **TASK-149** (WI-037; `AC-FR027-07`) The read fix and the offline replay. Depends on TASK-148.
+  - Files: `src/bible_ontology/thinking_gather.py`, `tests/test_thinking_gather.py`, the replay command beside `src/bible_ontology/evaluate_navigator.py` with its tests and README row.
+  - `read` reads the chosen runs in the order of the selection and the read budget equals the verse cap; the single-word pivots are filtered by `QUESTION_WORDS` like the names; the replay command runs the gather alone for the 13 questions on the local data and reports per question whether each must-reach verse is in the evidence, with verse and fact counts and the evidence size, writes its report outside the repository and never prints question or verse text.
+  - Done when: a test with more chosen runs than the old read budget keeps every chosen verse; question words take no search call; the replay over the invented data reports the expected coverage; the local replay is reported (no DeepSeek call).
+
+- [ ] **TASK-150** (WI-037; `AC-FR027-07`) Round 2 of the gather. Depends on TASK-149.
+  - Files: `src/bible_ontology/thinking_gather.py`, `src/bible_ontology/thinking_answer.py` (the drop order), `tests/test_thinking_gather.py`, `tests/test_thinking_answer.py`.
+  - Section 14.3 and 14.4: semantic search of at most 3 zero-hit windows and at most 10 new seeds with their passages; cross-references and enclosing topic passages of at most 12 precise hits; promotion of round-1 candidates; 60 verse slots of its own; round-2 verses carry a route starting with "round 2" and are dropped first over the character cap; one stage row in the trace; round-1 choices stay final.
+  - Done when: each round-2 route has a test with invented data where only that route reaches the verse; every round-1 verse and fact is still in the evidence; each cap stops round 2; two runs give the same evidence; the replay of TASK-149 reports the coverage with round 2.
+
+- [ ] **TASK-151** (WI-037; `AC-FR027-10`) The owner's real run. Depends on TASK-150.
+  - **Gate: one real run of the 13 questions, with their evidence sent to DeepSeek, only with the owner's explicit approval for this task**; every later run needs a new approval. Before it: read the current prices and report the estimate.
+  - Report per question: pass or fail, stop reason, gather and thinking misses, tokens, time, the totals and the cost against the estimate. If at least 10 pass, propose the default switch as a later Work Item (do not switch here).
+  - Last task of WI-037: tick `WI-037` and its tasks, and move WI-037 to `CHANGELOG.md` in the same pull request.
+

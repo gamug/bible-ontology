@@ -397,3 +397,14 @@ Implement the thinking path of FR-027 as `adr-039` proposes, following `docs/des
 Open for the owner (`docs/design/grag-thinking.md` section 12): one extra gather round (recommended off for the first run), the thinking model (`deepseek-flash` recommended), a console-only `--show-thinking` (recommended no), a feature-call fallback (recommended no), the budgets and weights (proposals), the answer labels (`adr-038` decision 9), how WI-035 closes, whether `adr-039` supersedes or extends `adr-038`, and the `CLAUDE.md` sentence on what goes to DeepSeek. The Designer's choices, for the owner to change: the module names `thinking_gather.py` and `thinking_answer.py`, the constant `THINKING_MODEL`, `max_tokens` 32,000, `reasoning_effort` `high`, the stop reasons `answer`, `empty`, `error`, `truncated`, `filtered` and `uncited`, the route weights, one verse of context around a text hit, and every budget number of the design file.
 
 **Exit criteria:** AC-FR027-07 to AC-FR027-10 hold, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-037 — The extra gather round
+
+**Parent:** FR-027  
+**Depends on:** WI-036  
+**Acceptance criteria:** AC-FR027-07, AC-FR027-10
+
+The first real run of the thinking agent on 2026-12-24 passed 3 of 13 questions after the citation checker learned the Spanish book abbreviations; all ten failures were gather misses: the evidence never held a verse the question needs. `docs/design/grag-thinking.md` section 14 finds two causes. The read budget of the gather ran out before the chosen verses of the New Testament were read (a defect of WI-036, rows 5, 10, 11 and 13), and some routes were missing (rows 3, 4, 9, 11 and 12). WI-037 fixes the read first, filters question words from the single-word pivots, then adds one deterministic round 2 (semantic search of the zero-hit windows, neighbours of the precise hits, promotion of weak candidates) with its own 60 verse slots. No model call and nothing new goes to DeepSeek. The owner decided on 2026-12-24: 60 verses, one amendment line in `adr-039`, rows 7 and 8 accepted as known misses (the model-requested round stays out), and the read fix as its own first task. Every budget number is a proposal of the design file.
+
+**Exit criteria:** the offline replay reports the must-reach coverage of the 13 questions, the project's tests and CI gates pass, one owner-approved real run is reported, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
