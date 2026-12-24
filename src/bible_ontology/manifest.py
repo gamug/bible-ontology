@@ -296,6 +296,8 @@ def check_retrieval(record: dict, folder=None) -> list[str]:
         ranges = json.loads((folder / record["ranges"]).read_text(encoding="utf-8"))
     except ValueError as error:
         raise ManifestError(f"retrieval/{record['ranges']}: cannot be read ({error})") from None
+    if not isinstance(ranges, dict):
+        raise ManifestError(f"retrieval/{record['ranges']}: must hold a JSON object")
     if ranges.get("dimension") != dimension:
         raise ManifestError(f"retrieval/{record['ranges']}: the dimension {ranges.get('dimension')} is not {dimension}")
     if pq is None and rows:

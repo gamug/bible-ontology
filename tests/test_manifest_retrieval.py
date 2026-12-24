@@ -172,6 +172,16 @@ class CheckTest(RetrievalBase):
         with self.assertRaisesRegex(ManifestError, "not a class name"):
             manifest.check_retrieval(data, self.retrieval)
 
+    def test_ranges_file_that_is_not_an_object_is_refused(self):
+        data = self.record()
+        (self.retrieval / "ranges.json").write_text("[1, 2]", encoding="utf-8")
+        for entry in data["files"]:
+            if entry["path"] == "ranges.json":
+                entry["bytes"] = (self.retrieval / "ranges.json").stat().st_size
+                entry["sha256"] = _hash(self.retrieval / "ranges.json")
+        with self.assertRaisesRegex(ManifestError, "JSON object"):
+            manifest.check_retrieval(data, self.retrieval)
+
     def test_ranges_dimension_differs(self):
         data = self.record()
         data["dimension"] = 512
