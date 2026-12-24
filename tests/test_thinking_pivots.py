@@ -143,3 +143,22 @@ def test_deterministic_and_in_question_order():
     pivots = question_pivots(question, BOOKS)
     assert pivots.names == ("Betania",)
     assert pivots.words.index("habla") < pivots.words.index("sellos")
+
+
+def test_question_opening_with_a_stopword_does_not_put_it_in_the_name():
+    pivots = question_pivots("El Espíritu Santo habló en Betania", BOOKS)
+    assert pivots.names == ("Espíritu Santo", "Betania")
+
+
+def test_same_reference_twice_is_one_reference():
+    assert question_pivots("Zeta 3:4 y Zeta 3:4", BOOKS).references == ((7_003_004, 7_003_004),)
+
+
+def test_decimal_comma_splits_into_two_numbers():
+    assert question_pivots("¿Cuánto es 1,5 de algo?", BOOKS).numbers == ("1", "5")
+
+
+def test_reference_inside_a_quote_is_kept_in_quotes_and_parsed():
+    pivots = question_pivots("Dice “Zeta 3:4 es claro” aquí", BOOKS)
+    assert pivots.quotes == ("Zeta 3:4 es claro",)
+    assert pivots.references == ((7_003_004, 7_003_004),)

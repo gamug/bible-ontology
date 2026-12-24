@@ -144,7 +144,7 @@ def question_pivots(question: str, books: Mapping[str, int]) -> Pivots:
     quotes = [next(g for g in m.groups() if g).strip() for m in _QUOTE.finditer(text)]
     words = [w for w in _WORD.findall(masked) if len(w) >= MIN_WORD and fold(w) not in STOPWORDS]
     return Pivots(
-        references=tuple(parse_references(text, books)),
+        references=_unique(parse_references(text, books)),
         numbers=_unique(numbers),
         quotes=_unique([q for q in quotes if q]),
         names=_unique(_names(text, spans)),
