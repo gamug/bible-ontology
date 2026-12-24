@@ -98,12 +98,11 @@ def test_think_sends_exactly_one_request_with_the_fields():
     out = think([{"role": "user", "content": "q"}], transport, KEY)
     assert len(transport.calls) == 1
     request, key = transport.calls[0]
-    assert set(request) == {"model", "messages", "thinking", "reasoning_effort", "max_tokens", "stream"}
+    assert set(request) == {"model", "messages", "thinking", "reasoning_effort", "max_tokens"}
     assert request["model"] == THINKING_MODEL == "deepseek-flash"
     assert request["thinking"] == {"type": "enabled"}
     assert request["reasoning_effort"] == "high"
     assert request["max_tokens"] == THINKING_MAX_TOKENS == 32000
-    assert request["stream"] is False
     assert "tools" not in request and "temperature" not in request
     assert KEY not in json.dumps(request)
     assert key == KEY
@@ -260,12 +259,16 @@ def test_fact_count_cap_reports_the_drop():
 def test_total_cap_trims_context_verses_first_and_reports(monkeypatch):
     monkeypatch.setattr(thinking_answer, "MAX_EVIDENCE_CHARS", 3000)
     verses = [verse(f"PSA 1:{n}", "p" * 400, routes=("text search",)) for n in (1, 5, 9)]
-    verses += [verse(f"PSA 1:{n}", "c" * 400, routes=(), context=True) for n in (2, 6, 10)]
+    verses += [verse(f"PSA 1:{n}", "c" * 400, routes=("a", "b", "c"), context=True) for n in (2, 6, 10)]
     verses += [verse("PSA 2:1", "q" * 400, routes=("a", "b"))]
-    evidence = build_evidence(gathered(verses=verses, facts=[fact()]), TOKEN)
+    evidence = build_evidence(gathered(verses=verses), TOKEN)
     assert len(evidence.text) <= 3000 + 200  # the fence lines are outside the cap
     assert evidence.dropped_verses >= 1
-    assert "c" * 400 not in evidence.text.replace("p" * 400, "") or evidence.dropped_verses < 3
+    kept = set(evidence.verse_refs)
+    context = {f"PSA 1:{n}" for n in (2, 6, 10)}
+    routed = {f"PSA 1:{n}" for n in (1, 5, 9)} | {"PSA 2:1"}
+    assert context - kept  # a context verse went first
+    assert not (routed - kept and context & kept)  # no routed verse is dropped while a context verse remains
     assert any("dropped" in note and "verse" in note for note in evidence.notes)
 
 

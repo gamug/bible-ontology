@@ -275,7 +275,6 @@ def think(messages: list[dict[str, str]], transport: Transport, key: str) -> Thi
         "thinking": {"type": "enabled"},
         "reasoning_effort": THINKING_EFFORT,
         "max_tokens": THINKING_MAX_TOKENS,
-        "stream": False,
     }
     failure = None
     try:
