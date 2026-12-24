@@ -5,6 +5,7 @@ argument of `HuggingFaceClient`; it is never printed, logged or put in a message
 its type only, because its text may echo a request).
 """
 
+import contextlib
 import copy
 import json
 import tempfile
@@ -153,18 +154,30 @@ def _serialise(data: dict) -> bytes:
     return (json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
 
 
+@contextlib.contextmanager
+def _by_type(label: str, what: str):
+    """Turn any client error into a `PublishError` that names the type only: the text may echo a token."""
+    try:
+        yield
+    except PublishError:
+        raise
+    except Exception as error:  # noqa: BLE001 - by type only
+        raise PublishError(f"{label}: {what} failed ({type(error).__name__})") from None
+
+
 def _promote_one(label: str, client: HubClient) -> str:
-    """Merge staging into main unless main already holds the staged head; return the main commit that holds it."""
-    head = client.commit_id(STAGING_BRANCH)
-    found = client.merge_commit_of(head)
-    if not found:
-        try:
-            client.merge(STAGING_BRANCH, MAIN_BRANCH)
-        except PublishError:
-            raise
-        except Exception as error:  # noqa: BLE001 - by type only: the message may hold a token
-            raise PublishError(f"{label}: the merge failed ({type(error).__name__})") from None
+    """Merge staging into main unless main already holds the staged head; return the main commit that holds it.
+
+    A staging branch with the same files as `main` makes the Hub skip the empty commit, so nothing is found and the
+    refusal below is raised: such a release has nothing new to promote."""
+    with _by_type(label, "reading the staged head"):
+        head = client.commit_id(STAGING_BRANCH)
         found = client.merge_commit_of(head)
+    if not found:
+        with _by_type(label, "the merge"):
+            client.merge(STAGING_BRANCH, MAIN_BRANCH)
+        with _by_type(label, "finding the merge commit"):
+            found = client.merge_commit_of(head)
     if not found:
         raise PublishError(f"{label}: after the merge, main holds no commit for the staged head")
     return found
@@ -172,18 +185,16 @@ def _promote_one(label: str, client: HubClient) -> str:
 
 def _upload_if_different(label: str, client: HubClient, data: bytes) -> bool:
     """Upload `manifest.json` to main only when missing or different; return whether it uploaded."""
-    if "manifest.json" in client.list_files(MAIN_BRANCH):
-        with tempfile.TemporaryDirectory(prefix="bible-ontology-copy-") as temp:
-            dest = Path(temp) / "manifest.json"
-            client.download(MAIN_BRANCH, "manifest.json", dest)
-            if dest.read_bytes() == data:
-                return False
-    try:
+    with _by_type(label, "reading the manifest copy"):
+        present = "manifest.json" in client.list_files(MAIN_BRANCH)
+        if present:
+            with tempfile.TemporaryDirectory(prefix="bible-ontology-copy-") as temp:
+                dest = Path(temp) / "manifest.json"
+                client.download(MAIN_BRANCH, "manifest.json", dest)
+                if dest.read_bytes() == data:
+                    return False
+    with _by_type(label, "uploading the manifest copy"):
         client.upload(MAIN_BRANCH, "manifest.json", data)
-    except PublishError:
-        raise
-    except Exception as error:  # noqa: BLE001 - by type only: the message may hold a token
-        raise PublishError(f"{label}: uploading the manifest copy failed ({type(error).__name__})") from None
     return True
 
 

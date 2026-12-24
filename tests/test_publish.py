@@ -1,6 +1,8 @@
 """TASK-125: verify_staging against a fake Hub client, on a tiny invented dataset (adr-036)."""
 
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -230,6 +232,36 @@ class ParquetTest(PublishBase):
             self.assertEqual(self.verify(), [])
 
 
+class HuggingFaceMergeTest(unittest.TestCase):
+    """`HuggingFaceClient.merge` over a mocked API and a stand-in `huggingface_hub`; never touches the Hub."""
+
+    def setUp(self):
+        fake = types.ModuleType("huggingface_hub")
+        fake.CommitOperationAdd = lambda **kw: ("add", kw["path_in_repo"])
+        fake.CommitOperationDelete = lambda **kw: ("delete", kw["path_in_repo"])
+        patcher = mock.patch.dict(sys.modules, {"huggingface_hub": fake})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.client = object.__new__(publish.HuggingFaceClient)
+        self.client.repository = "owner/name"
+        self.client._api = mock.Mock()
+        self.client._api.repo_info.return_value.sha = "abc123"
+        self.files = {
+            "staging": ["a/one.ttl", "manifest.json"],
+            "main": ["README.md", ".gitattributes", "manifest.json", "old/gone.ttl", "a/one.ttl"],
+        }
+        mock.patch.object(self.client, "list_files", side_effect=lambda branch: self.files[branch]).start()
+        mock.patch.object(self.client, "download").start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_merge_adds_staged_files_and_deletes_only_main_only_files(self):
+        self.client.merge("staging", "main")
+        (call,) = self.client._api.create_commit.call_args_list
+        self.assertEqual(sorted(call.args[1]), [("add", "a/one.ttl"), ("delete", "old/gone.ttl")])
+        self.assertEqual(call.kwargs["commit_message"], "Promote staging abc123")
+        self.assertEqual(call.kwargs["revision"], "main")
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -286,6 +318,32 @@ class PromoteTest(PublishBase):
             self.promote()
         self.assertIn("OSError", str(caught.exception))
         self.assertNotIn(TOKEN, str(caught.exception))
+
+    def test_without_a_retrieval_record_only_the_graph_is_promoted(self):
+        data = manifest.build_manifest("v1", self.build, pins=self.pins, metadata=self.metadata)
+        result = publish.promote(data, self.graph, None, pins=self.pins)
+        self.assertEqual(result["graph_revision"], "g-main-1")
+        self.assertIsNone(result["retrieval_revision"])
+        self.assertNotIn("retrieval", result["manifest"])
+        self.assertEqual(self.retr.merges, 0)
+
+    def test_failed_upload_to_the_second_repository_then_rerun(self):
+        self.retr.fail_upload = True
+        with self.assertRaises(publish.PublishError):
+            self.promote()
+        self.assertEqual((self.graph.merges, self.retr.merges), (1, 1))
+        self.assertIn(("main", "manifest.json"), self.graph.uploads)
+        self.retr.fail_upload = False
+        result = self.promote()
+        self.assertEqual((self.graph.merges, self.retr.merges), (1, 1))
+        self.assertEqual(self.graph.uploads.count(("main", "manifest.json")), 1)
+        self.assertEqual(self.retr.uploads.count(("main", "manifest.json")), 1)
+        self.assertEqual(result["retrieval_revision"], "r-main-1")
+
+    def test_a_blank_retrieval_revision_is_refused(self):
+        copy = {"datasetRevision": "abc", "retrieval": {"revision": "   "}}
+        with self.assertRaises(publish.PublishError):
+            publish.check_release(copy)
 
     def test_rerun_after_the_copy_was_uploaded_recovers_the_revision(self):
         self.promote()
