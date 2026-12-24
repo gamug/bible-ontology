@@ -601,6 +601,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     THEN the final answer lists that pivot as not found
     AND a call that repeats the same tool with the same normalised arguments returns an error that tells the model to use the earlier result
     AND a call past the budget returns an error that tells the model to write the answer now, and the loop stops after three such calls
+    AND the budget of 14 tool calls, 120 verses and 60,000 input tokens and the cap of 6 model turns are enforced by the session, whatever the model does
   ```
 
 - **AC-FR027-05:**
@@ -609,7 +610,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
   SCENARIO: The trace lists the tool calls and holds no verse text
     GIVEN a scripted run that read verses of an invented CSV
     WHEN the run ends with `--trace` or `--trace-file`
-    THEN the trace lists the tool calls in order with their arguments, result sizes, hit counts and references
+    THEN the trace lists the tool calls in order with their arguments and the references they returned
     AND the trace, the output and the error stream hold no verse text from the CSV, no prompt and no key
     AND the Bible text is never written to disk by the agent
   ```
@@ -621,7 +622,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     GIVEN the repository without the dependency group `agent`
     WHEN `ask` runs with `--agent pipeline` or without `--agent`
     THEN the pipeline of `AC-FR027-01` answers exactly as before and no Strands module is imported
-    AND `--agent navigator` without the group `agent` exits with a message that names the group
+    AND `--agent navigator` without the group `agent` exits with code 2 and a message that names the group
     AND the tool layer imports no Strands, so its tests run without the group
   ```
 
