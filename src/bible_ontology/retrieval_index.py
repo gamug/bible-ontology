@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import sys
+import unicodedata
 from contextlib import closing
 from pathlib import Path
 
@@ -25,14 +26,14 @@ CACHE_NAME = "retrieval-index.json"
 DEFAULT_OUT = (
     Path(".cache") / "retrieval" / "index.sqlite"
 )  # outside build/: manifest.shard_records refuses unknown folders there
-VERSION = 1  # bump when the layout or the extraction changes, so an old file is rebuilt
+VERSION = 2  # bump when the layout or the extraction changes, so an old file is rebuilt
 NAMED_TYPES = {"Person": BO.Person, "Group": BO.Group, "Place": BO.Place, "OtherName": BO.OtherName}
 MARKERS = [b"bo:NameForm", b"bo:Passage"] + [f"bo:{name}".encode() for name in NAMED_TYPES]
 SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIRTUAL TABLE names USING fts5(
     labelEn, translatedName, originalText, dStrong,
-    iri UNINDEXED, entity_iri UNINDEXED, kind UNINDEXED
+    iri UNINDEXED, entity_iri UNINDEXED, kind UNINDEXED, originalPointed UNINDEXED
 );
 CREATE TABLE books (iri TEXT PRIMARY KEY, usfm_code TEXT NOT NULL, book_order INTEGER, label TEXT);
 CREATE TABLE passages (
@@ -40,6 +41,11 @@ CREATE TABLE passages (
 );
 CREATE INDEX passages_ordinals ON passages (from_ordinal, to_ordinal);
 """
+
+
+def _bare(text: str | None) -> str:
+    """The text without combining marks (Hebrew vowel points and cantillation), so the consonants find it in FTS5."""
+    return "".join(c for c in unicodedata.normalize("NFD", text or "") if unicodedata.category(c) != "Mn")
 
 
 def _one(graph, subject, predicate) -> str | None:
@@ -172,14 +178,23 @@ def write_index(target: Path, merged: dict, books: dict, print_fingerprint: str)
     try:
         db.executescript(SCHEMA)
         name_rows = [
-            (label or "", "", "", "", iri, iri, kind) for iri, (kind, label) in sorted(merged["names"].items())
+            (label or "", "", "", "", iri, iri, kind, "") for iri, (kind, label) in sorted(merged["names"].items())
         ]
         form_rows = [
-            ("", translated or "", original or "", strong or "", iri, merged["owners"].get(iri, ""), "NameForm")
+            (
+                "",
+                translated or "",
+                _bare(original),
+                strong or "",
+                iri,
+                merged["owners"].get(iri, ""),
+                "NameForm",
+                original or "",
+            )
             for iri, (translated, original, strong) in sorted(merged["forms"].items())
         ]
         rows = name_rows + form_rows
-        db.executemany("INSERT INTO names VALUES (?,?,?,?,?,?,?)", progress.track(rows, "[index] names", "row"))
+        db.executemany("INSERT INTO names VALUES (?,?,?,?,?,?,?,?)", progress.track(rows, "[index] names", "row"))
         db.executemany("INSERT INTO books VALUES (?,?,?,?)", [(iri, *books[iri]) for iri in sorted(books)])
         passages = [
             (iri, book, books[book][0] if book in books else None, start, end)

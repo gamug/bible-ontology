@@ -100,8 +100,12 @@ class IndexTest(unittest.TestCase):
         self.run_build()
         hits = self.query("SELECT iri, entity_iri, kind FROM names WHERE names MATCH 'dStrong:H3667'")
         self.assertEqual(hits, [("http://example.org/f2", "http://example.org/canaan", "NameForm")])
-        original = self.query("SELECT entity_iri FROM names WHERE names MATCH 'originalText:אַבְרָהָם'")
-        self.assertEqual(original, [("http://example.org/abraham",)])
+        original = self.query(
+            "SELECT entity_iri, originalPointed FROM names WHERE names MATCH 'originalText:\u05d0\u05d1\u05e8\u05d4\u05dd'"
+        )
+        self.assertEqual(
+            original, [("http://example.org/abraham", "\u05d0\u05b7\u05d1\u05b0\u05e8\u05b8\u05d4\u05b8\u05dd")]
+        )
 
     def test_ordinal_range_and_book(self):
         self.run_build()
