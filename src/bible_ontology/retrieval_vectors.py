@@ -180,9 +180,7 @@ class OnnxEncoder:
         """Run a tiny batch under the ONNX Runtime profiler and report which layers ran on which provider."""
         profile_dir = Path(profile_dir)
         profile_dir.mkdir(parents=True, exist_ok=True)
-        session = self._session(
-            str(profile_dir / "ort-profile")
-        )  # a separate session: profiling stays off while encoding
+        session = self._session(str(profile_dir / "ort-profile"))
         self._run(session, [PREFIX + "probe", PREFIX + "a second, longer probe text"])
         path = Path(session.end_profiling())
         try:

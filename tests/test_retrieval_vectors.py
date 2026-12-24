@@ -166,6 +166,8 @@ class FloatCacheTests(unittest.TestCase):
 
             with self.assertRaisesRegex(rv.VectorError, "NaN or infinite"):
                 rv.encode_class("Topic", rv.read_rows(self.rows / "Topic.jsonl"), self.out, encoder, batch_size=2)
+            self.assertFalse((self.out / "ranges.json").exists())
+            self.assertEqual(rv.float_path("Topic", self.out).stat().st_size, 0)  # nothing from the bad batch is kept
 
     def test_stop_keeps_finished_batches_and_rerun_skips_them(self):
         rows = rv.read_rows(self.rows / "Topic.jsonl")
