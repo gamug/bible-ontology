@@ -45,6 +45,11 @@ publish = [
     "huggingface_hub>=0.30",
 ]
 
+# WI-035 (TASK-138): the Strands loop of the graph-navigating agent, imported only by navigator_strands.py; one CI job installs it.
+agent = [
+    "strands-agents[openai]>=1.71,<2",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

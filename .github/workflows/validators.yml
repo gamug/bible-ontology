@@ -52,3 +52,14 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # WI-035 (TASK-138): the only job that installs the optional group `agent` (Strands); the job above never does.
+  strands:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install locked dependencies with the group agent
+        run: uv sync --locked --group agent
+      - name: pytest (scripted-model test of the Strands layer)
+        run: uv run pytest -q tests/test_navigator_strands.py
