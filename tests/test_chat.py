@@ -1,5 +1,6 @@
 """Tests for the console chat over the retrieval dataset (fake encoder, small invented data)."""
 
+import contextlib
 import io
 import json
 import tempfile
@@ -108,6 +109,29 @@ class ChatTest(unittest.TestCase):
         self.assertIn("Names:", text)
         self.assertIn("Moses (AiDescription)", text)
 
+    def test_nothing_after_quit_or_an_empty_line_is_answered(self):
+        for leave in ("/quit", ""):
+            code, text, _ = self._run([leave, "who is Moses"])
+            self.assertEqual(code, 0)
+            self.assertNotIn("Names:", text)
+            self.assertNotIn("Topic\n", text)
+
+    def test_encoder_failure_is_reported_and_the_chat_goes_on(self):
+        def broken(texts):
+            raise chat.VectorError("the model failed")
+
+        errors = io.StringIO()
+        feed = iter(["one", "two"])
+        with contextlib.redirect_stderr(errors):
+            code = chat.main(
+                ["--retrieval", str(self.folder)],
+                input_fn=lambda prompt: next(feed, ""),
+                out=io.StringIO(),
+                make_encoder=lambda model_dir, cpu: broken,
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(errors.getvalue().count("chat: the model failed"), 2)
+
     def test_ends_on_empty_line_and_on_end_of_input(self):
         self.assertEqual(self._run([""])[0], 0)
         self.assertEqual(self._run(["hello"])[0], 0)
@@ -148,7 +172,6 @@ class ChatTest(unittest.TestCase):
     def test_missing_folder_fails_fast_with_one_line(self):
         factory = Factory()
         err = io.StringIO()
-        import contextlib
 
         with contextlib.redirect_stderr(err):
             code = chat.main(["--retrieval", str(self.folder / "nope")], out=io.StringIO(), make_encoder=factory)
@@ -160,7 +183,7 @@ class ChatTest(unittest.TestCase):
             self.assertIn(name, lines[0])
         self.assertEqual(factory.calls, [])
 
-    def test_no_match(self):
+    def test_row_without_a_name_hit_still_prints(self):
         for path in self.folder.glob("*.parquet"):
             path.unlink()
         _write_class(self.folder, "Topic", [("z", "https://x/z", "zero", _vec())])

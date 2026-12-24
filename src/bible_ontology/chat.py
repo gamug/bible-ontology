@@ -72,7 +72,7 @@ def main(argv=None, encoder=None, input_fn=input, out=None, make_encoder=None) -
     try:
         retriever = Retriever(args.retrieval, encoder)  # the dataset loads first: a missing one fails fast
         if encoder is None:
-            retriever._encoder = make_encoder(args.model_dir, not args.gpu)
+            retriever.encoder = make_encoder(args.model_dir, not args.gpu)
     except SearchError as error:
         message = str(error)
         if "does not exist" in message or "missing" in message or "no Parquet" in message:
@@ -95,7 +95,7 @@ def main(argv=None, encoder=None, input_fn=input, out=None, make_encoder=None) -
             return 0
         try:
             _answer(retriever, question, args.top, out)
-        except SearchError as error:
+        except (SearchError, VectorError) as error:
             print(f"chat: {error}", file=sys.stderr)
 
 
