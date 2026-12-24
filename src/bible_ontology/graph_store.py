@@ -11,9 +11,11 @@ import hashlib
 import json
 import sqlite3
 import sys
+import unicodedata
 from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import rdflib
@@ -105,12 +107,50 @@ class NameMatch:
 
 
 @dataclass(frozen=True)
+class LabelMatch:
+    iri: str
+    label: str
+    kind: str  # the segment after /id/ in the IRI (person, place, group, topic, searchtopic, other), else "other"
+
+
+@dataclass(frozen=True)
 class Source:
     iri: str
     name: str
     licence: str
     attribution: str
     url: str | None
+
+
+def _placeholders(count: int) -> str:
+    """The SQL placeholders for `count` bound values: "?,?,?"."""
+    return ",".join(["?"] * count)
+
+
+def _whole(value, default: int | None = None) -> int | None:
+    """The value as an int, or the default when it is not a finite number or a numeric text."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+@lru_cache(maxsize=65536)
+def fold(text: str) -> str:
+    """The text in lower case without accents, so "Moisés" and "moises" compare equal."""
+    plain = unicodedata.normalize("NFKD", text.casefold())
+    return unicodedata.normalize("NFC", "".join(c for c in plain if not unicodedata.combining(c)))
+
+
+def _like(text: str) -> str:
+    """The text with the LIKE wildcards and the escape character made literal (ESCAPE '\\')."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _kind_of(iri: str) -> str:
+    _, found, rest = iri.partition("/id/")
+    kind = rest.partition("/")[0] if found and "/" in rest else ""
+    return kind or "other"
 
 
 def read_chainable(ontology: Path) -> frozenset[str]:
@@ -278,7 +318,7 @@ def _finished_shards(build: Path) -> list[tuple[str, Path]]:
 def _insert(db: sqlite3.Connection, path: str, rows: dict[str, list]) -> None:
     for table, marks in (("edge", 4), ("claim", 14), ("backed", 3), ("passage", 5), ("label", 3), ("source", 6)):
         db.executemany(
-            f"INSERT OR REPLACE INTO {table} VALUES ({','.join('?' * marks)})", [(*row, path) for row in rows[table]]
+            f"INSERT OR REPLACE INTO {table} VALUES ({_placeholders(marks)})", [(*row, path) for row in rows[table]]
         )
 
 
@@ -385,6 +425,7 @@ class GraphStore:
                 raise GraphStoreError(
                     f"{db}: the graph index is not finished; run `uv run python -m bible_ontology.graph_store`"
                 )
+            self._db.create_function("fold", 1, fold, deterministic=True)
             self._chainable = frozenset(json.loads(stamp[0])["chainable"])
         except sqlite3.Error as error:
             self._db.close()
@@ -403,7 +444,7 @@ class GraphStore:
         props = sorted(set(properties))
         if not props:
             return []
-        marks = ",".join("?" * len(props))
+        marks = _placeholders(len(props))
         query = (
             f"SELECT DISTINCT subject, predicate, object FROM edge WHERE subject = ? AND predicate IN ({marks}) "
             "ORDER BY predicate, object"
@@ -441,7 +482,7 @@ class GraphStore:
         props = sorted(set(predicates))
         if not props:
             return []
-        marks = ",".join("?" * len(props))
+        marks = _placeholders(len(props))
         query = (
             f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE subject = ? AND predicate IN ({marks}) "
             "ORDER BY predicate, object, iri LIMIT ?"
@@ -454,7 +495,7 @@ class GraphStore:
         for start in range(0, len(claims), 500):
             chunk = claims[start : start + 500]
             query = (
-                f"SELECT DISTINCT claim, passage FROM backed WHERE claim IN ({','.join('?' * len(chunk))}) "
+                f"SELECT DISTINCT claim, passage FROM backed WHERE claim IN ({_placeholders(len(chunk))}) "
                 "ORDER BY claim, passage"
             )
             for claim, passage in self._db.execute(query, chunk):
@@ -485,6 +526,71 @@ class GraphStore:
             "GROUP BY iri ORDER BY min(from_ordinal), min(to_ordinal), iri LIMIT ?"
         )
         return [r[0] for r in self._db.execute(query, (to_ordinal, from_ordinal, limit))]
+
+    # the kind of a label's IRI, as _kind_of reads it: the segment after the first /id/ when a / follows it
+    _KIND_SQL = "CASE WHEN instr(rest, '/') > 1 THEN substr(rest, 1, instr(rest, '/') - 1) ELSE 'other' END"
+
+    def find_labels(self, text: str, kinds: Iterable[str] | None = None, limit: int = 10) -> list[LabelMatch]:
+        """The nodes whose label holds the text, ignoring case and accents: exact, then prefix, then contains, then
+        the shorter label first. `kinds` (when not empty) keeps the nodes of exactly those kinds (case-sensitive);
+        `limit` is clamped to 1..50 and a limit that is not a number means 10. The text is untrusted: it is bound as a
+        parameter and its LIKE wildcards are made literal. Rank, de-duplication and the limit are done in SQL."""
+        needle = fold(str(text)).strip()
+        if not needle:
+            return []
+        limit = max(1, min(50, _whole(limit, 10)))
+        kinds = [kinds] if isinstance(kinds, str) else kinds
+        wanted = sorted({k for k in (kinds or ()) if isinstance(k, str) and k})
+        query = (
+            "SELECT iri, text, min(printf('%d %06d %s', rank, length(text), text)) AS key FROM ("
+            "SELECT iri, text, CASE WHEN f = ? THEN 0 WHEN f LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END AS rank, "
+            "CASE WHEN instr(iri, '/id/') > 0 THEN substr(iri, instr(iri, '/id/') + 4) ELSE '' END AS rest "
+            "FROM (SELECT iri, text, trim(fold(text)) AS f FROM label WHERE fold(text) LIKE ? ESCAPE '\\')"
+            ")"
+        )
+        params: list = [needle, f"{_like(needle)}%", f"%{_like(needle)}%"]
+        if wanted:
+            query += f" WHERE {self._KIND_SQL} IN ({_placeholders(len(wanted))})"
+            params += wanted
+        query += " GROUP BY iri ORDER BY key, iri LIMIT ?"
+        params.append(limit)
+        return [LabelMatch(iri, label, _kind_of(iri)) for iri, label, _ in self._db.execute(query, params)]
+
+    def claims_to_range(
+        self, from_ordinal: int, to_ordinal: int, predicates: Iterable[str] | None = None, limit: int = 20
+    ) -> list[Claim]:
+        """The claims backed by a passage that overlaps [from_ordinal, to_ordinal] (the reverse of claims_from): the
+        best score, then votes, first and a claim without a score last, then by IRI; `limit` is clamped to 1..50."""
+        from_ordinal, to_ordinal = _whole(from_ordinal), _whole(to_ordinal)
+        if from_ordinal is None or to_ordinal is None or from_ordinal > to_ordinal:
+            return []
+        from_ordinal, to_ordinal = (max(-(2**63), min(2**63 - 1, n)) for n in (from_ordinal, to_ordinal))
+        limit = max(1, min(50, _whole(limit, 20)))
+        props = sorted(set(predicates or ()))
+        query = (
+            "SELECT c.iri FROM claim c WHERE c.iri IN (SELECT claim FROM backed WHERE passage IN "
+            "(SELECT iri FROM passage WHERE from_ordinal <= ? AND to_ordinal >= ?))"
+        )
+        params: list = [to_ordinal, from_ordinal]
+        if props:
+            query += f" AND c.predicate IN ({_placeholders(len(props))})"
+            params += props
+        query += (
+            " GROUP BY c.iri ORDER BY max(c.score) IS NULL, max(c.score) DESC, max(c.votes) IS NULL, "
+            "max(c.votes) DESC, c.iri LIMIT ?"
+        )
+        order = [row[0] for row in self._db.execute(query, (*params, limit))]
+        if not order:
+            return []
+        found = {
+            claim.iri: claim
+            for claim in self._claims(
+                f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE iri IN ({_placeholders(len(order))}) "
+                "ORDER BY iri",
+                tuple(order),
+            )
+        }
+        return [found[iri] for iri in order if iri in found]
 
     def source(self, iri: str) -> Source | None:
         row = self._db.execute(
