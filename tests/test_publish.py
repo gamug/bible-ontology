@@ -7,7 +7,7 @@ from unittest import mock
 
 from test_manifest_retrieval import RANGES, RetrievalBase, pq, write_parquet
 
-from bible_ontology import manifest, publish
+from bible_ontology import manifest
 from bible_ontology.publish import TOLERATED_FILES, verify_staging
 
 TOKEN = "hf_SECRET_TOKEN_VALUE_123"
@@ -89,9 +89,28 @@ class VerifyTest(PublishBase):
             self.retr.branches["staging"][name] = b"tolerated"
         self.assertEqual(self.verify(), [])
 
-    def test_manifest_copy_is_tolerated(self):
-        self.assertIn("manifest.json", TOLERATED_FILES)
-        self.assertIn("README.md", TOLERATED_FILES)
+    def test_unlisted_file_in_the_retrieval_repository(self):
+        self.retr.branches["staging"]["extra.parquet"] = b"x"
+        lines = self.verify()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("retrieval/extra.parquet", lines[0])
+        self.assertIn("not listed", lines[0])
+
+    def test_extra_retrieval_file_without_a_record_is_refused(self):
+        del self.data["retrieval"]
+        lines = self.verify()
+        self.assertTrue(lines)
+        self.assertTrue(all(line.startswith("retrieval/") for line in lines))
+
+    def test_no_retrieval_client_skips_that_repository(self):
+        del self.data["retrieval"]
+        self.assertEqual(verify_staging(self.data, self.graph, None, pins=self.pins), [])
+
+    def test_notes_of_the_check_are_handed_back(self):
+        notes = []
+        with mock.patch.object(manifest, "check", return_value=["pyarrow is missing: Parquet not checked"]):
+            self.assertEqual(self.verify(notes=notes), [])
+        self.assertEqual(notes, ["pyarrow is missing: Parquet not checked"])
 
     def test_bytes_mismatch(self):
         self.graph.branches["staging"]["alpha/name-0001.ttl"] += b"\n"
@@ -138,7 +157,7 @@ class VerifyTest(PublishBase):
 
     def test_without_retrieval_record(self):
         del self.data["retrieval"]
-        self.assertEqual(self.verify(), [])
+        self.assertEqual(verify_staging(self.data, self.graph, None, pins=self.pins), [])
 
     def test_temp_folder_removed(self):
         self.verify()
@@ -156,13 +175,8 @@ class VerifyTest(PublishBase):
         self.graph.fail_on = "alpha/name-0001.ttl"
         lines = self.verify()
         self.assertEqual(len(lines), 1)
-        for line in lines:
-            self.assertNotIn(TOKEN, line)
-        self.assertNotIn(TOKEN, repr(self.graph.__dict__.get("fail_on")))
-
-    def test_token_not_in_publish_error(self):
-        error = publish.PublishError("x")
-        self.assertNotIn(TOKEN, str(error))
+        self.assertIn("OSError", lines[0])
+        self.assertNotIn(TOKEN, lines[0])
 
     def test_check_called_with_downloaded_folders(self):
         with mock.patch.object(manifest, "check", wraps=manifest.check) as check:

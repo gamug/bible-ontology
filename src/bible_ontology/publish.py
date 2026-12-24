@@ -80,13 +80,16 @@ def _verify_repository(
 
 
 def verify_staging(
-    data: dict, graph_client: HubClient, retrieval_client: HubClient, keep_dir=None, *, pins=None
+    data: dict, graph_client: HubClient, retrieval_client: HubClient | None, keep_dir=None, *, pins=None, notes=None
 ) -> list[str]:
     """Refusal lines for the staging branches against the manifest `data`; an empty list means verified.
 
     The files are downloaded into a temporary folder that is removed afterwards, or into `keep_dir/graph` and
     `keep_dir/retrieval` when `keep_dir` is given (the later SHACL step reads them there). When every file is
-    present and matches, `manifest.check` runs over the downloaded folders, the retrieval record included.
+    present and matches, `manifest.check` runs over the downloaded folders, the retrieval record included; the notes it
+    returns about checks that could not run (pyarrow missing) are appended to `notes` when a list is given, so the
+    caller can show that "verified" skipped them. Without a `retrieval_client` the retrieval repository is not looked at
+    (a release with no retrieval record); with one, its files must match the record, or be absent when there is none.
     """
     graph_expected = {s["path"]: s for s in data.get("shards", [])}
     retrieval = data.get("retrieval")
@@ -97,14 +100,16 @@ def verify_staging(
         graph_dir.mkdir(parents=True, exist_ok=True)
         retrieval_dir.mkdir(parents=True, exist_ok=True)
         lines = _verify_repository("graph", graph_client, graph_expected, graph_dir)
-        if retrieval:
+        if retrieval_client is not None:
             lines += _verify_repository("retrieval", retrieval_client, retrieval_expected, retrieval_dir)
         if lines:
             return lines
         try:
-            manifest.check(data, graph_dir, pins=pins, retrieval=retrieval_dir if retrieval else None)
+            found = manifest.check(data, graph_dir, pins=pins, retrieval=retrieval_dir if retrieval else None)
         except ManifestError as error:
             return [f"manifest: {' '.join(str(error).split())}"]
+        if notes is not None:
+            notes.extend(found or [])
         return []
 
     if keep_dir is not None:
