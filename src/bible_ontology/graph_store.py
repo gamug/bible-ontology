@@ -489,6 +489,19 @@ class GraphStore:
         )
         return self._claims(query, (subject, *props, limit))
 
+    def claims_to_node(self, obj: str, predicates: Iterable[str], limit: int = 50) -> list[Claim]:
+        """The claims with one of the predicates whose object is this node (the reverse of claims_from, for a node
+        that is not a passage, such as a name form), with their backing, by predicate, subject, IRI; `limit` 1..50."""
+        props = sorted(set(predicates))
+        if not props:
+            return []
+        limit = max(1, min(50, _whole(limit, 50)))
+        query = (
+            f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE object = ? AND predicate IN "
+            f"({_placeholders(len(props))}) ORDER BY predicate, subject, iri LIMIT ?"
+        )
+        return self._claims(query, (obj, *props, limit))
+
     def _backing(self, claims: list[str]) -> dict[str, tuple[str, ...]]:
         """The backing passages of many claims, in few queries."""
         found: dict[str, list[str]] = {}
