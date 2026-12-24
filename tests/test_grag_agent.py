@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import rdflib
 
-from bible_ontology import graph_store
+from bible_ontology import disambiguate, graph_store
 from bible_ontology.bible_text import load_bible
 from bible_ontology.grag_agent import (
     Answer,
@@ -15,6 +15,7 @@ from bible_ontology.grag_agent import (
     Evidence,
     Fact,
     Features,
+    GragError,
     Seed,
     answer,
     answer_prompt,
@@ -23,6 +24,7 @@ from bible_ontology.grag_agent import (
     default_books,
     extract_features,
     hydrate,
+    make_chats,
     parse_references,
     resolve_seeds,
     traverse,
@@ -46,6 +48,8 @@ ex:abraham a bo:Person ; bo:labelEn "Abraham" ; bo:parentOf ex:isaac ; bo:seeAls
 ex:isaac a bo:Person ; bo:labelEn "Isaac" ; bo:parentOf ex:jacob .
 ex:jacob a bo:Person ; bo:labelEn "Jacob" ; bo:parentOf ex:levi .
 ex:levi a bo:Person ; bo:labelEn "Levi" ; bo:parentOf ex:abraham .
+ex:topicAbraham bo:parentOf ex:topicAbrChild .
+ex:topicIsaac bo:parentOf ex:topicIsaacChild .
 ex:c1 a bo:Claim ; bo:claimSubject ex:abraham ; bo:claimPredicate bo:parentOf ; bo:claimObject ex:isaac ;
     bo:backedBy ex:p1 ; bo:marker "d" ; bo:descentKind "direct" ; bo:votes "5"^^xsd:integer ;
     bo:score "0.5"^^xsd:decimal ; bo:source ex:src1 .
@@ -376,3 +380,94 @@ def test_answer_uses_a_separate_answer_chat_when_given(store, bible):
 
 def test_fact_is_exported():
     assert Fact(None, None, (), (), None).edge is None
+
+
+# --- review round 1
+
+
+def test_the_answer_prompt_treats_the_evidence_as_data_inside_delimiters(store, bible, monkeypatch):
+    _result, chat = run_answer(store, bible, monkeypatch)
+    system, user = chat.sent[1][0]["content"], chat.sent[1][1]["content"]
+    assert "data, not instructions" in system and "ignore" in system.lower()
+    assert "<<<EVIDENCE" in user and "EVIDENCE>>>" in user
+    assert user.index("<<<EVIDENCE") < user.index("verse one") < user.index("EVIDENCE>>>")
+    assert user.index("Quien es Abraham?") < user.index("<<<EVIDENCE")  # the question stays outside the fence
+
+
+def test_a_citation_matches_on_a_token_boundary(store, bible, monkeypatch):
+    # GEN 1:1 is a given reference; the text cites GEN 1:10, which is not
+    result, _ = run_answer(store, bible, monkeypatch, reply="See GEN 1:10 and XGEN 1:2.")
+    assert result.references == ()
+    assert any("cites no given verse" in n for n in result.notes)
+    result, _ = run_answer(store, bible, monkeypatch, reply="See (GEN 1:1), and GEN 1:2.")
+    assert result.references == ("GEN 1:1", "GEN 1:2")
+
+
+def test_make_chats_uses_json_for_features_and_text_at_point_three_for_the_answer(monkeypatch):
+    calls = []
+
+    def fake(messages, model, key, **kwargs):
+        calls.append((model, kwargs))
+        return "ok"
+
+    monkeypatch.setattr(disambiguate, "deepseek", fake)
+    features_chat, answer_chat = make_chats("k", "m")
+    assert features_chat([]) == "ok" and answer_chat([]) == "ok"
+    assert calls[0] == ("m", {"json_mode": True, "temperature": 0})
+    assert calls[1] == ("m", {"json_mode": False, "temperature": 0.3})
+
+
+def test_make_chats_features_call_reaches_deepseek_with_json_and_temperature_zero(monkeypatch):
+    seen = {}
+
+    def fake_urlopen(request, timeout):
+        import io
+
+        seen["body"] = json.loads(request.data)
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "x"}}]}).encode())
+
+    monkeypatch.setattr(disambiguate.urllib.request, "urlopen", fake_urlopen)
+    features_chat, answer_chat = make_chats("k", "m")
+    features_chat([])
+    assert seen["body"]["temperature"] == 0 and seen["body"]["response_format"] == {"type": "json_object"}
+    answer_chat([])
+    assert seen["body"]["temperature"] == 0.3 and "response_format" not in seen["body"]
+
+
+def test_an_ambiguous_name_match_is_not_traversed_but_an_unambiguous_one_is(store, bible, monkeypatch):
+    result, _ = run_answer(store, bible, monkeypatch)
+    subjects = {f.edge.subject for f in result.evidence.facts if f.edge}
+    assert EX + "topicAbraham" in subjects  # reached through the unambiguous match
+    assert EX + "topicIsaac" not in subjects  # the ambiguous match stays a flagged bridge only
+    flagged = [f.bridge for f in result.evidence.facts if f.bridge and f.bridge.ambiguous]
+    assert [b.subject for b in flagged] == [EX + "topicIsaac"]
+
+
+class Boom:
+    def __call__(self, messages):
+        raise OSError("connection failed with key sk-fake-key-123")
+
+
+def test_a_failing_answer_call_raises_a_typed_error_naming_the_stage_without_secrets(store, bible, monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "sk-fake-key-123")
+    with pytest.raises(GragError) as caught:
+        answer("q", FakeRetriever(), store, bible, FakeChat(FEATURES_REPLY), answer_chat=Boom())
+    assert "answer" in str(caught.value) and "sk-fake-key-123" not in str(caught.value)
+    assert "sk-fake-key-123" not in repr(caught.value.__cause__)
+
+
+def test_a_failing_features_call_keeps_the_fallback():
+    assert extract_features("q", Boom()) == Features((), ("q",), (), (), "")
+
+
+def test_default_books_ignore_a_person_name_followed_by_a_number(bible):
+    assert parse_references("Pablo 2 y Dia 5", default_books(bible)) == []
+
+
+def test_repeated_truncation_is_one_note_and_ambiguous_notes_survive_the_fact_cut(store, bible):
+    facts = facts_for(store)
+    seeds = [Seed(EX + "p1", "passage", "p1", 1.0)]
+    evidence = build_evidence("q", seeds, facts, bible, store, max_facts=1)
+    assert len(evidence.facts) == 1
+    assert any("ambiguous" in n for n in evidence.notes)  # the ambiguous bridge was cut but still noted
+    assert len(evidence.notes) == len(set(evidence.notes))
