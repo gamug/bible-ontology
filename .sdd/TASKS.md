@@ -91,7 +91,7 @@ Gate for the whole Work Item: `adr-039` was accepted by the owner on 2026-12-24 
 
 Gate for the whole Work Item: the owner's answers of 2026-12-24 (section 14.8 of the design). Shared rules: test-first, pytest, no network, no real LLM, no real Bible text, no key; every fixture is small invented data; one pull request per task, at least two commented review rounds. The gather stays code with no model call and sends nothing new to DeepSeek. Every budget is a proposal of the design file.
 
-- [x] **TASK-148** (WI-037; documentation) `docs/design/grag-thinking.md` section 14, WI-037 in `.sdd/PLAN.md` and `.sdd/TASKS.md`, and the amendment line of `adr-039`. No dependency. Ticked in its pull request when merged.
+- [x] **TASK-148** (WI-037; documentation) `docs/design/grag-thinking.md` section 14, WI-037 in `.sdd/PLAN.md` and `.sdd/TASKS.md`, and the amendment line of `adr-039`. No dependency. Ticked in its own pull request, which closes the task when merged.
 
 - [ ] **TASK-149** (WI-037; `AC-FR027-07`) The read fix and the offline replay. Depends on TASK-148.
   - Files: `src/bible_ontology/thinking_gather.py`, `tests/test_thinking_gather.py`, the replay command beside `src/bible_ontology/evaluate_navigator.py` with its tests and README row.
