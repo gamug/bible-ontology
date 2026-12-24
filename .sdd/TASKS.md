@@ -18,7 +18,7 @@ This Work Item implements `FR-025` (Should Have) as `adr-035` describes: it buil
 
 ### TASK-121 - Extract the rows to be vectorised
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-032
 - **Depends on:** TASK-120
 - **Acceptance criteria:** AC-FR025-01

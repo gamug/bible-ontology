@@ -20,6 +20,7 @@ DEFAULT_ONTOLOGY = Path(__file__).resolve().parents[2] / "ontology"
 DIMENSION = 768  # multilingual-e5-base (adr-035); int8 gives one byte per dimension
 CACHE_NAME = "retrieval-size.json"
 TBOX = "TBox term"
+TBOX_CLASS = "TBox"
 # (class shown, the type to look for in a shard, the text property); the order of the table
 SHARD_CLASSES = [
     ("bo:AiDescription", BO.AiDescription, BO.descriptionText),
@@ -127,8 +128,8 @@ def render(rows: list[dict], date: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _parse_shard(path: Path) -> dict:
-    """{class: {subject IRI: characters of its text}} for the retrieval classes found in one shard."""
+def parse_shard_texts(path: Path) -> dict[str, dict[str, str]]:
+    """{class: {subject IRI: text}} for the retrieval classes found in one shard (first text in sorted order)."""
     graph = rdflib.Graph()
     graph.parse(path, format="turtle")
     found = {}
@@ -136,13 +137,18 @@ def _parse_shard(path: Path) -> dict:
         rows = {}
         for subject in graph.subjects(RDF.type, rdf_class):
             texts = sorted(str(o) for o in graph.objects(subject, text_property))
-            if texts:
-                rows[str(subject)] = len(texts[0])
+            if texts and texts[0]:
+                rows[str(subject)] = texts[0]
         found[name] = rows
     return found
 
 
-def _can_hold(data: bytes) -> bool:
+def _parse_shard(path: Path) -> dict:
+    """{class: {subject IRI: characters of its text}} for the retrieval classes found in one shard."""
+    return {name: {i: len(t) for i, t in rows.items()} for name, rows in parse_shard_texts(path).items()}
+
+
+def can_hold(data: bytes) -> bool:
     """A shard with neither word cannot hold a Topic, SearchTopic or AiDescription, so it is not parsed."""
     return b"Topic" in data or b"AiDescription" in data
 
@@ -162,8 +168,8 @@ def _save_cache(path: Path, shards: dict) -> None:
     os.replace(temp, path)
 
 
-def _tbox(ontology: Path) -> dict[str, int]:
-    """{term IRI: characters of its label and comment} for the `bo:` classes and properties of ontology/*.ttl."""
+def tbox_parts(ontology: Path) -> dict[str, list[str]]:
+    """{term IRI: [label, comment]} (the parts that exist) for the `bo:` classes and properties of ontology/*.ttl."""
     graph = rdflib.Graph()
     files = sorted(Path(ontology).glob("*.ttl"))
     if not files:
@@ -176,13 +182,19 @@ def _tbox(ontology: Path) -> dict[str, int]:
             continue
         if not TERM_TYPES.intersection(graph.objects(subject, RDF.type)):
             continue
-        chars = 0
+        parts = []
         for predicate in (RDFS.label, RDFS.comment):
             texts = sorted(str(o) for o in graph.objects(subject, predicate))
-            chars += len(texts[0]) if texts else 0
-        if chars:
-            rows[str(subject)] = chars
+            if texts and texts[0]:
+                parts.append(texts[0])
+        if parts:
+            rows[str(subject)] = parts
     return rows
+
+
+def _tbox(ontology: Path) -> dict[str, int]:
+    """{term IRI: characters of its label and comment} for the `bo:` classes and properties of ontology/*.ttl."""
+    return {iri: sum(len(p) for p in parts) for iri, parts in tbox_parts(ontology).items()}
 
 
 def measure_retrieval(build, ontology=None, keys=None) -> list[dict]:
@@ -206,7 +218,7 @@ def measure_retrieval(build, ontology=None, keys=None) -> list[dict]:
                 classes = old["classes"]
             else:
                 shard = build / path
-                classes = _parse_shard(shard) if _can_hold(shard.read_bytes()) else {}
+                classes = _parse_shard(shard) if can_hold(shard.read_bytes()) else {}
             fresh[path] = {"sha256": digest, "classes": classes}
             for name, rows in classes.items():
                 for iri, chars in rows.items():
