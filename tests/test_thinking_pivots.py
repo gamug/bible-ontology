@@ -2,7 +2,9 @@
 
 import unicodedata
 
-from bible_ontology import answer_labels, navigator_strands
+import pytest
+
+from bible_ontology import answer_labels
 from bible_ontology.navigator_tools import STOPWORDS
 from bible_ontology.thinking_gather import Pivots, question_pivots
 
@@ -10,6 +12,9 @@ BOOKS = {"zeta": 7, "alfa": 3}
 
 
 def test_labels_live_in_a_strands_free_module():
+    pytest.importorskip("strands")
+    from bible_ontology import navigator_strands
+
     assert navigator_strands.ANSWER_LABELS is answer_labels.ANSWER_LABELS
     assert navigator_strands.CONFIDENCE_LABELS is answer_labels.CONFIDENCE_LABELS
     assert answer_labels.ANSWER_LABELS["answer"] == "Respuesta"
