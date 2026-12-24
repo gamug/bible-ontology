@@ -212,6 +212,17 @@ def test_default_books_reads_codes_and_names(bible):
     assert parse_references("1 Cor 13", books) == [(46_013_001, 46_013_999)]
 
 
+def test_default_books_read_the_common_spanish_abbreviations(bible):
+    books = default_books(bible)
+    text = "Gn 5:23, 1Cr 1:3, Lc 3:37, Heb 11:5, Jud 1:14, 2R 2:11, Sal 89:48, Jn 8:51, Hch 2:24, Éx 2:10"
+    assert [first // 1_000_000 for first, _ in parse_references(text, books)] == [1, 13, 42, 58, 65, 12, 19, 43, 44, 2]
+
+
+def test_spanish_abbreviations_do_not_turn_common_words_into_books(bible):
+    books = default_books(bible)
+    assert parse_references("mi 5 y os 3 y am 2", books) == []
+
+
 # --- resolve_seeds
 
 

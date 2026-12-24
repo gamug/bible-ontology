@@ -163,9 +163,84 @@ def _normal(text: str) -> str:
     return " ".join(words)
 
 
+# The usual Spanish abbreviations, by USFM code. "Os", "Mi" and "Am" are left out: they are ordinary words
+# ("os 3", "mi 5"), and the full names in the Bible file already cover those books.
+SPANISH_ABBREVIATIONS = {
+    "GEN": ("Gn",),
+    "EXO": ("Éx", "Ex"),
+    "LEV": ("Lv",),
+    "NUM": ("Nm",),
+    "DEU": ("Dt",),
+    "JOS": ("Jos",),
+    "JDG": ("Jue",),
+    "RUT": ("Rt",),
+    "1SA": ("1S",),
+    "2SA": ("2S",),
+    "1KI": ("1R",),
+    "2KI": ("2R",),
+    "1CH": ("1Cr",),
+    "2CH": ("2Cr",),
+    "EZR": ("Esd",),
+    "NEH": ("Neh",),
+    "EST": ("Est",),
+    "JOB": ("Job",),
+    "PSA": ("Sal",),
+    "PRO": ("Pr",),
+    "ECC": ("Ec",),
+    "SNG": ("Cnt",),
+    "ISA": ("Is",),
+    "JER": ("Jer",),
+    "LAM": ("Lm",),
+    "EZK": ("Ez",),
+    "DAN": ("Dn",),
+    "HOS": ("Oseas",),
+    "JOL": ("Jl",),
+    "AMO": ("Amós",),
+    "OBA": ("Abd",),
+    "JON": ("Jon",),
+    "NAM": ("Nah",),
+    "HAB": ("Hab",),
+    "ZEP": ("Sof",),
+    "HAG": ("Hag",),
+    "ZEC": ("Zac",),
+    "MAL": ("Mal",),
+    "MAT": ("Mt",),
+    "MRK": ("Mr", "Mc"),
+    "LUK": ("Lc",),
+    "JHN": ("Jn",),
+    "ACT": ("Hch",),
+    "ROM": ("Ro", "Rm"),
+    "1CO": ("1Co",),
+    "2CO": ("2Co",),
+    "GAL": ("Gá", "Ga"),
+    "EPH": ("Ef",),
+    "PHP": ("Fil",),
+    "COL": ("Col",),
+    "1TH": ("1Ts",),
+    "2TH": ("2Ts",),
+    "1TI": ("1Ti",),
+    "2TI": ("2Ti",),
+    "TIT": ("Tit",),
+    "PHM": ("Flm",),
+    "HEB": ("Heb",),
+    "JAS": ("Stg",),
+    "1PE": ("1P",),
+    "2PE": ("2P",),
+    "1JN": ("1Jn",),
+    "2JN": ("2Jn",),
+    "3JN": ("3Jn",),
+    "JUD": ("Jud",),
+    "REV": ("Ap",),
+}
+
+
 def default_books(bible: Bible) -> dict[str, int]:
-    """Book name or code to book order: the USFM codes and the names in the local Bible file."""
+    """Book name or code to book order: the USFM codes, the usual Spanish abbreviations and the Bible file's names."""
     books = {_normal(code): order for order, code in USFM.items()}
+    codes = {code: order for order, code in USFM.items()}
+    for code, abbreviations in SPANISH_ABBREVIATIONS.items():
+        for abbreviation in abbreviations:
+            books.setdefault(_normal(abbreviation), codes[code])
     for order in USFM:
         name = bible.book_name(order)
         if name:
