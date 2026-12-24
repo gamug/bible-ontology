@@ -225,6 +225,33 @@ class GraphStoreTest(unittest.TestCase):
             GraphStore(self.db)
         self.db.unlink()  # fails on Windows while a connection is left open
 
+    def test_an_index_with_the_old_layout_is_rebuilt(self):
+        self.db.parent.mkdir(parents=True)
+        with closing(sqlite3.connect(self.db)) as old:
+            old.executescript(
+                "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+                "CREATE TABLE edge (subject TEXT, predicate TEXT, object TEXT, shard TEXT,"
+                " PRIMARY KEY (subject, predicate, object));"
+                "CREATE TABLE claim (iri TEXT PRIMARY KEY, shard TEXT);"
+                "INSERT INTO meta VALUES ('stamp', '{\"version\": 1, \"chainable\": []}');"
+                "INSERT INTO meta VALUES ('complete', '1');"
+            )
+        self.assertEqual(self.build_index(), 3)
+        self.assertEqual(self.open().label(EX + "abraham"), "Abraham")
+        self.assertEqual(self.build_index(), 0)
+
+    def test_a_path_with_a_space_a_hash_and_a_percent_opens(self):
+        self.db = self.root / "my graph #1 100%" / "index.sqlite"
+        self.assertEqual(self.store().label(EX + "abraham"), "Abraham")
+
+    def test_a_garbage_index_file_raises_graph_store_error(self):
+        self.db.parent.mkdir(parents=True)
+        self.db.write_bytes(b"this is not a database " * 200)
+        with self.assertRaises(GraphStoreError):
+            self.build_index()
+        with self.assertRaises(GraphStoreError):
+            GraphStore(self.db)
+
     def test_a_write_through_the_store_fails(self):
         store = self.store()
         with self.assertRaises(sqlite3.OperationalError):

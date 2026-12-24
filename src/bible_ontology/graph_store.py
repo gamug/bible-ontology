@@ -1,8 +1,9 @@
 """Read-only graph loader over the built shards: a SQLite index of edges, claims and passages (WI-034, adr-037).
 
-The index is built from `build/<source>/<kind>-NNNN.ttl`, one shard at a time so memory stays bounded, and it is rebuilt
-only for the shards whose SHA-256 or `rdflib` version changed. `GraphStore` opens it read-only; nothing under
-`build/` is written and nothing is uploaded.
+The index is built from `build/<source>/<kind>-NNNN.ttl`, one shard at a time, and it is rebuilt only for the shards
+whose SHA-256 or `rdflib` version changed. A shard is parsed whole, so RAM grows with the size of the largest shard.
+A claim without `bo:claimSubject` is skipped, and where a property has several values the smallest (as text) is kept.
+`GraphStore` opens the index read-only; nothing under `build/` is written and nothing is uploaded.
 """
 
 import argparse
@@ -299,7 +300,6 @@ def build_index(build: Path, db: Path, ontology: Path = DEFAULT_ONTOLOGY, *, pro
             f"{build}: is not a folder; build the graph first with `uv run python -m bible_ontology.convert <source>`"
         )
     chainable = read_chainable(ontology)
-    version = rdflib.__version__
     shards = _finished_shards(build)
     digests = {}
     for path, shard in shards:
@@ -314,38 +314,57 @@ def build_index(build: Path, db: Path, ontology: Path = DEFAULT_ONTOLOGY, *, pro
         digests[path] = digest
     db.parent.mkdir(parents=True, exist_ok=True)
     stamp = json.dumps({"version": VERSION, "chainable": sorted(chainable)})
-    with closing(sqlite3.connect(db)) as conn:
-        conn.executescript(SCHEMA)
+    try:
+        with closing(sqlite3.connect(db)) as conn:
+            return _sync(conn, shards, digests, chainable, stamp, progress)
+    except sqlite3.Error as error:
+        raise GraphStoreError(f"{db}: cannot be used as the graph index ({error}); delete it and rebuild") from None
+
+
+def _reset(conn: sqlite3.Connection) -> None:
+    """Drop every table and index, so an index of another layout or ontology is rebuilt from scratch."""
+    for kind, name in conn.execute("SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall():
+        if kind == "table":
+            conn.execute(f'DROP TABLE IF EXISTS "{name}"')
+    conn.commit()
+
+
+def _sync(conn, shards, digests, chainable, stamp, progress) -> int:
+    version = rdflib.__version__
+    try:
         row = conn.execute("SELECT value FROM meta WHERE key = 'stamp'").fetchone()
-        if row is None or row[0] != stamp:
-            for path in [r[0] for r in conn.execute("SELECT path FROM shard")]:
-                _forget(conn, path)
-            conn.execute("INSERT OR REPLACE INTO meta VALUES ('stamp', ?)", (stamp,))
-            conn.execute("INSERT OR REPLACE INTO meta VALUES ('complete', '0')")
-            conn.commit()
-        recorded = dict(conn.execute("SELECT path, sha256 || ' ' || rdflib FROM shard"))
-        gone = sorted(set(recorded) - set(digests))
-        todo = [(p, s) for p, s in shards if recorded.get(p) != f"{digests[p]} {version}"]
-        if gone or todo:
-            conn.execute("INSERT OR REPLACE INTO meta VALUES ('complete', '0')")
-            conn.commit()
-        for path in gone:
-            _forget(conn, path)
-            conn.commit()
-        parsed = 0
-        for path, shard in bars.track(todo, "[graph] shards", "shard") if progress else todo:
-            rows = parse_shard(shard, chainable)
-            try:
-                _forget(conn, path)
-                _insert(conn, path, rows)
-                conn.execute("INSERT INTO shard VALUES (?,?,?)", (path, digests[path], version))
-                conn.commit()
-            except BaseException:
-                conn.rollback()
-                raise
-            parsed += 1
-        conn.execute("INSERT OR REPLACE INTO meta VALUES ('complete', '1')")
+    except sqlite3.OperationalError:  # no meta table: a new file, or one of another layout
+        row = None
+    if row is None or row[0] != stamp:
+        _reset(conn)
+    conn.executescript(SCHEMA)
+    if row is None or row[0] != stamp:
+        conn.execute("INSERT OR REPLACE INTO meta VALUES ('stamp', ?)", (stamp,))
+        conn.execute("INSERT OR REPLACE INTO meta VALUES ('complete', '0')")
         conn.commit()
+    recorded = dict(conn.execute("SELECT path, sha256 || ' ' || rdflib FROM shard"))
+    gone = sorted(set(recorded) - set(digests))
+    todo = [(p, s) for p, s in shards if recorded.get(p) != f"{digests[p]} {version}"]
+    if gone or todo:
+        conn.execute("INSERT OR REPLACE INTO meta VALUES ('complete', '0')")
+        conn.commit()
+    for path in gone:
+        _forget(conn, path)
+        conn.commit()
+    parsed = 0
+    for path, shard in bars.track(todo, "[graph] shards", "shard") if progress else todo:
+        rows = parse_shard(shard, chainable)
+        try:
+            _forget(conn, path)
+            _insert(conn, path, rows)
+            conn.execute("INSERT INTO shard VALUES (?,?,?)", (path, digests[path], version))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        parsed += 1
+    conn.execute("INSERT OR REPLACE INTO meta VALUES ('complete', '1')")
+    conn.commit()
     return parsed
 
 
@@ -358,7 +377,7 @@ class GraphStore:
             raise GraphStoreError(
                 f"{db}: no graph index there; build it with `uv run python -m bible_ontology.graph_store`"
             )
-        self._db = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True, check_same_thread=False)
+        self._db = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
         try:
             complete = self._db.execute("SELECT value FROM meta WHERE key = 'complete'").fetchone()
             stamp = self._db.execute("SELECT value FROM meta WHERE key = 'stamp'").fetchone()
