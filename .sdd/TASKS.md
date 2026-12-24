@@ -18,7 +18,7 @@ This Work Item implements `FR-020` as `adr-036` describes: the owner stages the 
 
 ### TASK-125 - Verify the staged files against the manifest
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-025
 - **Depends on:** TASK-124
 - **Acceptance criteria:** AC-FR020-01
