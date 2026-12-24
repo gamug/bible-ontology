@@ -26,7 +26,7 @@ dev = [
 # WI-032 (TASK-123): the int8 vectors; CI never installs this group (uv sync --locked --group retrieval).
 retrieval = [
     "onnxruntime-gpu>=1.20",
-    "tokenizers>=0.21",
+    "tokenizers>=0.21,<1",
     "huggingface_hub>=0.30",
     "numpy>=2.0",
     "pyarrow>=18",
