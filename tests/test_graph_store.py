@@ -272,6 +272,16 @@ class GraphStoreTest(unittest.TestCase):
         )
         self.assertEqual(store.neighbours(EX + "abraham", []), [])
 
+    def test_claims_from_lists_the_claims_of_a_subject_for_the_predicates_with_their_backing(self):
+        store = self.store()
+        found = store.claims_from(EX + "abraham", [BO + "parentOf"])
+        self.assertEqual([c.iri for c in found], [EX + "c1", EX + "c2"])
+        self.assertEqual(found[0].passages, (EX + "p1",))
+        self.assertEqual(found[0].object, EX + "isaac")
+        self.assertEqual(len(store.claims_from(EX + "abraham", [BO + "parentOf"], limit=1)), 1)
+        self.assertEqual(store.claims_from(EX + "abraham", []), [])
+        self.assertEqual(store.claims_from(EX + "abraham", [BO + "occursIn"]), [])
+
     def test_name_matches_from_either_side_carry_ambiguous(self):
         store = self.store()
         expected = NameMatch(EX + "topicAbraham", EX + "abraham", True, "exact-normalised", 2, EX + "src2")

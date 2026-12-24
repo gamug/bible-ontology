@@ -410,15 +410,14 @@ class GraphStore:
         )
         return [Edge(*row) for row in self._db.execute(query, (iri, *props))]
 
-    def claims_for(self, subject: str, predicate: str | None, obj: str) -> list[Claim]:
-        """The claims of this subject, predicate and object; None matches a claim with no predicate (a name match)."""
-        query = (
-            "SELECT DISTINCT iri, kind, predicate, subject, object, marker, descent_kind, votes, score, source, "
-            "ambiguous, method, candidate_count FROM claim WHERE subject = ? AND predicate IS ? AND object = ? "
-            "ORDER BY iri"
-        )
+    _CLAIM_COLUMNS = (
+        "iri, kind, predicate, subject, object, marker, descent_kind, votes, score, source, ambiguous, method, "
+        "candidate_count"
+    )
+
+    def _claims(self, query: str, params: tuple) -> list[Claim]:
         found = {}
-        for row in self._db.execute(query, (subject, predicate, obj)):
+        for row in self._db.execute(query, params):
             found.setdefault(row[0], row)
         backing = self._backing(list(found))
         return [
@@ -428,6 +427,26 @@ class GraphStore:
             )
             for iri, row in found.items()
         ]  # fmt: skip
+
+    def claims_for(self, subject: str, predicate: str | None, obj: str) -> list[Claim]:
+        """The claims of this subject, predicate and object; None matches a claim with no predicate (a name match)."""
+        query = (
+            f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE subject = ? AND predicate IS ? AND object = ? "
+            "ORDER BY iri"
+        )
+        return self._claims(query, (subject, predicate, obj))
+
+    def claims_from(self, subject: str, predicates: Iterable[str], limit: int = 500) -> list[Claim]:
+        """The claims of this subject with one of the predicates (any object), with their backing, by IRI."""
+        props = sorted(set(predicates))
+        if not props:
+            return []
+        marks = ",".join("?" * len(props))
+        query = (
+            f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE subject = ? AND predicate IN ({marks}) "
+            "ORDER BY predicate, object, iri LIMIT ?"
+        )
+        return self._claims(query, (subject, *props, limit))
 
     def _backing(self, claims: list[str]) -> dict[str, tuple[str, ...]]:
         """The backing passages of many claims, in few queries."""
