@@ -310,4 +310,8 @@ class TokenizersPinTest(unittest.TestCase):
         group = tomllib.loads(text)["dependency-groups"]["retrieval"]
         specs = [item for item in group if item.startswith("tokenizers")]
         self.assertEqual(len(specs), 1)
-        self.assertIn("<1", specs[0].replace(" ", ""))
+        from packaging.requirements import Requirement
+
+        specifier = Requirement(specs[0]).specifier
+        self.assertFalse(specifier.contains("1.0.0"))
+        self.assertTrue(specifier.contains("0.23.3"))
