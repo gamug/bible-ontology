@@ -12,7 +12,7 @@ import rdflib
 from bible_ontology import graph_store
 from bible_ontology.bible_text import load_bible
 from bible_ontology.graph_store import GraphStore
-from bible_ontology.navigator_tools import BudgetError, Session, make_tools
+from bible_ontology.navigator_tools import MAX_DUPLICATES, BudgetError, Session, make_tools
 from bible_ontology.passage import BO as _BO
 from bible_ontology.retrieval_search import Hit, SearchError
 
@@ -96,6 +96,22 @@ def graph_ttl() -> str:
     lines.append(
         'passage:GEN.5.1 a bo:Passage ; bo:fromOrdinal "1005001"^^xsd:integer ; bo:toOrdinal "1005001"^^xsd:integer .'
     )
+    lines += [
+        'passage:GEN.6.1 a bo:Passage ; bo:fromOrdinal "1006001"^^xsd:integer ; bo:toOrdinal "1006001"^^xsd:integer .',
+        'passage:GEN.6.2 a bo:Passage ; bo:fromOrdinal "1006002"^^xsd:integer ; bo:toOrdinal "1006002"^^xsd:integer .',
+        (
+            "id:y1 a bo:Claim ; bo:claimSubject passage:GEN.6.1 ; bo:claimPredicate bo:crossReference ; "
+            "bo:claimObject passage:GEN.6.2 ; bo:backedBy passage:GEN.6.1 ; bo:votes 9 ."
+        ),
+    ]
+    lines.append(
+        'passage:GEN.7.1 a bo:Passage ; bo:fromOrdinal "1007001"^^xsd:integer ; bo:toOrdinal "1007001"^^xsd:integer .'
+    )
+    lines += [  # 50 claims over one pair: one row, but the store's fetch is saturated
+        f"id:z{n:02d} a bo:Claim ; bo:claimSubject passage:GEN.7.9 ; bo:claimPredicate bo:crossReference ; "
+        f"bo:claimObject passage:GEN.7.1 ; bo:backedBy passage:GEN.7.1 ; bo:votes {n} ."
+        for n in range(50)
+    ]
     for n in range(24):  # two claims per topic on one passage: 48 claims, 24 rows
         lines.append(f'topic:Twin{n:02d} a bo:Topic ; rdfs:label "Twin {n:02d}" .')
         for copy in "ab":
@@ -557,7 +573,7 @@ def test_trace_holds_references_and_sizes_but_no_verse_text(tools, session):
 def test_trace_records_errors_and_duplicates_without_text(tools, session):
     tools["read_verses"]("nonsense")
     tools["read_verses"]("nonsense")
-    assert len(session.trace) == 2
+    assert len(session.trace) == 1 and session.duplicates == 1
     assert session.trace[0]["hits"] == 0
 
 
@@ -657,4 +673,51 @@ def test_several_references_in_one_call_are_an_error_asking_for_one(tools, sessi
 def test_topics_for_passage_is_truncated_when_duplicate_claims_hide_more_rows(tools):
     result = tools["topics_for_passage"]("GEN 5:1")
     assert len(result["topics"]) == 20
+    assert result["truncated"] is True
+
+
+# --- round 2
+
+
+def test_a_caller_repeating_one_call_forever_hits_the_hard_stop_and_the_trace_stays_small(store, bible):
+    session = Session(store, bible, FakeRetriever())
+    tools = make_tools(session)
+    tools["search_text"]("lunar")
+    with pytest.raises(BudgetError):
+        for _ in range(1000):
+            assert tools["search_text"]("lunar") == {"error": "already called; use the earlier result"}
+    assert session.duplicates == MAX_DUPLICATES + 1
+    assert session.calls == 1  # duplicates are never charged against the calls
+    assert len(session.trace) == 1  # and are a counter, not trace rows
+    with pytest.raises(BudgetError):
+        tools["search_text"]("lunar")
+
+
+def test_ten_duplicates_are_still_answered(store, bible):
+    session = Session(store, bible, FakeRetriever())
+    tools = make_tools(session)
+    tools["search_text"]("lunar")
+    for _ in range(MAX_DUPLICATES):
+        assert "error" in tools["search_text"]("lunar")
+    assert "error" not in tools["search_text"]("luna")
+
+
+def test_fence_removal_repeats_until_the_token_cannot_re_form(session):
+    session.token = "abcd"
+    text = "x abababcdcd y"  # removing "abcd" once leaves "abcd" again
+    fenced = session.fence(text)
+    inner = fenced[len("<<<DATA-abcd\n") : -len("\nDATA-abcd>>>")]
+    assert "abcd" not in inner
+
+
+def test_an_arc_with_both_ends_inside_the_reference_is_one_row_with_direction_both(tools):
+    both = tools["cross_references"]("GEN 6:1-2")["references"]
+    assert [(r["from"], r["to"], r["votes"], r["direction"]) for r in both] == [("GEN 6:1", "GEN 6:2", 9, "both")]
+    assert tools["cross_references"]("GEN 6:1")["references"][0]["direction"] == "outgoing"
+    assert tools["cross_references"]("GEN 6:2")["references"][0]["direction"] == "incoming"
+
+
+def test_a_saturated_incoming_fetch_sets_truncated_even_when_few_rows_remain(tools):
+    result = tools["cross_references"]("GEN 7:1")
+    assert len(result["references"]) == 1
     assert result["truncated"] is True

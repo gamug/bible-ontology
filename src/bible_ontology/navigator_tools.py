@@ -7,7 +7,8 @@ No Strands import here: a later layer wraps these functions. Every tool returns 
 only `BudgetError`, the hard stop, is raised.
 
 Every call, a malformed one included, goes through `Session.call`: the duplicate check comes first (a repeat is
-answered with an error, is traced and is never charged, so it cannot reach the hard stop), then the budget check.
+answered with an error and counted apart: never charged against the calls, and the eleventh raises), then the budget
+check.
 """
 
 import functools
@@ -29,6 +30,7 @@ _STOPWORD_TEXT = (
 MAX_RESULT_CHARS = 4000
 PASSAGE_SCAN = 2000  # passages looked at for the outgoing side; a saturated scan sets truncated
 FETCH = 50  # the most claims the store returns in one query
+MAX_DUPLICATES = 10  # duplicate calls answered per question; the next one raises BudgetError
 HARD_STOP_AFTER = 3  # calls past the budget that still get the budget error; the next one raises
 DUPLICATE = {"error": "already called; use the earlier result"}
 BUDGET = {"error": "budget exhausted; write the answer now"}
@@ -128,6 +130,7 @@ class Session:
         self.books = default_books(bible)
         self.token = secrets.token_hex(8)
         self.calls = 0
+        self.duplicates = 0
         self.input_tokens = 0
         self.read_references: list[str] = []
         self._read: set[str] = set()
@@ -149,7 +152,9 @@ class Session:
 
     def fence(self, text: str) -> str:
         """Wrap data for the model; the token is removed from the data first so no text can close the block."""
-        return f"<<<DATA-{self.token}\n{text.replace(self.token, '')}\nDATA-{self.token}>>>"
+        while self.token in text:  # one pass can join the pieces around a cut into the token again
+            text = text.replace(self.token, "")
+        return f"<<<DATA-{self.token}\n{text}\nDATA-{self.token}>>>"
 
     def add_verses(self, references: Iterable[str]) -> None:
         for reference in references:
@@ -172,8 +177,10 @@ class Session:
     def call(self, tool: str, arguments: dict, run: Callable[[], tuple[dict, list[str]]]) -> dict:
         """Run one tool call through the duplicate guard, then the budget, and the trace; a repeat is never charged."""
         key = json.dumps([tool, {k: _normalise(v) for k, v in arguments.items()}], sort_keys=True, default=str)
-        if key in self._seen:
-            self._record(tool, arguments, DUPLICATE, [])
+        if key in self._seen:  # a counter, not a trace row, so a looping caller cannot grow the trace
+            self.duplicates += 1
+            if self.duplicates > MAX_DUPLICATES:
+                raise BudgetError(f"{self.duplicates} duplicate tool calls")
             return dict(DUPLICATE)
         if self.calls >= self.max_calls:
             self._past_budget += 1
@@ -366,7 +373,7 @@ def make_tools(session: Session) -> dict[str, Callable]:
 
     @guarded
     def cross_references(reference: str, limit: int = 10) -> tuple[dict, list[str]]:
-        """List cross-references into and out of the reference, most votes first (up to 10): `{from, to, votes, direction}`."""
+        """List cross-references into and out of the reference, most votes first (up to 10): `{from, to, votes, direction}`, direction outgoing, incoming or both."""
         span = session.span(reference)
         if isinstance(span, dict):
             return span, []
@@ -379,6 +386,8 @@ def make_tools(session: Session) -> dict[str, Callable]:
         def add(start: str, end: str, votes: int | None, direction: str) -> None:
             row = rows.setdefault((start, end), {"from": start, "to": end, "votes": votes or 0, "direction": direction})
             row["votes"] = max(row["votes"], votes or 0)
+            if row["direction"] != direction:  # the same arc seen from both ends inside the reference
+                row["direction"] = "both"
 
         scanned = store.passages_in(*span, PASSAGE_SCAN)
         cut = len(scanned) >= PASSAGE_SCAN
@@ -398,7 +407,7 @@ def make_tools(session: Session) -> dict[str, Callable]:
         result: dict = {"references": ordered[:cap]}
         if len(ordered) > cap or cut:
             result["truncated"] = True
-        return result, sorted({r["to"] if r["direction"] == "outgoing" else r["from"] for r in result["references"]})
+        return result, sorted({r["from"] if r["direction"] == "incoming" else r["to"] for r in result["references"]})
 
     @guarded
     def read_verses(reference: str) -> tuple[dict, list[str]]:
