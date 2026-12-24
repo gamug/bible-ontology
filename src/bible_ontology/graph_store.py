@@ -15,6 +15,7 @@ import unicodedata
 from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import rdflib
@@ -121,6 +122,20 @@ class Source:
     url: str | None
 
 
+def _placeholders(count: int) -> str:
+    """The SQL placeholders for `count` bound values: "?,?,?"."""
+    return ",".join(["?"] * count)
+
+
+def _whole(value, default: int | None = None) -> int | None:
+    """The value as an int, or the default when it is not a finite number or a numeric text."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+@lru_cache(maxsize=65536)
 def fold(text: str) -> str:
     """The text in lower case without accents, so "Moisés" and "moises" compare equal."""
     plain = unicodedata.normalize("NFKD", text.casefold())
@@ -303,7 +318,7 @@ def _finished_shards(build: Path) -> list[tuple[str, Path]]:
 def _insert(db: sqlite3.Connection, path: str, rows: dict[str, list]) -> None:
     for table, marks in (("edge", 4), ("claim", 14), ("backed", 3), ("passage", 5), ("label", 3), ("source", 6)):
         db.executemany(
-            f"INSERT OR REPLACE INTO {table} VALUES ({','.join('?' * marks)})", [(*row, path) for row in rows[table]]
+            f"INSERT OR REPLACE INTO {table} VALUES ({_placeholders(marks)})", [(*row, path) for row in rows[table]]
         )
 
 
@@ -429,7 +444,7 @@ class GraphStore:
         props = sorted(set(properties))
         if not props:
             return []
-        marks = ",".join("?" * len(props))
+        marks = _placeholders(len(props))
         query = (
             f"SELECT DISTINCT subject, predicate, object FROM edge WHERE subject = ? AND predicate IN ({marks}) "
             "ORDER BY predicate, object"
@@ -467,7 +482,7 @@ class GraphStore:
         props = sorted(set(predicates))
         if not props:
             return []
-        marks = ",".join("?" * len(props))
+        marks = _placeholders(len(props))
         query = (
             f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE subject = ? AND predicate IN ({marks}) "
             "ORDER BY predicate, object, iri LIMIT ?"
@@ -480,7 +495,7 @@ class GraphStore:
         for start in range(0, len(claims), 500):
             chunk = claims[start : start + 500]
             query = (
-                f"SELECT DISTINCT claim, passage FROM backed WHERE claim IN ({','.join('?' * len(chunk))}) "
+                f"SELECT DISTINCT claim, passage FROM backed WHERE claim IN ({_placeholders(len(chunk))}) "
                 "ORDER BY claim, passage"
             )
             for claim, passage in self._db.execute(query, chunk):
@@ -512,38 +527,43 @@ class GraphStore:
         )
         return [r[0] for r in self._db.execute(query, (to_ordinal, from_ordinal, limit))]
 
+    # the kind of a label's IRI, as _kind_of reads it: the segment after the first /id/ when a / follows it
+    _KIND_SQL = "CASE WHEN instr(rest, '/') > 1 THEN substr(rest, 1, instr(rest, '/') - 1) ELSE 'other' END"
+
     def find_labels(self, text: str, kinds: Iterable[str] | None = None, limit: int = 10) -> list[LabelMatch]:
         """The nodes whose label holds the text, ignoring case and accents: exact, then prefix, then contains, then
-        the shorter label first. `kinds` (when not empty) keeps the nodes of those kinds; `limit` is clamped to 1..50.
-        The text is untrusted: it is bound as a parameter and its LIKE wildcards are made literal."""
-        needle = fold(text).strip()
+        the shorter label first. `kinds` (when not empty) keeps the nodes of exactly those kinds (case-sensitive);
+        `limit` is clamped to 1..50 and a limit that is not a number means 10. The text is untrusted: it is bound as a
+        parameter and its LIKE wildcards are made literal. Rank, de-duplication and the limit are done in SQL."""
+        needle = fold(str(text)).strip()
         if not needle:
             return []
-        limit = max(1, min(50, int(limit)))
-        wanted = sorted({k for k in (kinds or ()) if k})
-        query = "SELECT iri, text FROM label WHERE fold(text) LIKE ? ESCAPE '\\'"
-        params: list = [f"%{_like(needle)}%"]
+        limit = max(1, min(50, _whole(limit, 10)))
+        wanted = sorted({k for k in (kinds or ()) if isinstance(k, str) and k})
+        query = (
+            "SELECT iri, text, min(rank * 1000000 + length(text)) AS key FROM ("
+            "SELECT iri, text, CASE WHEN f = ? THEN 0 WHEN f LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END AS rank, "
+            "CASE WHEN instr(iri, '/id/') > 0 THEN substr(iri, instr(iri, '/id/') + 4) ELSE '' END AS rest "
+            "FROM (SELECT iri, text, trim(fold(text)) AS f FROM label WHERE fold(text) LIKE ? ESCAPE '\\')"
+            ")"
+        )
+        params: list = [needle, f"{_like(needle)}%", f"%{_like(needle)}%"]
         if wanted:
-            query += " AND (" + " OR ".join("iri LIKE ? ESCAPE '\\'" for _ in wanted) + ")"
-            params += [f"%/id/{_like(kind)}/%" for kind in wanted]
-        best: dict[str, tuple] = {}
-        for iri, label in self._db.execute(query, params):
-            folded = fold(label).strip()
-            rank = 0 if folded == needle else 1 if folded.startswith(needle) else 2
-            key = (rank, len(label), label, iri)
-            if iri not in best or key < best[iri]:
-                best[iri] = key
-        ordered = sorted(best.values())[:limit]
-        return [LabelMatch(iri, label, _kind_of(iri)) for _, _, label, iri in ordered]
+            query += f" WHERE {self._KIND_SQL} IN ({_placeholders(len(wanted))})"
+            params += wanted
+        query += " GROUP BY iri ORDER BY key, text, iri LIMIT ?"
+        params.append(limit)
+        return [LabelMatch(iri, label, _kind_of(iri)) for iri, label, _ in self._db.execute(query, params)]
 
     def claims_to_range(
         self, from_ordinal: int, to_ordinal: int, predicates: Iterable[str] | None = None, limit: int = 20
     ) -> list[Claim]:
         """The claims backed by a passage that overlaps [from_ordinal, to_ordinal] (the reverse of claims_from): the
         best score, then votes, first and a claim without a score last, then by IRI; `limit` is clamped to 1..50."""
-        if from_ordinal > to_ordinal:
+        from_ordinal, to_ordinal = _whole(from_ordinal), _whole(to_ordinal)
+        if from_ordinal is None or to_ordinal is None or from_ordinal > to_ordinal:
             return []
-        limit = max(1, min(50, int(limit)))
+        limit = max(1, min(50, _whole(limit, 20)))
         props = sorted(set(predicates or ()))
         query = (
             "SELECT c.iri FROM claim c WHERE c.iri IN (SELECT claim FROM backed WHERE passage IN "
@@ -551,7 +571,7 @@ class GraphStore:
         )
         params: list = [to_ordinal, from_ordinal]
         if props:
-            query += f" AND c.predicate IN ({','.join('?' * len(props))})"
+            query += f" AND c.predicate IN ({_placeholders(len(props))})"
             params += props
         query += (
             " GROUP BY c.iri ORDER BY max(c.score) IS NULL, max(c.score) DESC, max(c.votes) IS NULL, "
@@ -563,7 +583,7 @@ class GraphStore:
         found = {
             claim.iri: claim
             for claim in self._claims(
-                f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE iri IN ({','.join('?' * len(order))}) "
+                f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE iri IN ({_placeholders(len(order))}) "
                 "ORDER BY iri",
                 tuple(order),
             )

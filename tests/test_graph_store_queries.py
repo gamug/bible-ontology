@@ -1,17 +1,29 @@
 """The label search and the reverse range lookup of GraphStore (WI-035, TASK-136), over invented shards."""
 
 import hashlib
+import json
 import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
 
-from test_graph_store import BO, HEAD, ONTOLOGY, write_shard
+import rdflib
 
 from bible_ontology import graph_store
 from bible_ontology.graph_store import GraphStore
+from bible_ontology.passage import BO as _BO
 
+BO = str(_BO)
+HEAD = (
+    f"@prefix bo: <{BO}> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+    "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n"
+)
+ONTOLOGY = (
+    "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+    f"@prefix bo: <{BO}> .\n"
+    "bo:parentOf a owl:ObjectProperty ; bo:chainable true .\n"
+)
 ID = "https://gamug.github.io/bible-ontology/id/"
 PRE = (
     HEAD
@@ -35,12 +47,21 @@ def labels_shard() -> str:
         'group:Hittites a bo:Group ; rdfs:label "Hittites" .',
         'id:thing a bo:Topic ; rdfs:label "Odd thing" .',
     ]
+    lines += [f'topic:Many{n:03d} a bo:Topic ; rdfs:label "Many {n:03d}" .' for n in range(300)]
+    lines += [
+        'topic:ManyExact a bo:Topic ; rdfs:label "Many" .',
+        f'<{ID}person/id/place/Deep> a bo:Person ; rdfs:label "Zebra Deep" .',
+    ]
     lines += [f'topic:Item{n:02d} a bo:Topic ; rdfs:label "Item {n:02d}" .' for n in range(60)]
     return PRE + "\n".join(lines) + "\n"
 
 
 # the same Moses label again in a second shard: it must not be listed twice
-LABELS_TWICE = PRE + 'person:Moses a bo:Person ; bo:labelEn "Moses" .\n'
+LABELS_TWICE = (
+    PRE
+    + 'person:Moses a bo:Person ; bo:labelEn "Moses" .\n'
+    + "".join(f'topic:Many{n:03d} a bo:Topic ; rdfs:label "Many {n:03d}" .\n' for n in range(300))
+)
 
 PASSAGES = (
     PRE
@@ -75,6 +96,18 @@ id:c1 a bo:Claim ; bo:claimSubject topic:T1 ; bo:claimPredicate bo:parentOf ; bo
     bo:backedBy id:p1 ; bo:votes "5"^^xsd:integer ; bo:score "0.5"^^xsd:decimal .
 """
 )
+
+
+def write_shard(build: Path, source: str, name: str, text: str) -> None:
+    folder = build / source
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text(text, encoding="utf-8", newline="\n")
+    sidecar = build / f"{source}.triples.json"
+    data = json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.is_file() else {}
+    digest = hashlib.sha256((folder / name).read_bytes()).hexdigest()
+    data[name] = {"rdflib": rdflib.__version__, "sha256": digest, "triples": 1}
+    sidecar.write_text(json.dumps(data), encoding="utf-8")
+    (build / f"{source}.done").write_text("done", encoding="utf-8")
 
 
 class StoreQueriesTest(unittest.TestCase):
@@ -151,6 +184,39 @@ class StoreQueriesTest(unittest.TestCase):
         first = self.store.find_labels("item", limit=50)
         self.assertEqual(first, self.store.find_labels("item", limit=50))
         self.assertEqual([m.label for m in first], sorted(m.label for m in first))
+
+    def test_many_matches_keep_the_global_order_without_duplicates(self):
+        found = self.store.find_labels("many", limit=50)
+        self.assertEqual([m.label for m in found], ["Many"] + [f"Many {n:03d}" for n in range(49)])
+        self.assertEqual(len({m.iri for m in found}), 50)
+        self.assertEqual(
+            self.names("a", limit=50),
+            sorted(
+                self.names("a", limit=50),
+                key=lambda t: (0 if t.lower() == "a" else 1 if t.lower().startswith("a") else 2, len(t), t),
+            ),
+        )
+
+    def test_the_kind_is_matched_exactly_from_the_iri(self):
+        self.assertEqual(self.names("zebra"), ["Zebra Deep"])
+        self.assertEqual(self.names("zebra", kinds=["person"]), ["Zebra Deep"])
+        self.assertEqual(self.names("zebra", kinds=["place"]), [])  # a deeper segment is not the kind
+        self.assertEqual(self.names("zebra", kinds=["id"]), [])
+        self.assertEqual(self.names("zebra", kinds=["Person"]), [])  # case-sensitive
+        self.assertEqual(self.names("odd thing", kinds=["other"]), ["Odd thing"])
+
+    def test_a_bad_limit_means_the_default(self):
+        for bad in (None, "x", [], 1.5e400):
+            self.assertEqual(len(self.store.find_labels("item", limit=bad)), 10, bad)
+        self.assertEqual(len(self.store.find_labels("item", limit="3")), 3)
+        self.assertEqual(len(self.store.claims_to_range(1001001, 3005010, limit=None)), 5)
+        self.assertEqual(len(self.store.claims_to_range(1001001, 3005010, limit="x")), 5)
+
+    def test_bad_ordinals_find_nothing(self):
+        for bad in (None, "x", [], float("nan")):
+            self.assertEqual(self.store.claims_to_range(bad, 3005010), [], bad)
+            self.assertEqual(self.store.claims_to_range(1001001, bad), [], bad)
+        self.assertEqual(len(self.store.claims_to_range("1001001", "3005010")), 5)
 
     # claims_to_range
     def iris(self, *args, **kwargs):
