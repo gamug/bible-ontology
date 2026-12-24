@@ -1,4 +1,4 @@
-"""The offline replay of the gather (FR-027, WI-037): the evidence of the 13 questions with no model and no network.
+"""The offline replay of the gather (FR-027, WI-037): the evidence of the 13 questions with no model and no DeepSeek call (a first run may download the embedding model files; set HF_HUB_OFFLINE=1 to forbid it).
 
 `python -m bible_ontology.gather_replay --out <folder>` runs stages 1 to 3 of the thinking agent (the pivots, the gather,
 the selection and the reads, then the evidence formatting) for each question of `validation/queries.txt` on the local
@@ -84,7 +84,7 @@ def build_report(rows: list[dict]) -> dict:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bible_ontology.gather_replay",
-        description="Replay the gather of the thinking agent for the 13 questions, offline: no model, no network.",
+        description="Replay the gather of the thinking agent for the 13 questions: no model, no DeepSeek call.",
     )
     parser.add_argument("--queries", default=str(DEFAULT_QUERIES), help="the questions, one per line (never committed)")
     parser.add_argument("--out", required=True, help="the report folder; it must be outside the repository")
