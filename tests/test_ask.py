@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import inspect
 import io
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 import rdflib
 
-from bible_ontology import ask, grag_agent, graph_store
+from bible_ontology import ask, disambiguate, grag_agent, graph_store
 from bible_ontology.grag_agent import GragError
 from bible_ontology.passage import BO as _BO
 from bible_ontology.retrieval_search import Hit, NameHit, SearchError
@@ -293,3 +294,44 @@ def test_nothing_is_written_besides_the_index(world):
     before = {p for p in Path(world).rglob("*")}
     run(world, ["q"])
     assert {p for p in Path(world).rglob("*")} - before == {world / "index.sqlite"}
+
+
+@pytest.mark.parametrize("error", [disambiguate.RunError("secret provider text")])
+def test_a_provider_or_network_failure_prints_one_line_and_the_loop_continues(world, error):
+    class Failing(FakeChat):
+        def __call__(self, messages):
+            if not self.sent:
+                self.sent.append(messages)
+                raise error
+            return super().__call__(messages)
+
+    code, out, err, _ = run(world, ["a", "b"], chat=Failing(FEATURES, ANSWER))
+    assert code == 0 and ANSWER in out
+    assert err.count("\n") == 1 and "Traceback" not in err and "secret provider text" not in err
+
+
+def test_a_missing_key_exits_before_the_index_is_built(world):
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        code = ask.main(args(world), retriever=FakeRetriever(), input_fn=Typed("q"), out=io.StringIO())
+    assert code == 1 and not (world / "index.sqlite").exists()
+
+
+def test_the_per_node_default_is_20():
+    assert inspect.signature(grag_agent.route_passages).parameters["per_node"].default == 20
+
+
+@pytest.mark.parametrize("error", [OSError("secret boom"), ValueError("secret json"), KeyError("secret")])
+def test_an_unexpected_network_or_parse_error_prints_one_line_and_the_loop_continues(world, error):
+    class Failing(FakeRetriever):
+        failed = False
+
+        def search(self, question, top=3):
+            if not self.failed:
+                self.failed = True
+                raise error
+            return super().search(question, top)
+
+    code, out, err, _ = run(world, ["a", "b"], chat=FakeChat(FEATURES, FEATURES, ANSWER), retriever=Failing())
+    assert code == 0 and ANSWER in out
+    assert err.count("\n") == 1 and "Traceback" not in err and "secret" not in err

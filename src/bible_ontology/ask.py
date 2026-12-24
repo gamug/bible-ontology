@@ -95,6 +95,13 @@ def main(
         except SearchError as error:
             print(f"ask: {error}; {BUILD_HINT}", file=sys.stderr)
             return 2
+    features_chat = answer_chat = chat
+    if chat is None:  # the key is checked before the index is built or the Bible file is read
+        try:
+            features_chat, answer_chat = make_chats(disambiguate.load_key())
+        except disambiguate.RunError:
+            print(f"ask: {disambiguate.KEY_NAME} is not set in the environment or in .env", file=sys.stderr)
+            return 1
     index = Path(args.index)
     bars.enable(sys.stderr.isatty() and not args.no_progress)
     try:
@@ -111,13 +118,6 @@ def main(
         except BibleTextError as error:
             print(f"ask: {error}; put the Bible CSV there or pass --bible", file=sys.stderr)
             return 2
-        features_chat = answer_chat = chat
-        if chat is None:
-            try:
-                features_chat, answer_chat = make_chats(disambiguate.load_key())
-            except disambiguate.RunError:
-                print(f"ask: {disambiguate.KEY_NAME} is not set in the environment or in .env", file=sys.stderr)
-                return 1
         if load_model:
             try:
                 retriever.encoder = make_encoder(args.model_dir, not args.gpu)
@@ -150,6 +150,9 @@ def main(
                 return 0
             except (GragError, SearchError, VectorError, GraphStoreError) as error:
                 print(f"ask: {error}", file=sys.stderr)
+            except (disambiguate.RunError, OSError, ValueError, KeyError) as error:
+                # a provider or network failure: only the type is shown, the message may echo request data
+                print(f"ask: the question failed ({type(error).__name__}); ask it again", file=sys.stderr)
     finally:
         store.close()
 
