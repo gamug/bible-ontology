@@ -593,6 +593,7 @@ def r2_ttl() -> str:
         claim("e1", "topic:ETERNAL", "topicPassage", "passage:GEN.10.3", " ; bo:source source:nave ; bo:votes 4"),
         claim("e2", "topic:ETERNAL2", "topicPassage", "passage:GEN.10.4", " ; bo:source source:nave ; bo:votes 4"),
         claim("r1", "passage:GEN.10.10", "crossReference", "passage:GEN.12.5", " ; bo:votes 25"),
+        claim("r2", "passage:GEN.12.8", "crossReference", "passage:GEN.12.5", " ; bo:votes 25"),
         claim("f1", "topic:FIVE", "topicPassage", "passage:GEN.11.1-5", " ; bo:source source:nave ; bo:votes 2"),
         claim("f2", "topic:WIDE", "topicPassage", "passage:GEN.11.1-12", " ; bo:source source:nave ; bo:votes 9"),
         claim("c1", "topic:CONFIRM", "topicPassage", "passage:GEN.12.8", " ; bo:source source:nave ; bo:votes 3"),
@@ -731,6 +732,7 @@ def test_a_passage_of_more_than_ten_verses_is_not_taken(store2, bible2, monkeypa
 
 def promoted(monkeypatch):
     round_one_only(monkeypatch)
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
     monkeypatch.setattr(thinking_gather, "GATHER_MAX_VERSES", 2)
     monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
     return pivots(references=((1012005, 1012005),), words=("granizo",))
@@ -821,14 +823,63 @@ def test_round_two_never_passes_the_session_verse_cap(store2, bible2, monkeypatc
     assert len(result.verses) <= 3 and not any(v.round_two for v in result.verses)
 
 
-def test_each_round_two_pivot_gets_its_share_before_the_score(store2, bible2, monkeypatch):
+def test_each_round_two_pivot_gets_an_equal_share_before_the_score(store2, bible2, monkeypatch):
     round_one_only(monkeypatch)
     monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
     monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
     monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_VERSES", 2)
-    # the hit GEN 10:10 brings GEN 12:5 (weight 20); the hit GEN 11:3 brings 4 more verses (weight 20) that come
-    # first in Bible order; each pivot must still get one of the two slots
-    found = pivots(words=("relampago",), quotes=("lluvia de ceniza",))
+    # the first pivot (the hit GEN 11:3) has two verses to add, GEN 11:1 and GEN 11:5, both of weight 20 and both
+    # first in Bible order; the second pivot (the hit GEN 12:8) has only GEN 12:5 (weight 20). With 2 slots and
+    # 2 pivots each gets one; a share as large as the slots would give both to the first pivot.
+    found = pivots(quotes=("lluvia de ceniza",), words=("granizo",))
     result = run(store2, bible2, found, retriever=None)
-    added = {v.reference for v in result.verses if v.round_two}
-    assert "GEN 12:5" in added and len(added) == 2
+    assert {v.reference for v in result.verses if v.round_two} == {"GEN 11:1", "GEN 12:5"}
+
+
+def test_a_promoted_candidate_beats_a_tie_only_through_its_round_one_route(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_VERSES", 1)
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_VERSES", 1)
+    # round 1 keeps GEN 12:2. One round 2 pivot (the hit GEN 12:8) has two verses of weight 20 and one slot: GEN 12:5
+    # (a cross-reference, first in Bible order) and GEN 12:8 itself (an enclosing topic passage, which round 1
+    # reached by its word hit but did not choose). Without the 5 points of the extra route, GEN 12:5 would win the tie.
+    result = run(store2, bible2, pivots(words=("granizo",)), retriever=None, question="")
+    assert [v.reference for v in result.verses] == ["GEN 12:2", "GEN 12:8"]
+    assert the_verse(result, "GEN 12:8").round_two
+
+
+def test_round_two_counts_its_own_verses_against_the_session_cap_without_the_session_guard(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    session = gather_session(store2, bible2, None, max_verses=4)
+    worker = thinking_gather._Gather(pivots(quotes=("lluvia de ceniza",)), session, None, "")
+    worker.text()
+    chosen, _ = worker.select()  # GEN 11:3 and its two neighbours
+    assert len(chosen) == 3
+    chosen2, _, _ = worker.round_two(chosen)  # the read guard of the Session is not involved: nothing is read here
+    assert len(chosen) + len(chosen2) == 4  # room for one: GEN 11:1 or GEN 11:5, not both
+
+
+def test_the_cap_of_new_seeds_also_caps_the_seed_facts(store2, bible2, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_SEEDS", 1)
+    both = {
+        "alma eterna": {"topic": [Hit(0.9, "e", ID + "topic/ETERNAL", "x"), Hit(0.8, "f", ID + "topic/ETERNAL2", "y")]}
+    }
+    result = run(store2, bible2, pivots(windows=("alma eterna",)), retriever=WindowRetriever(both))
+    labels = {f.label for f in result.facts}
+    assert "Eternal soul" in labels and "Second eternal" not in labels
+    assert dict(result.round_two)["new_seeds"] == 1
+
+
+def test_round_two_asks_the_store_for_enclosing_passages_once_per_precise_hit(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    count = []
+    original = store2.claims_to_range
+    monkeypatch.setattr(store2, "claims_to_range", lambda *a, **k: count.append(a[:2]) or original(*a, **k))
+    run(store2, bible2, pivots(words=("relampago", "granizo")), retriever=None)  # 3 + 2 precise hits
+    assert len(count) == 5  # one query for both sources, so at most GATHER_ROUND2_PRECISE (12) in all
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 2)
+    count.clear()
+    run(store2, bible2, pivots(words=("relampago", "granizo")), retriever=None)
+    assert len(count) == 2

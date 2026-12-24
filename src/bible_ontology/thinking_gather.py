@@ -177,8 +177,6 @@ GATHER_ROUND2_CROSS_CALLS = 8  # cross_references calls of round 2
 GATHER_ROUND2_PRECISE = 12  # precise hits used by round 2
 GATHER_PRECISE_MAX = 5  # distinct verses at most in a search_text call whose hits are precise
 GATHER_ENCLOSING_MAX = 10  # verses at most in a topic passage read whole around a precise hit
-GATHER_ENCLOSING_CLAIMS = 50  # claims looked at per precise hit and source
-GATHER_ENCLOSING_KEPT = 5  # enclosing passages kept per precise hit and source
 GATHER_MAX_CALLS = (
     GATHER_SEARCH_CALLS
     + GATHER_LOOKUP_CALLS
@@ -839,21 +837,18 @@ class _Gather:
                     if isinstance(other, tuple):
                         route = f"round 2 cross-reference of {where} ({row['votes']} votes)"
                         self.add2(other, route, min(CROSS_MAX, row["votes"]), pivot)
-            for predicate, source_name in _TOPIC_PREDICATES.items():
-                kept = 0
-                for claim in self.safe(
-                    "claims_to_range", ordinal, ordinal, [BO_NS + predicate], GATHER_ENCLOSING_CLAIMS
-                ):
-                    span = self.store.passage_range(claim.object) if claim.object else None
-                    if span is None or not span[0] <= ordinal <= span[1] or kept >= GATHER_ENCLOSING_KEPT:
-                        continue
-                    if len(self.bible.range(*span, limit=GATHER_ENCLOSING_MAX + 1)) > GATHER_ENCLOSING_MAX:
-                        continue
-                    kept += 1
-                    fact = self._topic_fact(claim, predicate, source_name, where)
-                    route = f"round 2 passage of {fact.label} that encloses {where}"
-                    _add_once(fact.routes, route)
-                    self.add2(span, route, ENCLOSING_WEIGHT, pivot)
+            claims = self.safe("claims_to_range", ordinal, ordinal, [BO_NS + p for p in _TOPIC_PREDICATES], 50)
+            for claim in claims:  # one store query per precise hit, both sources, at most 50 claims (the store's cap)
+                span = self.store.passage_range(claim.object) if claim.object else None
+                if span is None or not span[0] <= ordinal <= span[1]:
+                    continue
+                if len(self.bible.range(*span, limit=GATHER_ENCLOSING_MAX + 1)) > GATHER_ENCLOSING_MAX:
+                    continue
+                predicate = _tail(claim.predicate)
+                fact = self._topic_fact(claim, predicate, _TOPIC_PREDICATES.get(predicate, predicate), where)
+                route = f"round 2 passage of {fact.label} that encloses {where}"
+                _add_once(fact.routes, route)
+                self.add2(span, route, ENCLOSING_WEIGHT, pivot)
         return len(hits)
 
     def select_two(self, chosen: dict[int, None], room: int) -> dict[int, None]:
@@ -870,10 +865,10 @@ class _Gather:
         units = {span: [o for o in self._ordinals(span) if o not in chosen] for span in merged}
         order = sorted((s for s in merged if units[s]), key=lambda s: (-merged[s].score, s))
 
-        def take(span: tuple[int, int]) -> int:
+        def take(span: tuple[int, int], limit: int = room) -> int:
             added = 0
             for ordinal in units[span]:
-                if ordinal not in found and len(found) < room:
+                if ordinal not in found and len(found) < room and added < limit:
                     found[ordinal] = None
                     added += 1
             return added
@@ -886,7 +881,7 @@ class _Gather:
                 if used >= share or len(found) >= room:
                     break
                 if pivot in merged[span].pivots:
-                    used += take(span)
+                    used += take(span, share - used)  # a passage cannot take more than what is left of the share
         for span in order:
             take(span)
         if any(not set(units[s]) <= set(found) for s in order):
