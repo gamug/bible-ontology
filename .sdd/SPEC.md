@@ -217,10 +217,10 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 ### FR-027 — Question-answering GRAG agent
 
 - **EARS pattern:** Event-Driven
-- **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`). WHEN the maintainer asks the console agent to use the navigator, the agent shall instead answer by calling read-only tools over the built graph and the local Bible file in a bounded loop, cite only verses a tool returned, say what it did not find, and record a trace of its tool calls (`adr-038`).
+- **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`). WHEN the maintainer asks the console agent to use the navigator, the agent shall instead answer by calling read-only tools over the built graph and the local Bible file in a bounded loop, cite only verses a tool returned, say what it did not find, and record a trace of its tool calls (`adr-038`). WHEN the maintainer asks the console agent to think over gathered evidence, the agent shall instead collect the graph facts and the verse text the question points to in code within a fixed budget, make one DeepSeek call with thinking enabled and no tools over that evidence, cite only verses of the evidence, say what the evidence does not contain, and record a trace of the gather without verse text (`adr-039`, Proposed).
 - **Priority:** Could Have
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
-- **Acceptance criteria:** AC-FR027-01, AC-FR027-02, AC-FR027-03, AC-FR027-04, AC-FR027-05, AC-FR027-06
+- **Acceptance criteria:** AC-FR027-01, AC-FR027-02, AC-FR027-03, AC-FR027-04, AC-FR027-05, AC-FR027-06, AC-FR027-07, AC-FR027-08, AC-FR027-09, AC-FR027-10
 
 ## Acceptance criteria
 
@@ -626,6 +626,49 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the tool layer imports no Strands, so its tests run without the group
   ```
 
+- **AC-FR027-07:**
+
+  ```gherkin
+  SCENARIO: The gather collects the evidence in code
+    GIVEN a tiny invented graph index, a tiny invented CSV in the layout of `bible/rvg_2004.csv` and a fake retriever
+    WHEN the gather runs on an invented question that holds a number in digits, a quoted phrase, a Spanish name and a reference
+    THEN the evidence holds the verses the number, the phrase and the reference reach, the person whose name forms occur in the verses of the name is a seed marked as a likely match, and the topics and cross-references of those verses are graph facts
+    AND every chunk records the routes that reached it, the same input gives the same evidence, and every budget of `docs/design/grag-thinking.md` is enforced
+    AND no model, no network, no real Bible text and no key is used
+  ```
+
+- **AC-FR027-08:**
+
+  ```gherkin
+  SCENARIO: One thinking call over the evidence, with no tools
+    GIVEN the evidence of an invented question and a scripted transport
+    WHEN the agent asks with `--agent thinking`
+    THEN exactly one request is sent, with thinking enabled, no `tools`, no temperature, the fixed system prompt, the question and the evidence inside a fence whose token was removed from the data
+    AND the `reasoning_content` of the reply is not printed, not stored and not in the trace; only its size and the reported token counts are recorded
+    AND an empty gather sends no request, and a reply with `finish_reason` `length`, a filter or no citation gets a stop reason other than `answer`
+  ```
+
+- **AC-FR027-09:**
+
+  ```gherkin
+  SCENARIO: Citations come from the evidence
+    GIVEN a scripted answer that cites one verse of the evidence and one verse outside it
+    WHEN the answer is printed
+    THEN the verse of the evidence is accepted and the other one is listed in the notes as cited outside the evidence
+    AND the trace and the trace file list the gather calls and the evidence references, never verse text, the prompt, the thinking text or the key
+  ```
+
+- **AC-FR027-10:**
+
+  ```gherkin
+  SCENARIO: The evaluation never passes a run without an answer
+    GIVEN scripted runs of the evaluator over invented questions and an invented must-reach table
+    WHEN a run ends with any stop reason other than `answer`
+    THEN that question fails, whatever its citations
+    AND the run file says, per must-reach verse, whether it was in the evidence and whether the answer cited it, and holds no thinking text
+    AND the pipeline and `--agent navigator` behave as before
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -654,7 +697,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-024 contains WI-031.
 - FR-025 contains WI-032.
 - FR-026 contains WI-033.
-- FR-027 contains WI-034 and WI-035.
+- FR-027 contains WI-034, WI-035 and WI-036.
 - WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
 - Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
 - Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).
