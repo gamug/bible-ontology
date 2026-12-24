@@ -5,6 +5,9 @@ in-memory trace); `make_tools(session)` returns the eight tools as plain functio
 No Strands import here: a later layer wraps these functions. Every tool returns a JSON-serialisable dict of at most
 4,000 characters (a cut result carries `"truncated": true`) and reports a problem as `{"error": ..., "hint": ...}`;
 only `BudgetError`, the hard stop, is raised.
+
+Every call, a malformed one included, goes through `Session.call`: the duplicate check comes first (a repeat is
+answered with an error, is traced and is never charged, so it cannot reach the hard stop), then the budget check.
 """
 
 import functools
@@ -24,6 +27,8 @@ _STOPWORD_TEXT = (
     "son fue lo le les mi tu me te no ni si como mas pero sin sobre entre este esta ese esa hay ser the and for with"
 )
 MAX_RESULT_CHARS = 4000
+PASSAGE_SCAN = 2000  # passages looked at for the outgoing side; a saturated scan sets truncated
+FETCH = 50  # the most claims the store returns in one query
 HARD_STOP_AFTER = 3  # calls past the budget that still get the budget error; the next one raises
 DUPLICATE = {"error": "already called; use the earlier result"}
 BUDGET = {"error": "budget exhausted; write the answer now"}
@@ -165,17 +170,17 @@ class Session:
         )
 
     def call(self, tool: str, arguments: dict, run: Callable[[], tuple[dict, list[str]]]) -> dict:
-        """Run one tool call through the budget, the duplicate guard and the trace."""
+        """Run one tool call through the duplicate guard, then the budget, and the trace; a repeat is never charged."""
+        key = json.dumps([tool, {k: _normalise(v) for k, v in arguments.items()}], sort_keys=True, default=str)
+        if key in self._seen:
+            self._record(tool, arguments, DUPLICATE, [])
+            return dict(DUPLICATE)
         if self.calls >= self.max_calls:
             self._past_budget += 1
             if self._past_budget > HARD_STOP_AFTER:
                 raise BudgetError(f"{self._past_budget} tool calls past the budget of {self.max_calls}")
             self._record(tool, arguments, BUDGET, [])
             return dict(BUDGET)
-        key = json.dumps([tool, {k: _normalise(v) for k, v in arguments.items()}], sort_keys=True, default=str)
-        if key in self._seen:
-            self._record(tool, arguments, DUPLICATE, [])
-            return dict(DUPLICATE)
         self._seen.add(key)
         self.calls += 1
         try:
@@ -186,11 +191,12 @@ class Session:
         self._record(tool, arguments, result, references)
         return result
 
-    def span(self, reference) -> tuple[int, int] | None:
-        if not isinstance(reference, str) or not reference.strip():
-            return None
-        spans = parse_references(reference, self.books)
-        return spans[0] if spans else None
+    def span(self, reference) -> tuple[int, int] | dict:
+        """The ordinal range of one reference, or the error dict (none found, or several)."""
+        spans = parse_references(reference, self.books) if isinstance(reference, str) and reference.strip() else []
+        if len(spans) > 1:
+            return _error("give one reference per call", "call the tool once for each reference")
+        return spans[0] if spans else _error(*BAD_REFERENCE)
 
     def passage_ref(self, passage: str | None) -> str:
         span = self.store.passage_range(passage) if passage else None
@@ -218,7 +224,10 @@ def make_tools(session: Session) -> dict[str, Callable]:
             try:
                 bound = signature.bind(*args, **kwargs)
             except TypeError as error:
-                return _error(f"bad arguments: {error}", f"see the parameters of {function.__name__}")
+                # a malformed call still counts toward the budget and the hard stop, and is traced
+                raw = {"args": list(args), **kwargs}
+                problem = _error(f"bad arguments: {error}", f"see the parameters of {function.__name__}")
+                return session.call(function.__name__, raw, lambda: (problem, []))
             bound.apply_defaults()
             arguments = dict(bound.arguments)
             return session.call(function.__name__, arguments, lambda: function(**arguments))
@@ -333,9 +342,9 @@ def make_tools(session: Session) -> dict[str, Callable]:
     def topics_for_passage(reference: str) -> tuple[dict, list[str]]:
         """List the topics, people and places whose claims point at a passage that overlaps the reference (up to 20)."""
         span = session.span(reference)
-        if span is None:
-            return _error(*BAD_REFERENCE), []
-        claims = store.claims_to_range(*span, ROUTE_PREDICATES, 21)
+        if isinstance(span, dict):
+            return span, []
+        claims = store.claims_to_range(*span, ROUTE_PREDICATES, FETCH)
         rows, seen = [], set()
         for claim in claims:
             if (claim.subject, claim.predicate) in seen:
@@ -351,40 +360,52 @@ def make_tools(session: Session) -> dict[str, Callable]:
                 }
             )
         result: dict = {"topics": rows[:20]}
-        if len(rows) > 20:
+        if len(rows) > 20 or len(claims) >= FETCH:  # a saturated fetch may hide more rows
             result["truncated"] = True
         return result, []
 
     @guarded
     def cross_references(reference: str, limit: int = 10) -> tuple[dict, list[str]]:
-        """List cross-references that start inside the reference, most votes first (up to 10): `{from, to, votes}`."""
+        """List cross-references into and out of the reference, most votes first (up to 10): `{from, to, votes, direction}`."""
         span = session.span(reference)
-        if span is None:
-            return _error(*BAD_REFERENCE), []
+        if isinstance(span, dict):
+            return span, []
         cap, problem = _clamp(limit, 1, 10, "limit")
         if problem:
             return problem, []
         rows: dict[tuple[str, str], dict] = {}
-        for passage in store.passages_in(*span, 200):
+        cut = False
+
+        def add(start: str, end: str, votes: int | None, direction: str) -> None:
+            row = rows.setdefault((start, end), {"from": start, "to": end, "votes": votes or 0, "direction": direction})
+            row["votes"] = max(row["votes"], votes or 0)
+
+        scanned = store.passages_in(*span, PASSAGE_SCAN)
+        cut = len(scanned) >= PASSAGE_SCAN
+        for passage in scanned:  # outgoing: claims from a passage inside the reference
             bounds = store.passage_range(passage)
             if bounds is None or bounds[0] < span[0] or bounds[1] > span[1]:
                 continue
-            for claim in store.claims_from(passage, [CROSS], 500):
-                key = (span_ref(*bounds), session.passage_ref(claim.object))
-                row = rows.setdefault(key, {"from": key[0], "to": key[1], "votes": claim.votes or 0})
-                row["votes"] = max(row["votes"], claim.votes or 0)
-        ordered = sorted(rows.values(), key=lambda r: (-r["votes"], r["from"], r["to"]))
-        result: dict = {"direction": "outgoing", "references": ordered[:cap]}
-        if len(ordered) > cap:
+            claims = store.claims_from(passage, [CROSS], 500)
+            cut = cut or len(claims) >= 500
+            for claim in claims:
+                add(span_ref(*bounds), session.passage_ref(claim.object), claim.votes, "outgoing")
+        incoming = store.claims_to_object(*span, [CROSS], FETCH, inside=True)
+        cut = cut or len(incoming) >= FETCH
+        for claim in incoming:
+            add(session.passage_ref(claim.subject), session.passage_ref(claim.object), claim.votes, "incoming")
+        ordered = sorted(rows.values(), key=lambda r: (-r["votes"], r["from"], r["to"], r["direction"]))
+        result: dict = {"references": ordered[:cap]}
+        if len(ordered) > cap or cut:
             result["truncated"] = True
-        return result, sorted({r["to"] for r in result["references"]})
+        return result, sorted({r["to"] if r["direction"] == "outgoing" else r["from"] for r in result["references"]})
 
     @guarded
     def read_verses(reference: str) -> tuple[dict, list[str]]:
         """Read the verse text of a reference (30 verses per call, 120 per question); the only way text is read."""
         span = session.span(reference)
-        if span is None:
-            return _error(*BAD_REFERENCE), []
+        if isinstance(span, dict):
+            return span, []
         found = bible.range(*span, limit=31)
         if not found:
             return _error("no verse in the Bible for that reference", "check the book, chapter and verse"), []
@@ -392,6 +413,10 @@ def make_tools(session: Session) -> dict[str, Callable]:
         result: dict = {"verses": [{"reference": cite(o), "text": text} for o, text in shown]}
         while _size(result) > MAX_RESULT_CHARS and len(result["verses"]) > 1:
             result["verses"].pop()
+        if _size(result) > MAX_RESULT_CHARS:  # one verse alone does not fit: it was not shown, so it is not read
+            return _error(
+                f"{cite(shown[0][0])} is too long to show in one result", "read a neighbouring verse or search_text"
+            ), []
         shown = shown[: len(result["verses"])]
         if len(shown) < len(found):
             result["truncated"] = True

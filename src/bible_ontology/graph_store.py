@@ -579,7 +579,10 @@ class GraphStore:
             " GROUP BY c.iri ORDER BY max(c.score) IS NULL, max(c.score) DESC, max(c.votes) IS NULL, "
             "max(c.votes) DESC, c.iri LIMIT ?"
         )
-        order = [row[0] for row in self._db.execute(query, (*params, limit))]
+        return self._in_order([row[0] for row in self._db.execute(query, (*params, limit))])
+
+    def _in_order(self, order: list[str]) -> list[Claim]:
+        """The claims with these IRIs, in this order, with their backing."""
         if not order:
             return []
         found = {
@@ -591,6 +594,37 @@ class GraphStore:
             )
         }
         return [found[iri] for iri in order if iri in found]
+
+    def claims_to_object(
+        self,
+        from_ordinal: int,
+        to_ordinal: int,
+        predicates: Iterable[str] | None = None,
+        limit: int = 20,
+        *,
+        inside: bool = False,
+    ) -> list[Claim]:
+        """The claims whose object is a passage that overlaps [from_ordinal, to_ordinal] (the incoming side of a
+        passage, such as a cross-reference): the best score, then votes, first and a claim without a score last, then
+        by IRI. `inside` keeps only objects wholly within the range. Same tolerance as claims_to_range: ordinals are
+        clamped to 64 bits, `limit` to 1..50 and a limit that is not a number means 20."""
+        from_ordinal, to_ordinal = _whole(from_ordinal), _whole(to_ordinal)
+        if from_ordinal is None or to_ordinal is None or from_ordinal > to_ordinal:
+            return []
+        from_ordinal, to_ordinal = (max(-(2**63), min(2**63 - 1, n)) for n in (from_ordinal, to_ordinal))
+        limit = max(1, min(50, _whole(limit, 20)))
+        props = sorted(set(predicates or ()))
+        bounds = "from_ordinal >= ? AND to_ordinal <= ?" if inside else "from_ordinal <= ? AND to_ordinal >= ?"
+        query = f"SELECT c.iri FROM claim c WHERE c.object IN (SELECT iri FROM passage WHERE {bounds})"
+        params: list = [from_ordinal, to_ordinal] if inside else [to_ordinal, from_ordinal]
+        if props:
+            query += f" AND c.predicate IN ({_placeholders(len(props))})"
+            params += props
+        query += (
+            " GROUP BY c.iri ORDER BY max(c.score) IS NULL, max(c.score) DESC, max(c.votes) IS NULL, "
+            "max(c.votes) DESC, c.iri LIMIT ?"
+        )
+        return self._in_order([row[0] for row in self._db.execute(query, (*params, limit))])
 
     def source(self, iri: str) -> Source | None:
         row = self._db.execute(

@@ -36,6 +36,8 @@ def graph_ttl() -> str:
         'person:Moses a bo:Person ; bo:labelEn "Moses" ; bo:parentOf person:Aaron .',
         'person:Aaron a bo:Person ; bo:labelEn "Aaron" .',
         'place:El a bo:Place ; bo:labelEn "El" .',
+        'place:Los a bo:Place ; bo:labelEn "Los" .',
+        'person:Una a bo:Person ; bo:labelEn "Una" .',
         'topic:LIFE a bo:Topic ; rdfs:label "Life" ; bo:hasSubtopic topic:IMMORTAL .',
         'topic:IMMORTAL a bo:Topic ; rdfs:label "Immortal soul" ; bo:parentTopic topic:LIFE ; bo:seeAlso topic:DEATH .',
         'topic:DEATH a bo:Topic ; rdfs:label "Death" .',
@@ -77,6 +79,10 @@ def graph_ttl() -> str:
             "id:x3 a bo:Claim ; bo:claimSubject passage:GEN.1.2-3 ; bo:claimPredicate bo:crossReference ; "
             "bo:claimObject passage:GEN.2.1 ; bo:backedBy passage:GEN.1.2-3 ; bo:votes 15 ."
         ),
+        (
+            "id:x4 a bo:Claim ; bo:claimSubject passage:GEN.2.1 ; bo:claimPredicate bo:crossReference ; "
+            "bo:claimObject passage:GEN.1.1 ; bo:backedBy passage:GEN.2.1 ; bo:votes 30 ."
+        ),
     ]
     for n in range(40):
         lines.append(f'topic:C{n:02d} a bo:Topic ; rdfs:label "{LONG}{n:02d}" .')
@@ -87,6 +93,16 @@ def graph_ttl() -> str:
             f"id:m{n:02d} a bo:Claim ; bo:claimSubject topic:Many{n:02d} ; bo:claimPredicate bo:topicPassage ; "
             f"bo:claimObject passage:GEN.2.1 ; bo:backedBy passage:GEN.2.1 ; bo:score 0.{n:02d} ."
         )
+    lines.append(
+        'passage:GEN.5.1 a bo:Passage ; bo:fromOrdinal "1005001"^^xsd:integer ; bo:toOrdinal "1005001"^^xsd:integer .'
+    )
+    for n in range(24):  # two claims per topic on one passage: 48 claims, 24 rows
+        lines.append(f'topic:Twin{n:02d} a bo:Topic ; rdfs:label "Twin {n:02d}" .')
+        for copy in "ab":
+            lines.append(
+                f"id:t{n:02d}{copy} a bo:Claim ; bo:claimSubject topic:Twin{n:02d} ; bo:claimPredicate bo:topicPassage ; "
+                f"bo:claimObject passage:GEN.5.1 ; bo:backedBy passage:GEN.5.1 ; bo:score 0.{n:02d}{'1' if copy == 'a' else '2'} ."
+            )
     return PRE + "\n".join(lines) + "\n"
 
 
@@ -192,11 +208,13 @@ def test_lookup_name_filters_kinds_and_limits_rows(tools):
     assert len(tools["lookup_name"]("label", limit=500)["nodes"]) <= 10
 
 
-def test_lookup_name_does_not_match_a_place_called_el_from_the_word_el(tools):
-    assert "error" in tools["lookup_name"]("El", kinds=["place"])  # the only word is a stopword: nothing is matched
-    found = [r["label"] for r in tools["lookup_name"]("el Moses")["nodes"]]
-    assert "El" not in found
+def test_lookup_name_does_not_match_a_place_called_los_from_the_word_los(tools, session):
+    assert "Los" in [m.label for m in session.store.find_labels("los")]  # the store does hold the place
+    found = [r["label"] for r in tools["lookup_name"]("los Moses")["nodes"]]
     assert "Moses" in found
+    assert "Los" not in found and "Una" not in found
+    assert "error" in tools["lookup_name"]("los")
+    assert "error" in tools["lookup_name"]("una los")
 
 
 def test_lookup_name_with_only_stopwords_or_short_words_is_an_error_with_a_hint(tools):
@@ -273,19 +291,26 @@ def test_topics_for_passage_bad_reference_is_an_error(tools):
 # --- cross_references
 
 
-def test_cross_references_most_votes_first_for_verse_and_range(tools):
+def test_cross_references_both_directions_most_votes_first(tools):
     rows = tools["cross_references"]("GEN 1:1")["references"]
-    assert [(r["from"], r["to"], r["votes"]) for r in rows] == [("GEN 1:1", "GEN 2:1", 20), ("GEN 1:1", "GEN 3", 12)]
+    assert [(r["from"], r["to"], r["votes"], r["direction"]) for r in rows] == [
+        ("GEN 2:1", "GEN 1:1", 30, "incoming"),
+        ("GEN 1:1", "GEN 2:1", 20, "outgoing"),
+        ("GEN 1:1", "GEN 3", 12, "outgoing"),
+    ]
     wide = tools["cross_references"]("GEN 1:1-3")["references"]
-    assert [r["votes"] for r in wide] == [20, 15, 12]
-    assert wide[1]["from"] == "GEN 1:2-3"
+    assert [r["votes"] for r in wide] == [30, 20, 15, 12]
+    assert wide[2]["from"] == "GEN 1:2-3" and wide[2]["direction"] == "outgoing"
+    assert "direction" not in tools["cross_references"]("GEN 1:1")  # the direction is on each row
 
 
-def test_cross_references_limit_and_none(tools):
+def test_cross_references_limit_none_and_a_saturated_scan(tools, monkeypatch):
     result = tools["cross_references"]("GEN 1:1-3", limit=2)
     assert len(result["references"]) == 2
     assert result["truncated"] is True
     assert tools["cross_references"]("JHN 3:16")["references"] == []
+    monkeypatch.setattr("bible_ontology.navigator_tools.PASSAGE_SCAN", 1)
+    assert tools["cross_references"]("GEN 1:1-3 ")["truncated"] is True
 
 
 # --- read_verses
@@ -563,3 +588,73 @@ def test_tools_are_plain_functions_with_docstrings_and_type_hints(tools):
         assert function.__name__ == name
         assert function.__doc__ and len(function.__doc__) > 40
         assert function.__annotations__, name
+
+
+# --- round 1, fix 1: malformed calls go through the guards
+
+
+def test_a_malformed_call_counts_toward_the_budget_and_is_traced(store, bible):
+    session = Session(store, bible, FakeRetriever(), max_calls=2)
+    tools = make_tools(session)
+    assert "error" in tools["lookup_name"]()
+    assert "error" in tools["read_verses"](1, 2, 3)
+    assert session.calls == 2
+    assert [e["tool"] for e in session.trace] == ["lookup_name", "read_verses"]
+    assert all(e["hits"] == 0 and e["result_chars"] > 0 for e in session.trace)
+    assert tools["search_text"]("lunar") == {"error": "budget exhausted; write the answer now"}
+
+
+def test_a_scripted_caller_of_malformed_calls_hits_the_hard_stop(store, bible):
+    session = Session(store, bible, FakeRetriever(), max_calls=2)
+    tools = make_tools(session)
+    with pytest.raises(BudgetError):
+        for n in range(20):
+            tools["lookup_name"](bogus=n)
+    assert session.calls == 2
+
+
+# --- round 1, fix 3: the duplicate check comes before the budget check
+
+
+def test_a_repeat_past_the_budget_is_a_duplicate_and_never_reaches_the_hard_stop(store, bible):
+    session = Session(store, bible, FakeRetriever(), max_calls=2)
+    tools = make_tools(session)
+    tools["search_text"]("lunar")
+    tools["search_text"]("luna")
+    for _ in range(10):  # far more repeats than the hard stop allows
+        assert tools["search_text"]("lunar") == {"error": "already called; use the earlier result"}
+    assert tools["search_text"]("otra") == {"error": "budget exhausted; write the answer now"}
+    assert session.calls == 2
+
+
+# --- round 1, fix 5: only verses actually shown enter the ledger
+
+
+def test_a_single_verse_too_long_to_show_is_an_error_and_is_not_counted_as_read(store, tmp_path):
+    rows = f'1,Génesis,1,1,1,"{"x" * 5000}"\n2,Génesis,1,1,2,"short"\n'
+    path = tmp_path / "huge.csv"
+    path.write_text("Verse ID,Book Name,Book Number,Chapter,Verse,Text\n" + rows, encoding="utf-8")
+    session = Session(store, load_bible(path), None)
+    tools = make_tools(session)
+    result = tools["read_verses"]("GEN 1:1")
+    assert "error" in result and "verses" not in result
+    assert session.read_references == [] and session.verses_read == 0
+    assert tools["read_verses"]("GEN 1:2")["verses"][0]["text"] == "short"
+    assert session.read_references == ["GEN 1:2"]
+
+
+# --- round 1, nit: one reference per call
+
+
+def test_several_references_in_one_call_are_an_error_asking_for_one(tools, session):
+    for name in ("read_verses", "topics_for_passage", "cross_references"):
+        result = tools[name]("GEN 1:1; GEN 2:1")
+        assert "error" in result and "one reference" in result["error"], name
+    assert session.read_references == []
+    assert tools["read_verses"]("GEN 1:1")["verses"]  # a single reference still works
+
+
+def test_topics_for_passage_is_truncated_when_duplicate_claims_hide_more_rows(tools):
+    result = tools["topics_for_passage"]("GEN 5:1")
+    assert len(result["topics"]) == 20
+    assert result["truncated"] is True
