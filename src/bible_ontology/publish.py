@@ -15,7 +15,6 @@ from typing import Protocol
 from bible_ontology import manifest
 from bible_ontology.manifest import ManifestError
 
-_PROMOTE_TITLE = "Promote staging "
 GRAPH_REPOSITORY = "gamug/bible-ontology-graph"  # adr-034
 RETRIEVAL_REPOSITORY = manifest.RETRIEVAL_REPOSITORY  # adr-035
 STAGING_BRANCH = "staging"
@@ -23,6 +22,7 @@ MAIN_BRANCH = "main"
 # Files a Hub repository holds besides the manifest's files: its README, the git attributes the Hub creates, and the copy
 # of the manifest the owner may stage next to the data.
 TOLERATED_FILES = frozenset({"README.md", ".gitattributes", "manifest.json"})
+_PROMOTE_TITLE = "Promote staging "  # the title of the commit `HuggingFaceClient.merge` makes on `main`
 
 
 class PublishError(RuntimeError):
@@ -158,14 +158,19 @@ def _promote_one(label: str, client: HubClient) -> str:
     head = client.commit_id(STAGING_BRANCH)
     found = client.merge_commit_of(head)
     if not found:
-        client.merge(STAGING_BRANCH, MAIN_BRANCH)
+        try:
+            client.merge(STAGING_BRANCH, MAIN_BRANCH)
+        except PublishError:
+            raise
+        except Exception as error:  # noqa: BLE001 - by type only: the message may hold a token
+            raise PublishError(f"{label}: the merge failed ({type(error).__name__})") from None
         found = client.merge_commit_of(head)
     if not found:
         raise PublishError(f"{label}: after the merge, main holds no commit for the staged head")
     return found
 
 
-def _upload_if_different(client: HubClient, data: bytes) -> bool:
+def _upload_if_different(label: str, client: HubClient, data: bytes) -> bool:
     """Upload `manifest.json` to main only when missing or different; return whether it uploaded."""
     if "manifest.json" in client.list_files(MAIN_BRANCH):
         with tempfile.TemporaryDirectory(prefix="bible-ontology-copy-") as temp:
@@ -173,7 +178,12 @@ def _upload_if_different(client: HubClient, data: bytes) -> bool:
             client.download(MAIN_BRANCH, "manifest.json", dest)
             if dest.read_bytes() == data:
                 return False
-    client.upload(MAIN_BRANCH, "manifest.json", data)
+    try:
+        client.upload(MAIN_BRANCH, "manifest.json", data)
+    except PublishError:
+        raise
+    except Exception as error:  # noqa: BLE001 - by type only: the message may hold a token
+        raise PublishError(f"{label}: uploading the manifest copy failed ({type(error).__name__})") from None
     return True
 
 
@@ -201,9 +211,9 @@ def promote(data: dict, graph_client: HubClient, retrieval_client: HubClient | N
         filled["retrieval"]["revision"] = retrieval_revision
     check_release(filled)
     payload = _serialise(filled)
-    _upload_if_different(graph_client, payload)
+    _upload_if_different("graph", graph_client, payload)
     if has_retrieval:
-        _upload_if_different(retrieval_client, payload)
+        _upload_if_different("retrieval", retrieval_client, payload)
     return {"manifest": filled, "graph_revision": graph_revision, "retrieval_revision": retrieval_revision}
 
 
@@ -253,14 +263,19 @@ class HuggingFaceClient:
         `huggingface_hub` has no branch-to-branch merge (pull requests start from `refs/pr/N`, not from a branch), and a
         server-side copy works for LFS files only; so the files are downloaded and committed again in one atomic
         `create_commit`. The title carries the source head, which `merge_commit_of` searches for. Files of `target`
-        that `source` lacks are kept. NOT RUN against the Hub: only inspected offline.
+        that `source` lacks are deleted, except the repository's own README and `.gitattributes`; the staged
+        `manifest.json` is not copied, because the filled copy is uploaded afterwards. NOT RUN against the Hub: only
+        inspected offline.
         """
-        from huggingface_hub import CommitOperationAdd
+        from huggingface_hub import CommitOperationAdd, CommitOperationDelete
 
         head = self.commit_id(source)
         with tempfile.TemporaryDirectory(prefix="bible-ontology-promote-") as temp:
             operations = []
-            for path in self.list_files(source):
+            staged = self.list_files(source)
+            for path in staged:
+                if path == "manifest.json":
+                    continue
                 if not _safe(path):
                     raise PublishError(
                         f"{self.repository}: the staged path {_shown(path)} is not a plain relative path"
@@ -268,6 +283,9 @@ class HuggingFaceClient:
                 local = Path(temp) / "files" / path
                 self.download(source, path, local)
                 operations.append(CommitOperationAdd(path_in_repo=path, path_or_fileobj=str(local)))
+            for path in self.list_files(target):
+                if path not in staged and path not in TOLERATED_FILES:
+                    operations.append(CommitOperationDelete(path_in_repo=path))
             self._api.create_commit(
                 self.repository,
                 operations,

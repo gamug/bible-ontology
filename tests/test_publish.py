@@ -16,7 +16,8 @@ TOKEN = "hf_SECRET_TOKEN_VALUE_123"
 class FakeClient:
     """An in-memory branch store: {branch: {path: bytes}}. Holds a token like the real client, never shows it."""
 
-    def __init__(self, files: dict[str, bytes], token: str = TOKEN, fail_on: str | None = None):
+    def __init__(self, files: dict[str, bytes], token: str = TOKEN, fail_on: str | None = None, name: str = ""):
+        self.name = name
         self.branches = {"staging": dict(files), "main": {}}
         self.staging_commits = 0
         self.main_commits = 0
@@ -60,7 +61,7 @@ class FakeClient:
         self.merged[head] = self.commit_id(target)
 
     def commit_id(self, branch):
-        return f"{branch}-{self.main_commits if branch == 'main' else self.staging_commits}"
+        return f"{self.name}{branch}-{self.main_commits if branch == 'main' else self.staging_commits}"
 
     def merge_commit_of(self, staging_commit):
         return self.merged.get(staging_commit, "")
@@ -72,8 +73,8 @@ class PublishBase(RetrievalBase):
         self.data = self.full()
         graph = {s["path"]: (self.build / s["path"]).read_bytes() for s in self.data["shards"]}
         retrieval = {f["path"]: (self.retrieval / f["path"]).read_bytes() for f in self.data["retrieval"]["files"]}
-        self.graph = FakeClient(graph)
-        self.retr = FakeClient(retrieval)
+        self.graph = FakeClient(graph, name="g-")
+        self.retr = FakeClient(retrieval, name="r-")
 
     def verify(self, **kw):
         return verify_staging(self.data, self.graph, self.retr, pins=self.pins, **kw)
@@ -240,10 +241,10 @@ class PromoteTest(PublishBase):
     def test_happy_path(self):
         result = self.promote()
         copy = result["manifest"]
-        self.assertEqual(result["graph_revision"], "main-1")
-        self.assertEqual(result["retrieval_revision"], "main-1")
-        self.assertEqual(copy["datasetRevision"], "main-1")
-        self.assertEqual(copy["retrieval"]["revision"], "main-1")
+        self.assertEqual(result["graph_revision"], "g-main-1")
+        self.assertEqual(result["retrieval_revision"], "r-main-1")
+        self.assertEqual(copy["datasetRevision"], "g-main-1")
+        self.assertEqual(copy["retrieval"]["revision"], "r-main-1")
         self.assertIsNone(self.data["datasetRevision"])  # the input is not changed
         self.assertNotIn("revision", self.data["retrieval"])
         for client in (self.graph, self.retr):
@@ -266,18 +267,30 @@ class PromoteTest(PublishBase):
     def test_rerun_after_a_failure_promotes_only_the_second(self):
         first = self.graph
         failing = mock.patch.object(self.retr, "merge", side_effect=OSError(f"boom {TOKEN}"))
-        with failing, self.assertRaises(OSError):
+        with failing, self.assertRaises(publish.PublishError):
             self.promote()
         self.assertEqual((first.merges, self.retr.merges), (1, 0))
         result = self.promote()
         self.assertEqual((first.merges, self.retr.merges), (1, 1))
-        self.assertEqual(result["graph_revision"], "main-1")  # recovered although the copy sits on top
+        self.assertEqual(result["graph_revision"], "g-main-1")  # recovered although the copy sits on top
         self.assertEqual(first.uploads.count(("main", "manifest.json")), 1)
+
+    def test_client_errors_are_reported_by_type_only(self):
+        failing = mock.patch.object(self.graph, "merge", side_effect=OSError(f"boom {TOKEN}"))
+        with failing, self.assertRaises(publish.PublishError) as caught:
+            self.promote()
+        self.assertIn("OSError", str(caught.exception))
+        self.assertNotIn(TOKEN, str(caught.exception))
+        self.graph.fail_upload = True
+        with self.assertRaises(publish.PublishError) as caught:
+            self.promote()
+        self.assertIn("OSError", str(caught.exception))
+        self.assertNotIn(TOKEN, str(caught.exception))
 
     def test_rerun_after_the_copy_was_uploaded_recovers_the_revision(self):
         self.promote()
-        self.assertEqual(self.graph.commit_id("main"), "main-2")
-        self.assertEqual(self.promote()["graph_revision"], "main-1")
+        self.assertEqual(self.graph.commit_id("main"), "g-main-2")
+        self.assertEqual(self.promote()["graph_revision"], "g-main-1")
 
     def test_full_rerun_is_a_no_op(self):
         first = self.promote()
