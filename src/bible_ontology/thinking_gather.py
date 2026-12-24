@@ -2,16 +2,22 @@
 
 Pure code with Spanish rules and no model call: `question_pivots` turns the question into the things stage 2 searches
 for. Everything is deterministic and in question order. See `docs/design/grag-thinking.md` section 3.1.
+
+TASK-143 adds stage 2 and 3: `gather` runs the graph and text steps of section 3.2 through the eight navigator tools
+(`make_tools`), ranks the passages as in section 3.3 and reads the chosen verses into the session ledger. No network, no
+model and no Strands import: the only outside object is the retriever the caller hands over.
 """
 
 import re
 import unicodedata
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from bible_ontology.grag_agent import _REFERENCE, parse_references
-from bible_ontology.graph_store import fold
-from bible_ontology.navigator_tools import STOPWORDS
+from bible_ontology.bible_text import Bible, cite
+from bible_ontology.grag_agent import _REFERENCE, BO_NS, parse_references
+from bible_ontology.graph_store import GraphStore, fold
+from bible_ontology.navigator_tools import STOPWORDS, Session, make_tools, span_ref
 from bible_ontology.text_search import _NUMBER
 
 MIN_WINDOW = 2  # words of the shortest content-word window (a proposal, design section 3.1)
@@ -151,3 +157,557 @@ def question_pivots(question: str, books: Mapping[str, int]) -> Pivots:
         windows=_unique(_windows(masked)),
         words=_unique(words),
     )
+
+
+# --- stage 2 and 3: gather, rank, read (design sections 3.2, 3.3 and 5; every number is a proposal)
+
+GATHER_SEARCH_CALLS = 12  # search_text calls; the testament split counts
+GATHER_LOOKUP_CALLS = 8  # lookup_name calls
+GATHER_SEMANTIC_CALLS = 3  # semantic_search calls: the question and up to two quoted phrases
+GATHER_DESCRIBE_CALLS = 6  # describe_node calls
+GATHER_PASSAGE_CALLS = 12  # node_passages calls
+GATHER_CROSS_CALLS = 8  # cross_references calls
+GATHER_READ_CALLS = 40  # read_verses calls
+GATHER_MAX_CALLS = (
+    GATHER_SEARCH_CALLS
+    + GATHER_LOOKUP_CALLS
+    + GATHER_SEMANTIC_CALLS
+    + GATHER_DESCRIBE_CALLS
+    + GATHER_PASSAGE_CALLS
+    + GATHER_CROSS_CALLS
+    + GATHER_READ_CALLS
+)  # 89, the Session budget; the navigator keeps its own 14
+GATHER_MAX_VERSES = 120  # verses in the evidence
+GATHER_MAX_FACTS = 80  # fact chunks
+GATHER_MAX_SEEDS = 12  # nodes kept as seeds
+GATHER_SEMANTIC_SEEDS = 5  # seeds taken from each class of a semantic result
+GATHER_BRIDGE_PIVOTS = 4  # pivots whose hits are bridged to graph nodes
+GATHER_BRIDGE_HITS = 20  # hit verses looked at per bridged pivot
+GATHER_BRIDGE_QUERIES = 80  # store queries of the bridge
+GATHER_BRIDGE_SHARE = 0.5  # share of the hit verses a person must occur in
+GATHER_BRIDGE_MIN_HITS = 2  # and at least this many
+GATHER_REVERSE_VERSES = 12  # verses whose topics are fetched, once per source
+GATHER_REVERSE_CLAIMS = 5  # claims per verse and source
+GATHER_FACT_LINKS = 8  # links kept per fact
+GATHER_CONTEXT = 1  # verses of context on each side of a text hit, inside its chapter
+GATHER_MAX_RANGE = 30  # verses of one range
+
+ROUTE_WEIGHTS = {  # design section 3.3
+    "reference": 100,
+    "number": 50,
+    "quote": 40,
+    "window": 30,
+    "seed2": 25,
+    "seed": 15,
+    "name": 10,
+    "word": 10,
+}
+CROSS_MAX = 20  # cross-reference weight is votes / 2, at most this
+EXTRA_ROUTE = 5  # for each extra distinct route
+_TOPIC_PREDICATES = {"topicPassage": "Nave's topic", "relevantTo": "OpenBible search topic"}
+
+
+def gather_session(store: GraphStore, bible: Bible, retriever, *, max_verses: int = GATHER_MAX_VERSES) -> Session:
+    """A `Session` with the gather budget (89 tool calls, 120 verses); the navigator's constants are untouched."""
+    return Session(store, bible, retriever, max_calls=GATHER_MAX_CALLS, max_verses=max_verses)
+
+
+@dataclass(frozen=True)
+class Verse:
+    """One verse of the evidence. The text is held in memory only and kept out of `repr`."""
+
+    reference: str  # `BOOK C:V`
+    ordinal: int
+    text: str = field(repr=False)
+    routes: tuple[str, ...]  # the routes that reached it, empty for a context verse
+    context: bool  # read only as the neighbour of a text hit
+
+
+@dataclass(frozen=True)
+class Fact:
+    """One graph fact chunk: labels, ids and graph claims only (no description written by the retriever)."""
+
+    iri: str
+    label: str
+    kind: str  # person, place, group, topic, searchtopic or other
+    parent: str | None  # label of the parent topic
+    source: str | None  # source name (Nave's Topical Bible, OpenBible, ...)
+    links: tuple[str, ...]  # `predicate object` strings, e.g. `parentOf Aaron`, `topicPassage HEB 8:2`
+    marks: tuple[str, ...]  # `likely` (a name bridged through the text), `ambiguous` (a name match)
+    routes: tuple[str, ...]  # how the gather reached it
+
+
+@dataclass(frozen=True)
+class GatherResult:
+    """What stages 2 and 3 hand to the evidence builder (TASK-144). Never mutate it."""
+
+    verses: tuple[Verse, ...]  # Bible order, every one read through `read_verses`
+    facts: tuple[Fact, ...]  # in the order the gather found them, at most `GATHER_MAX_FACTS`
+    notes: tuple[str, ...]  # a budget that stopped, a missing retriever, a dropped route
+    trace: tuple[dict, ...]  # the session trace rows (references only, no text)
+    counts: tuple[tuple[str, int], ...]  # calls per tool, then `verses`, `facts`, `seeds`
+
+
+@dataclass
+class _Cand:
+    routes: dict[str, int] = field(default_factory=dict)
+    pivots: set[str] = field(default_factory=set)
+    hit: bool = False  # a text hit or a reference of the question (an anchor for reverse topics and cross-references)
+
+    @property
+    def score(self) -> int:
+        return max(self.routes.values(), default=0) + EXTRA_ROUTE * max(len(self.routes) - 1, 0)
+
+
+@dataclass
+class _Seed:
+    routes: list[str] = field(default_factory=list)
+    pivots: set[str] = field(default_factory=set)
+
+
+@dataclass
+class _Fact:
+    label: str
+    kind: str
+    parent: str | None = None
+    source: str | None = None
+    links: list[str] = field(default_factory=list)
+    marks: list[str] = field(default_factory=list)
+    routes: list[str] = field(default_factory=list)
+
+
+def _tail(iri: str | None) -> str:
+    return re.split(r"[/#]", iri.rstrip("/"))[-1] if iri else ""
+
+
+def _kind(iri: str) -> str:
+    rest = iri.split("/id/", 1)[1] if "/id/" in iri else ""
+    return rest.split("/", 1)[0] if "/" in rest else "other"
+
+
+def _add_once(items: list[str], value: str, limit: int | None = None) -> None:
+    if value and value not in items and (limit is None or len(items) < limit):
+        items.append(value)
+
+
+class _Gather:
+    def __init__(self, found: Pivots, session: Session, retriever, question: str) -> None:
+        self.pivots, self.session, self.retriever, self.question = found, session, retriever, question
+        self.store, self.bible = session.store, session.bible
+        self.tools = make_tools(session)
+        self.cands: dict[tuple[int, int], _Cand] = {}
+        self.seeds: dict[str, _Seed] = {}
+        self.facts: dict[str, _Fact] = {}
+        self.notes: list[str] = []
+        self.used: dict[str, int] = {}
+        self.queries = 0
+        self.hits: dict[str, list[int]] = {}  # pivot id -> first ordinals of its text hits, in order
+
+    # -- bookkeeping
+
+    def note(self, text: str) -> None:
+        _add_once(self.notes, text)
+
+    def call(self, tool: str, cap_name: str, **arguments) -> dict | None:
+        """One tool call inside its own cap (read at call time); None when the cap is spent or the call failed."""
+        cap = globals()[cap_name]
+        if self.used.get(tool, 0) >= cap:
+            self.note(f"{tool}: budget of {cap} calls reached")
+            return None
+        self.used[tool] = self.used.get(tool, 0) + 1
+        result = self.tools[tool](**arguments)
+        return None if "error" in result else result
+
+    def add(self, span: tuple[int, int], route: str, weight: int, pivots: set[str], hit: bool = False) -> None:
+        cand = self.cands.setdefault(span, _Cand())
+        cand.routes[route] = max(cand.routes.get(route, 0), weight)
+        cand.pivots |= pivots
+        cand.hit = cand.hit or hit
+
+    def fact(self, iri: str) -> _Fact:
+        if iri not in self.facts:
+            self.facts[iri] = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+        return self.facts[iri]
+
+    def seed(self, iri: str, route: str, pivots: set[str], marks: tuple[str, ...] = ()) -> None:
+        fact = self.fact(iri)
+        _add_once(fact.routes, route)
+        for mark in marks:
+            _add_once(fact.marks, mark)
+        if iri not in self.seeds and len(self.seeds) >= GATHER_MAX_SEEDS:
+            self.note(f"seeds: budget of {GATHER_MAX_SEEDS} reached")
+            return
+        seed = self.seeds.setdefault(iri, _Seed())
+        _add_once(seed.routes, route)
+        seed.pivots |= pivots
+
+    def query(self) -> bool:
+        if self.queries >= GATHER_BRIDGE_QUERIES:
+            self.note(f"bridge: budget of {GATHER_BRIDGE_QUERIES} store queries reached")
+            return False
+        self.queries += 1
+        return True
+
+    # -- step 1 and 2: references and the text
+
+    def references(self) -> None:
+        for first, last in self.pivots.references:
+            label = span_ref(first, last)
+            self.add(
+                (first, last),
+                "reference written in the question",
+                ROUTE_WEIGHTS["reference"],
+                {f"reference:{label}"},
+                True,
+            )
+
+    def _search(self, kind: str, text: str, **extra) -> list[int] | None:
+        result = self.call("search_text", "GATHER_SEARCH_CALLS", query=text, **extra)
+        if result is None:
+            return None
+        found = []
+        for hit in result["hits"]:
+            span = self.session.span(hit["reference"])
+            if isinstance(span, tuple):
+                found.append(span[0])
+        pivot = f"{kind}:{text}"
+        route = f"text search of {kind} {text}" + (" (from MAT on)" if extra else "")
+        for ordinal in found:
+            self.add((ordinal, ordinal), route, ROUTE_WEIGHTS[kind], {pivot}, True)
+        self.hits.setdefault(pivot, []).extend(found)
+        if result.get("truncated") and kind in ("word", "name") and not extra:
+            self._search(kind, text, book_from="MAT")
+        return found
+
+    def text(self) -> None:
+        for number in self.pivots.numbers:
+            self._search("number", number)
+        for quote in self.pivots.quotes:
+            self._search("quote", quote)
+        hit_windows: list[str] = []
+        for window in self.pivots.windows:  # longest first; one inside a window that hit is not searched
+            if any(fold(window) in fold(longer) for longer in hit_windows):
+                continue
+            if self._search("window", window):
+                hit_windows.append(window)
+        for name in self.pivots.names:
+            self._search("name", name)
+        for word in self.pivots.words:
+            self._search("word", word)
+
+    # -- step 3: the bridge through the text
+
+    def bridge(self) -> None:
+        order = [("name", self.pivots.names)] + [
+            (kind, getattr(self.pivots, attr))
+            for kind, attr in (("quote", "quotes"), ("window", "windows"), ("word", "words"))
+        ]
+        chosen = [(kind, text) for kind, texts in order for text in texts if self.hits.get(f"{kind}:{text}")]
+        for kind, text in chosen[:GATHER_BRIDGE_PIVOTS]:
+            pivot = f"{kind}:{text}"
+            verses = list(dict.fromkeys(self.hits[pivot]))[:GATHER_BRIDGE_HITS]
+            if kind == "name":
+                self._bridge_persons(pivot, text, verses)
+            else:
+                self._bridge_topics(pivot, text, verses)
+
+    def _passes(self, count: int, total: int) -> bool:
+        return count >= GATHER_BRIDGE_MIN_HITS and count >= total * GATHER_BRIDGE_SHARE
+
+    def _bridge_persons(self, pivot: str, text: str, verses: list[int]) -> None:
+        forms_by_verse: dict[int, set[str]] = {}
+        for ordinal in verses:
+            if not self.query():
+                return
+            claims = self.store.claims_to_range(ordinal, ordinal, [BO_NS + "occursIn"], 50)
+            forms_by_verse[ordinal] = {c.subject for c in claims}
+        owners: dict[str, set[str]] = {}
+        for form in sorted(set().union(*forms_by_verse.values()) if forms_by_verse else set()):
+            if not self.query():
+                return
+            owners[form] = {
+                c.subject
+                for c in self.store.claims_to_node(form, [BO_NS + "hasForm"], 50)
+                if _kind(c.subject) == "person"
+            }
+        counts: dict[str, int] = {}
+        for forms in forms_by_verse.values():
+            for person in set().union(*(owners.get(f, set()) for f in forms)) if forms else ():
+                counts[person] = counts.get(person, 0) + 1
+        for person, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
+            if self._passes(count, len(verses)):
+                route = f"bridge of the name {text}: likely this person ({count} of {len(verses)} hits)"
+                self.seed(person, route, {pivot}, ("likely",))
+
+    def _bridge_topics(self, pivot: str, text: str, verses: list[int]) -> None:
+        for predicate in _TOPIC_PREDICATES:
+            cited: dict[str, set[int]] = {}
+            for ordinal in verses:
+                if not self.query():
+                    return
+                for claim in self.store.claims_to_range(ordinal, ordinal, [BO_NS + predicate], 50):
+                    cited.setdefault(claim.subject, set()).add(ordinal)
+            for topic, found in sorted(cited.items(), key=lambda item: (-len(item[1]), item[0])):
+                if len(found) >= GATHER_BRIDGE_MIN_HITS:
+                    route = f"bridge of {pivot}: topic cited by {len(found)} of {len(verses)} hit verses"
+                    self.seed(topic, route, {pivot})
+
+    # -- step 4 and 5: names in the graph, semantic search
+
+    def names(self) -> None:
+        for kind, texts in (("name", self.pivots.names), ("word", self.pivots.words)):
+            for text in texts:
+                result = self.call("lookup_name", "GATHER_LOOKUP_CALLS", text=text)
+                for row in (result or {}).get("nodes", []):
+                    marks = ("ambiguous",) if any(m["ambiguous"] for m in row["name_matches"]) else ()
+                    self.seed(row["iri"], f"name lookup of {text}", {f"{kind}:{text}"}, marks)
+
+    def semantic(self) -> None:
+        queries = ([self.question] if self.question.strip() else []) + list(self.pivots.quotes)
+        if not queries:
+            return
+        if self.retriever is None:
+            self.note("semantic_search: no retriever, so no semantic search")
+            return
+        for query in queries[:GATHER_SEMANTIC_CALLS]:
+            result = (
+                self.tools["semantic_search"](query=query, top=5)
+                if self._room("semantic_search", "GATHER_SEMANTIC_CALLS")
+                else None
+            )
+            if result is None:
+                break
+            if "error" in result:
+                self.note(f"semantic_search: {result['error']}")
+                break
+            label = "the question" if query == self.question else f"the phrase {query[:40]}"
+            for rows in result.values():
+                for row in rows[:GATHER_SEMANTIC_SEEDS]:
+                    if self.store.label(row["iri"]) is not None:
+                        # the retriever's AI-written description (row["text"]) is deliberately not kept: owner
+                        # decision 10 of the design is open, so a fact holds only the label, ids and graph claims
+                        self.seed(row["iri"], f"semantic search of {label}", {f"semantic:{query}"})
+        if self.used.get("semantic_search", 0) >= GATHER_SEMANTIC_CALLS and len(queries) > GATHER_SEMANTIC_CALLS:
+            self.note(f"semantic_search: budget of {GATHER_SEMANTIC_CALLS} calls reached")
+
+    def _room(self, tool: str, cap_name: str) -> bool:
+        cap = globals()[cap_name]
+        if self.used.get(tool, 0) >= cap:
+            self.note(f"{tool}: budget of {cap} calls reached")
+            return False
+        self.used[tool] = self.used.get(tool, 0) + 1
+        return True
+
+    # -- step 6: reverse topics, per source
+
+    def anchors(self) -> list[tuple[int, int]]:
+        """The text-hit and reference spans, best first, taking turns between the pivots."""
+        by_pivot: dict[str, list[tuple[int, int]]] = {}
+        for span, cand in sorted(self.cands.items(), key=lambda item: (-item[1].score, item[0])):
+            if cand.hit:
+                for pivot in sorted(cand.pivots):
+                    by_pivot.setdefault(pivot, []).append(span)
+        order: list[tuple[int, int]] = []
+        for rank in range(max((len(v) for v in by_pivot.values()), default=0)):
+            for pivot in sorted(by_pivot):
+                if rank < len(by_pivot[pivot]) and by_pivot[pivot][rank] not in order:
+                    order.append(by_pivot[pivot][rank])
+        return order
+
+    def reverse(self) -> None:
+        for span in self.anchors()[:GATHER_REVERSE_VERSES]:
+            where = span_ref(*span)
+            pivots = self.cands[span].pivots
+            for predicate, source_name in _TOPIC_PREDICATES.items():
+                for claim in self.store.claims_to_range(*span, [BO_NS + predicate], GATHER_REVERSE_CLAIMS):
+                    fact = self.fact(claim.subject)
+                    parents = self.store.neighbours(claim.subject, [BO_NS + "parentTopic"])
+                    if parents and fact.parent is None:
+                        fact.parent = self.store.label(parents[0].object)
+                    self._source(fact, claim.source)
+                    if fact.source is None:
+                        fact.source = source_name
+                    detail = f"votes {claim.votes}" if claim.votes is not None else f"score {claim.score}"
+                    _add_once(fact.links, f"{predicate} {where} ({detail})", GATHER_FACT_LINKS)
+                    self.seed(claim.subject, f"reverse topics of {where}", set(pivots))
+
+    def _source(self, fact: _Fact, iri: str | None) -> None:
+        found = self.store.source(iri) if iri else None
+        if found and fact.source is None:
+            fact.source = found.name
+
+    # -- step 7: expansion of the seeds
+
+    def expand(self) -> None:
+        for iri in list(self.seeds):
+            result = self.call("describe_node", "GATHER_DESCRIBE_CALLS", iri=iri)
+            if result is None:
+                continue
+            fact = self.fact(iri)
+            if result.get("parent_topic") and fact.parent is None:
+                fact.parent = result["parent_topic"]["label"]
+            for edge in result["edges"]:
+                _add_once(
+                    fact.links, f"{edge['predicate']} {edge['label'] or _tail(edge['object'])}", GATHER_FACT_LINKS
+                )
+            for child in result["children"]:
+                _add_once(fact.links, f"subtopic {child['label'] or _tail(child['iri'])}", GATHER_FACT_LINKS)
+        for iri, seed in list(self.seeds.items()):
+            result = self.call("node_passages", "GATHER_PASSAGE_CALLS", iri=iri)
+            if result is None:
+                continue
+            fact = self.fact(iri)
+            weight = ROUTE_WEIGHTS["seed2" if len(seed.routes) >= 2 else "seed"]
+            for row in result["passages"]:
+                span = self.session.span(row["reference"])
+                if not isinstance(span, tuple):
+                    continue
+                self.add(span, f"passage of {fact.label}", weight, set(seed.pivots))
+                _add_once(fact.links, f"{row['predicate']} {row['reference']}", GATHER_FACT_LINKS)
+                if fact.source is None:
+                    fact.source = row["source"]
+
+    # -- step 8: cross-references
+
+    def cross(self) -> None:
+        for span in self.anchors():
+            where = span_ref(*span)
+            result = self.call("cross_references", "GATHER_CROSS_CALLS", reference=where)
+            if result is None:
+                if self.used.get("cross_references", 0) >= GATHER_CROSS_CALLS:
+                    return
+                continue
+            for row in result["references"]:
+                other = self.session.span(row["from"] if row["direction"] == "incoming" else row["to"])
+                if isinstance(other, tuple):
+                    weight = min(CROSS_MAX, row["votes"] // 2)
+                    self.add(
+                        other,
+                        f"cross-reference of {where} ({row['votes']} votes)",
+                        weight,
+                        set(self.cands[span].pivots),
+                    )
+
+    # -- stage 3: select and read
+
+    def _ordinals(self, span: tuple[int, int]) -> list[int]:
+        return [o for o, _ in self.bible.range(*span, limit=GATHER_MAX_RANGE)]
+
+    def select(self) -> tuple[set[int], dict[int, bool]]:
+        cap = self.session.max_verses
+        chosen: dict[int, None] = {}
+        order = sorted(self.cands.items(), key=lambda item: (-item[1].score, item[0]))
+        units = {span: self._ordinals(span) for span, _ in order}
+
+        def take(span: tuple[int, int]) -> int:
+            added = 0
+            for ordinal in units[span]:
+                if ordinal not in chosen and len(chosen) < cap:
+                    chosen[ordinal] = None
+                    added += 1
+            return added
+
+        pivots = sorted({p for _, c in order for p in c.pivots})
+        share = max(1, cap // max(len(pivots), 1))
+        for pivot in pivots:  # pass 1: every pivot gets an equal share of the slots for its own best passages
+            used = 0
+            for span, cand in order:
+                if used >= share:
+                    break
+                if pivot in cand.pivots and units[span]:
+                    take(span)
+                    used += len(units[span])
+        context: dict[int, bool] = {}
+        for span, cand in order:  # pass 2: one verse of context around the text hits already chosen
+            if cand.hit and span[0] == span[1] and span[0] in chosen:
+                for neighbour in self._neighbours(span[0]):
+                    if neighbour not in chosen and len(chosen) < cap:
+                        chosen[neighbour] = None
+                        context[neighbour] = True
+        for span, _ in order:  # pass 3: the rest by score
+            take(span)
+        if any(not set(units[s]) <= set(chosen) for s, _ in order):
+            self.note(f"verses: evidence cap of {cap} verses reached")
+        return set(chosen), context
+
+    def _neighbours(self, ordinal: int) -> list[int]:
+        found = []
+        for step in range(1, GATHER_CONTEXT + 1):
+            if ordinal % 1000 > step and self.bible.verse(ordinal - step) is not None:
+                found.append(ordinal - step)
+            if self.bible.verse(ordinal + step) is not None and (ordinal + step) // 1000 == ordinal // 1000:
+                found.append(ordinal + step)
+        return found
+
+    def runs(self, ordinals: list[int]) -> list[tuple[int, int]]:
+        runs: list[list[int]] = []
+        for ordinal in ordinals:
+            last = runs[-1][-1] if runs else None
+            joined = (
+                last is not None
+                and last // 1_000_000 == ordinal // 1_000_000
+                and not self.bible.range(last + 1, ordinal - 1, limit=1)
+                and len(runs[-1]) < GATHER_MAX_RANGE
+            )
+            if joined:
+                runs[-1].append(ordinal)
+            else:
+                runs.append([ordinal])
+        return [(run[0], run[-1]) for run in runs]
+
+    def read(self, chosen: set[int], context: dict[int, bool]) -> tuple[Verse, ...]:
+        verses: dict[int, str] = {}
+        for first, last in self.runs(sorted(chosen)):
+            result = self.call("read_verses", "GATHER_READ_CALLS", reference=span_ref(first, last))
+            if result is None:
+                if self.used.get("read_verses", 0) >= GATHER_READ_CALLS:
+                    break
+                continue
+            for row in result["verses"]:
+                span = self.session.span(row["reference"])
+                if isinstance(span, tuple):
+                    verses[span[0]] = row["text"]
+        routes = {o: [] for o in verses}
+        for span, cand in sorted(self.cands.items()):
+            for ordinal in self._ordinals(span):
+                if ordinal in routes:
+                    routes[ordinal] += [
+                        r for r in sorted(cand.routes, key=lambda r: (-cand.routes[r], r)) if r not in routes[ordinal]
+                    ]
+        return tuple(
+            Verse(cite(o), o, verses[o], tuple(routes[o]), bool(context.get(o) and not routes[o]))
+            for o in sorted(verses)
+        )
+
+    def run(self) -> GatherResult:
+        self.references()
+        self.text()
+        self.bridge()
+        self.names()
+        self.semantic()
+        self.reverse()
+        self.expand()
+        self.cross()
+        chosen, context = self.select()
+        verses = self.read(chosen, context)
+        facts = tuple(
+            Fact(iri, f.label, f.kind, f.parent, f.source, tuple(f.links), tuple(f.marks), tuple(f.routes))
+            for iri, f in list(self.facts.items())[:GATHER_MAX_FACTS]
+        )
+        if len(self.facts) > GATHER_MAX_FACTS:
+            self.note(f"facts: budget of {GATHER_MAX_FACTS} fact chunks reached")
+        counts = tuple(sorted(self.used.items())) + (
+            ("verses", len(verses)),
+            ("facts", len(facts)),
+            ("seeds", len(self.seeds)),
+        )
+        return GatherResult(verses, facts, tuple(self.notes), tuple(self.session.trace), counts)
+
+
+def gather(found: Pivots, session: Session, retriever, *, question: str = "") -> GatherResult:
+    """Gather the evidence for the pivots (stage 2) and select and read it (stage 3).
+
+    `session` comes from `gather_session`; `retriever` is the semantic retriever or None (a note, no crash); `question`
+    is the text sent to the semantic search. The result is the same on every run over the same data.
+    """
+    return _Gather(found, session, retriever, question).run()
