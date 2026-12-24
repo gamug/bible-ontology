@@ -367,7 +367,7 @@ Validation is strict, and any failure gives the fallback (section 15.4), never a
 
 - the reply must have `finish_reason` `stop` and parse with `grag_agent._json_object` (reused) to an object with exactly the four keys; a missing key, an extra key, or a value that is not a list of strings rejects the whole reply;
 - inside a valid reply, an item is dropped (not the reply) when it is empty, longer than 60 characters, holds a line break, a control character or the fence marks `<<<` or `>>>`; a list longer than 6 keeps its first 6 items; an `about` value outside the set is dropped; a phrase of more than 4 words is dropped; an item that `grag_agent.parse_references` reads as a book-chapter-verse reference is dropped (the reply carries no reference, section 15.12);
-- items are folded with `text_search.fold` and deduplicated against each other and against the code pivots of the same kind.
+- items are folded with `graph_store.fold` and deduplicated against each other and against the code pivots of the same kind.
 
 The result is a small immutable `Understanding` (the four tuples, the status `ok` or `fallback:<reason>`, the reported token counts, `finish_reason`, the elapsed time). The fallback reasons are named, never the reply text: `transport` (any exception of the transport, by type name only), `length`, `filtered`, `json`, `keys`, `types`, `empty` (a valid reply with no item left).
 
@@ -399,9 +399,9 @@ The model pivots run in round 1, right after the code pivots of each step, with 
 | `node_passages` calls for those seeds | 6 |
 | verses | no new slots: the model pivots share the 120 verses of round 1 (each model pivot is a pivot of the equal-share allocation of section 3.3) and their precise hits feed round 2 and its 60 slots (section 14.3) |
 
-So `GATHER_MAX_CALLS` rises from 250 by 6 + 4 + 3 + 6 = 19 to 269, all local. Round 2 needs no change: a precise hit of a model phrase or name is a precise hit, and a zero-hit model phrase is not a zero-hit window (the semantic search of round 2 stays on the code windows, so a bad model phrase cannot spend round-2 calls). The 60,000-character cap and the drop order of section 14.4 are unchanged; the model routes are round-1 routes.
+So `GATHER_MAX_CALLS` rises from 250 by 19 calls to 269, all local: `search_text` 6, `lookup_name` 4, `semantic_search` 3 and `node_passages` 6 (the 6 seed slots are not calls). Round 2 needs no change: a precise hit of a model phrase or name is a precise hit, and a zero-hit model phrase is not a zero-hit window (the semantic search of round 2 stays on the code windows, so a bad model phrase cannot spend round-2 calls). The 60,000-character cap and the drop order of section 14.4 are unchanged; the model routes are round-1 routes.
 
-Expected effect, not verified: row 7 gets the Spanish and English forms of Enoch and Elijah as names (text hits and `lookup_name`, as in row 2) and the phrase of HEB 11:5 as a phrase; row 4 gets a topic phrase whose semantic search may reach `TYPES#3`; row 8 gets Judas Iscariot as a name and the phrase of the price of the betrayal.
+Expected effect, not verified: row 7 gets the persons taken without dying as names (text hits and `lookup_name`, as in row 2) and a verb form of the must-reach verses as a phrase; row 4 gets a topic phrase whose semantic search may reach `TYPES#3`; row 8 gets Judas Iscariot as a name and a phrase of the betrayal.
 
 ### 15.6 Model, thinking and cost
 
@@ -462,4 +462,4 @@ Still open for the owner:
 
 ### 15.13 Not verified
 
-That the model returns the expected names, topics and phrases for rows 4, 7 and 8; that a model topic phrase reaches `TYPES#3` through the semantic search; that the phrase of the price of the betrayal is a text hit of MAT 26:15 in the local Bible; the latency of the call; the real token counts (the 600 and 800 of section 15.6 are estimates); whether temperature 0 gives the same reply across calls; whether the pipeline's feature call thinks today. The answer-quality point the owner raised on row 2 (the answer should say that the person did not die) is a thinking matter, not a gather one, and this section does not address it.
+That the model returns the expected names, topics and phrases for rows 4, 7 and 8; that a model topic phrase reaches `TYPES#3` through the semantic search; that a model phrase of row 8 is a text hit of MAT 26:14-15 in the local Bible; the latency of the call; the real token counts (the 600 and 800 of section 15.6 are estimates); whether temperature 0 gives the same reply across calls; whether the pipeline's feature call thinks today. The answer-quality point the owner raised on row 2 (the answer should say that the person did not die) is a thinking matter, not a gather one, and this section does not address it.
