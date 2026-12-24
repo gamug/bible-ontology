@@ -539,9 +539,10 @@ class GraphStore:
         if not needle:
             return []
         limit = max(1, min(50, _whole(limit, 10)))
+        kinds = [kinds] if isinstance(kinds, str) else kinds
         wanted = sorted({k for k in (kinds or ()) if isinstance(k, str) and k})
         query = (
-            "SELECT iri, text, min(rank * 1000000 + length(text)) AS key FROM ("
+            "SELECT iri, text, min(printf('%d %06d %s', rank, length(text), text)) AS key FROM ("
             "SELECT iri, text, CASE WHEN f = ? THEN 0 WHEN f LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END AS rank, "
             "CASE WHEN instr(iri, '/id/') > 0 THEN substr(iri, instr(iri, '/id/') + 4) ELSE '' END AS rest "
             "FROM (SELECT iri, text, trim(fold(text)) AS f FROM label WHERE fold(text) LIKE ? ESCAPE '\\')"
@@ -551,7 +552,7 @@ class GraphStore:
         if wanted:
             query += f" WHERE {self._KIND_SQL} IN ({_placeholders(len(wanted))})"
             params += wanted
-        query += " GROUP BY iri ORDER BY key, text, iri LIMIT ?"
+        query += " GROUP BY iri ORDER BY key, iri LIMIT ?"
         params.append(limit)
         return [LabelMatch(iri, label, _kind_of(iri)) for iri, label, _ in self._db.execute(query, params)]
 
@@ -563,6 +564,7 @@ class GraphStore:
         from_ordinal, to_ordinal = _whole(from_ordinal), _whole(to_ordinal)
         if from_ordinal is None or to_ordinal is None or from_ordinal > to_ordinal:
             return []
+        from_ordinal, to_ordinal = (max(-(2**63), min(2**63 - 1, n)) for n in (from_ordinal, to_ordinal))
         limit = max(1, min(50, _whole(limit, 20)))
         props = sorted(set(predicates or ()))
         query = (

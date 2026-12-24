@@ -49,6 +49,10 @@ def labels_shard() -> str:
     ]
     lines += [f'topic:Many{n:03d} a bo:Topic ; rdfs:label "Many {n:03d}" .' for n in range(300)]
     lines += [
+        'topic:Abz a bo:Topic ; rdfs:label "abz" .',
+        'topic:Aab a bo:Topic ; rdfs:label "aab" .',
+        'topic:Decomposed a bo:Topic ; rdfs:label "a\u0301b\u0301" .',
+        'topic:Tie a bo:Topic ; rdfs:label "Qzz" .',
         'topic:ManyExact a bo:Topic ; rdfs:label "Many" .',
         f'<{ID}person/id/place/Deep> a bo:Person ; rdfs:label "Zebra Deep" .',
     ]
@@ -60,6 +64,7 @@ def labels_shard() -> str:
 LABELS_TWICE = (
     PRE
     + 'person:Moses a bo:Person ; bo:labelEn "Moses" .\n'
+    + 'topic:Tie a bo:Topic ; rdfs:label "Qaa" .\n'
     + "".join(f'topic:Many{n:03d} a bo:Topic ; rdfs:label "Many {n:03d}" .\n' for n in range(300))
 )
 
@@ -218,6 +223,18 @@ class StoreQueriesTest(unittest.TestCase):
             self.assertEqual(self.store.claims_to_range(1001001, bad), [], bad)
         self.assertEqual(len(self.store.claims_to_range("1001001", "3005010")), 5)
 
+    def test_the_rank_decides_before_the_length_and_the_text(self):
+        # exact after folding (a longer raw label) before a shorter prefix, then a prefix before an earlier contains
+        self.assertEqual(self.names("ab"), ["a\u0301b\u0301", "abz", "aab"])
+
+    def test_one_label_of_a_node_with_two_is_chosen_by_the_smallest_text(self):
+        self.assertEqual(self.names("q"), ["Qaa"])
+
+    def test_kinds_as_a_text_is_one_kind(self):
+        self.assertEqual(self.names("moses", kinds="person"), ["Moses"])
+        self.assertEqual(self.names("moses", kinds="place"), ["Moses Rock"])
+        self.assertEqual(self.names("moses", kinds="pla"), [])
+
     # claims_to_range
     def iris(self, *args, **kwargs):
         return [c.iri.rsplit("/", 1)[-1] for c in self.store.claims_to_range(*args, **kwargs)]
@@ -256,6 +273,14 @@ class StoreQueriesTest(unittest.TestCase):
         self.assertEqual(self.iris(1001001, 3005010, predicates=[BO + "seeAlso", BO + "parentOf"]).count("c2"), 1)
         self.assertEqual(self.iris(1001001, 3005010, predicates=[BO + "nothing"]), [])
         self.assertEqual(self.iris(1001001, 3005010, predicates=[]), self.iris(1001001, 3005010))
+
+    def test_an_ordinal_beyond_a_64_bit_integer_is_clamped_not_an_error(self):
+        huge = 10**30
+        self.assertEqual(self.iris(1001001, huge), ["c2", "c1", "c5", "c3", "c4"])
+        self.assertEqual(self.iris(-huge, 1001001), ["c1", "c5"])
+        self.assertEqual(self.iris(-huge, huge), ["c2", "c1", "c5", "c3", "c4"])
+        self.assertEqual(self.iris(huge, huge), [])
+        self.assertEqual(self.iris(-huge, -huge), [])
 
     def test_from_after_to_is_empty(self):
         self.assertEqual(self.store.claims_to_range(1002001, 1001001), [])
