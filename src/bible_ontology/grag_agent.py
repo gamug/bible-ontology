@@ -163,11 +163,11 @@ def _normal(text: str) -> str:
     return " ".join(words)
 
 
-# The usual Spanish abbreviations, by USFM code. "Os", "Mi" and "Am" are left out: they are ordinary words
-# ("os 3", "mi 5"), and the full names in the Bible file already cover those books.
+# The usual Spanish abbreviations, by USFM code. "Os", "Mi", "Am", "Sal" and "Col" are left out: they are ordinary words
+# ("os 3", "sal 2 cucharadas"); the names in the Bible file and the unique-prefix rule already cover those books.
 SPANISH_ABBREVIATIONS = {
     "GEN": ("Gn",),
-    "EXO": ("Éx", "Ex"),
+    "EXO": ("Éx",),
     "LEV": ("Lv",),
     "NUM": ("Nm",),
     "DEU": ("Dt",),
@@ -184,7 +184,7 @@ SPANISH_ABBREVIATIONS = {
     "NEH": ("Neh",),
     "EST": ("Est",),
     "JOB": ("Job",),
-    "PSA": ("Sal",),
+    "PSA": (),
     "PRO": ("Pr",),
     "ECC": ("Ec",),
     "SNG": ("Cnt",),
@@ -215,7 +215,7 @@ SPANISH_ABBREVIATIONS = {
     "GAL": ("Gá", "Ga"),
     "EPH": ("Ef",),
     "PHP": ("Fil",),
-    "COL": ("Col",),
+    "COL": (),
     "1TH": ("1Ts",),
     "2TH": ("2Ts",),
     "1TI": ("1Ti",),
