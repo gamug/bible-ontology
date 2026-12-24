@@ -172,3 +172,60 @@ class RetrieverErrorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(np is None or pq is None, "numpy and pyarrow are in the optional group; install them to run this test")
+class RetrieverDamagedFilesTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self._ranges([-1.0] * DIM, [1.0] * DIM)
+        _write_class(self.folder, "Topic", [("a", "a", _vec((0, 127))), ("b", "b", _vec((0, 127)))])
+
+    def _ranges(self, lo, hi):
+        (self.folder / "ranges.json").write_text(json.dumps({"min": lo, "max": hi}), encoding="utf-8")
+
+    def test_ranges_of_other_length_than_vectors(self):
+        self._ranges([-1.0] * 10, [1.0] * 10)
+        with self.assertRaisesRegex(rs.SearchError, "768 values, ranges.json has 10"):
+            rs.Retriever(self.folder, FakeEncoder(_vec()))
+
+    def test_min_and_max_of_different_length(self):
+        self._ranges([-1.0] * DIM, [1.0] * 5)
+        with self.assertRaisesRegex(rs.SearchError, "same length"):
+            rs.Retriever(self.folder, FakeEncoder(_vec()))
+
+    def test_ranges_that_are_not_lists(self):
+        self._ranges(-1.0, 1.0)
+        with self.assertRaisesRegex(rs.SearchError, "same length"):
+            rs.Retriever(self.folder, FakeEncoder(_vec()))
+
+    def test_corrupt_parquet_names_the_file(self):
+        (self.folder / "Topic.parquet").write_bytes(b"not a parquet file")
+        with self.assertRaisesRegex(rs.SearchError, "Topic.parquet could not be read"):
+            rs.Retriever(self.folder, FakeEncoder(_vec()))
+
+    def test_encoder_of_other_width(self):
+        retriever = rs.Retriever(self.folder, lambda texts: np.ones((1, 5), dtype=np.float32))
+        with self.assertRaisesRegex(rs.SearchError, "encoder gave 5 values"):
+            retriever.search("q")
+
+    def test_ties_keep_the_file_order(self):
+        retriever = rs.Retriever(self.folder, FakeEncoder(_vec((0, 1))))
+        self.assertEqual([h.id for h in retriever.search("q", top=1)["Topic"]], ["a"])
+
+    def test_index_without_names_table(self):
+        import sqlite3
+
+        sqlite3.connect(self.folder / "index.sqlite").close()
+        retriever = rs.Retriever(self.folder, FakeEncoder(_vec()))
+        with self.assertRaisesRegex(rs.SearchError, "rebuild it"):
+            retriever.names("Moses")
+
+    def test_ranges_other_than_minus_one_to_one(self):
+        self._ranges([0.0] * DIM, [2.0] * DIM)  # q=127 -> 2.0, q=0 -> 1.0
+        _write_class(self.folder, "Topic", [("a", "a", _vec((0, 127))), ("b", "b", _vec((1, 127)))])
+        hits = rs.Retriever(self.folder, FakeEncoder(_vec((0, 1)))).search("q", top=2)["Topic"]
+        self.assertEqual([h.id for h in hits], ["a", "b"])
+        self.assertGreater(hits[0].score, hits[1].score)

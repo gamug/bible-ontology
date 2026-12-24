@@ -64,23 +64,33 @@ class Retriever:
             hi = np.asarray(ranges["max"], dtype=np.float32)
         except (ValueError, KeyError, TypeError) as error:
             raise SearchError(f"ranges.json is not valid: {error}") from error
+        if lo.ndim != 1 or lo.shape != hi.shape:
+            raise SearchError("ranges.json is not valid: min and max must be lists of the same length")
+        self._width = int(lo.size)
         self._classes: dict[str, dict] = {}
         for name in CLASSES:
             path = self._folder / f"{name}.parquet"
             if not path.is_file():
                 continue
-            table = pq.read_table(path)
-            column = table.column("vector").combine_chunks()
-            width = column.type.list_size
-            q = np.asarray(column.values.to_numpy(zero_copy_only=False), dtype=np.float32).reshape(-1, width)
-            matrix = (lo + (q + 127.0) / 254.0 * (hi - lo)).astype(np.float32)
-            self._classes[name] = {
-                "matrix": matrix,
-                "norms": np.linalg.norm(matrix, axis=1).astype(np.float32),
-                "id": table.column("id").to_pylist(),
-                "iri": table.column("iri").to_pylist(),
-                "text": table.column("text").to_pylist(),
-            }
+            try:
+                table = pq.read_table(path)
+                column = table.column("vector").combine_chunks()
+                width = column.type.list_size
+                if width != self._width:
+                    raise SearchError(f"{path.name} has vectors of {width} values, ranges.json has {self._width}")
+                q = np.asarray(column.values.to_numpy(zero_copy_only=False), dtype=np.float32).reshape(-1, width)
+                matrix = (lo + (q + 127.0) / 254.0 * (hi - lo)).astype(np.float32)
+                self._classes[name] = {
+                    "matrix": matrix,
+                    "norms": np.linalg.norm(matrix, axis=1).astype(np.float32),
+                    "id": table.column("id").to_pylist(),
+                    "iri": table.column("iri").to_pylist(),
+                    "text": table.column("text").to_pylist(),
+                }
+            except SearchError:
+                raise
+            except Exception as error:
+                raise SearchError(f"{path.name} could not be read: {type(error).__name__}: {error}") from error
         if not self._classes:
             raise SearchError(f"no Parquet file of a known class in {self._folder}")
 
@@ -94,6 +104,8 @@ class Retriever:
         np = self._np
         batch = self._encoder([QUERY_PREFIX + question])
         query = np.asarray(batch, dtype=np.float32).reshape(-1)
+        if query.size != self._width:
+            raise SearchError(f"the encoder gave {query.size} values, the dataset has {self._width}")
         query_norm = float(np.linalg.norm(query))
         result: dict[str, list[Hit]] = {}
         for name, data in self._classes.items():
@@ -104,11 +116,7 @@ class Retriever:
             if count == 0:
                 result[name] = []
                 continue
-            if count < len(scores):
-                picked = np.argpartition(-scores, count - 1)[:count]
-            else:
-                picked = np.arange(len(scores))
-            picked = picked[np.argsort(-scores[picked], kind="stable")]
+            picked = np.lexsort((np.arange(len(scores)), -scores))[:count]  # ties keep the file order
             result[name] = [
                 Hit(float(scores[i]), data["id"][i], data["iri"][i], data["text"][i]) for i in picked.tolist()
             ]
@@ -117,7 +125,7 @@ class Retriever:
     def names(self, question: str, limit: int = 5) -> list[NameHit]:
         words = [w for w in re.split(r"\W+", question or "") if w]
         path = self._folder / "index.sqlite"
-        if not words or not path.is_file():
+        if not words or limit <= 0 or not path.is_file():
             return []
         match = " OR ".join(f'"{w}"' for w in words)
         sql = (
@@ -128,7 +136,9 @@ class Retriever:
             with contextlib.closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db:
                 rows = db.execute(sql, (match, limit)).fetchall()
         except sqlite3.Error as error:
-            raise SearchError(f"the name index could not be read: {error}") from error
+            raise SearchError(
+                f"the name index could not be read ({error}); rebuild it with bible_ontology.retrieval_index"
+            ) from error
         return [
             NameHit(label or translated or original or "", kind, iri, entity)
             for label, translated, original, kind, iri, entity in rows
