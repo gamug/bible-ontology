@@ -198,7 +198,9 @@ def test_a_bad_trace_path_is_rejected_before_the_key_and_the_index(world):
 # --- failures and exit codes
 
 
-def test_a_missing_key_exits_1_before_the_index(world):
+def test_a_missing_key_exits_1_before_the_index(world, monkeypatch):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)  # also done by `world`; explicit so no `.env` can leak in
+    monkeypatch.chdir(world)
     code, out, err, transport = console(world, [QUESTION])
     assert code == 1 and "LLM_API_KEY" in err and "Traceback" not in err and out == ""
     assert not (world / "index.sqlite").exists() and transport.requests == []
@@ -244,28 +246,47 @@ def test_ctrl_c_during_a_question_leaves_quietly(keyed):
     assert code == 0 and "Traceback" not in err
 
 
-def test_the_thinking_path_imports_no_strands():
+def test_the_thinking_path_imports_no_strands(tmp_path):
+    """A whole scripted question through the thinking path, in a fresh interpreter: Strands is never loaded."""
     root = Path(__file__).resolve().parent.parent
     code = (
-        "import sys, io\nfrom bible_ontology import ask\n"
-        "try:\n    ask.main(['--agent', 'thinking', '--retrieval', 'nowhere'], out=io.StringIO())\n"
-        "except SystemExit:\n    pass\n"
+        "import sys, io, os, pathlib, pytest\n"
+        "sys.path.insert(0, 'tests')\n"
+        "import test_ask_thinking as t\nimport test_ask\nfrom bible_ontology import ask\n"
+        "make = test_ask.world._get_wrapped_function()\n"
+        "with pytest.MonkeyPatch.context() as mp:\n"
+        "    world = make(pathlib.Path(sys.argv[1]), mp)\n"
+        "    mp.setenv('LLM_API_KEY', t.KEY)\n"
+        "    out = io.StringIO()\n"
+        "    code = ask.main(test_ask.args(world, '--agent', 'thinking'), retriever=test_ask.FakeRetriever(),\n"
+        "                    input_fn=test_ask.Typed(t.QUESTION), out=out, transport=t.Transport(t.reply()))\n"
+        "assert code == 0 and t.GOOD in out.getvalue(), out.getvalue()\n"
         "assert 'strands' not in sys.modules and 'bible_ontology.navigator_strands' not in sys.modules\n"
     )
     done = subprocess.run(
-        [sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=120, check=False
-    )
+        [sys.executable, "-c", code, str(tmp_path)],
+        cwd=root, capture_output=True, text=True, timeout=120, check=False,
+    )  # fmt: skip
     assert done.returncode == 0, done.stderr
 
 
-def test_the_real_transport_is_never_the_default_in_tests(keyed, monkeypatch):
+def test_an_injected_transport_wins_over_the_default(keyed, monkeypatch):
     def forbidden(*a, **k):
-        raise AssertionError("the real transport must not run")
+        raise AssertionError("the default transport must not run")
 
     monkeypatch.setattr(thinking_answer, "urllib_transport", forbidden)
-    # an injected transport wins; the default is looked up at call time, so a monkeypatch replaces it
-    code, out, _, _ = console(keyed, [QUESTION])
-    assert code == 0 and GOOD in out
+    code, out, _, transport = console(keyed, [QUESTION])
+    assert code == 0 and GOOD in out and len(transport.requests) == 1
+
+
+@pytest.mark.parametrize("target", ["build_index", "load_bible"])
+def test_ctrl_c_while_the_index_or_the_bible_loads_exits_130(keyed, monkeypatch, target):
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(ask, target, interrupted)
+    code, _out, err, transport = console(keyed, [QUESTION])
+    assert code == 130 and err.count("\n") == 1 and "Traceback" not in err and transport.requests == []
 
 
 def test_the_default_transport_is_the_module_function_looked_up_at_call_time(keyed, monkeypatch):
