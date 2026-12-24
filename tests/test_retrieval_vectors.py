@@ -351,6 +351,37 @@ class CudaRuntimePinTest(unittest.TestCase):
             rv.OnnxEncoder()
         self.assertEqual(calls, ["preload", "providers"])
 
+    def test_cpu_mode_skips_cuda_and_uses_only_the_cpu_provider(self):
+        seen = {}
+        fake = mock.Mock()
+        fake.InferenceSession.side_effect = lambda path, options, providers: seen.update(providers=providers)
+        encoder = object.__new__(rv.OnnxEncoder)
+        encoder._ort = fake
+        encoder.model_path = "m.onnx"
+        encoder.cpu = True
+        encoder._session()
+        self.assertEqual(seen["providers"], ["CPUExecutionProvider"])
+        encoder.cpu = False
+        encoder._session()
+        self.assertEqual(seen["providers"], ["CUDAExecutionProvider", "CPUExecutionProvider"])
+
+    def test_cpu_mode_does_not_preload_or_require_cuda(self):
+        try:
+            import numpy  # noqa: F401
+            import tokenizers  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy and tokenizers are not installed")
+        fake = mock.Mock()
+        fake.get_available_providers.return_value = ["CPUExecutionProvider"]
+        with (
+            mock.patch.dict("sys.modules", {"onnxruntime": fake}),
+            mock.patch.object(rv, "download_model", side_effect=rv.VectorError("stop here")),
+            self.assertRaises(rv.VectorError) as ctx,
+        ):
+            rv.OnnxEncoder(cpu=True)
+        self.assertEqual(str(ctx.exception), "stop here")
+        fake.preload_dlls.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

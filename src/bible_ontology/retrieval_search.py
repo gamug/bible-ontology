@@ -95,6 +95,14 @@ class Retriever:
             raise SearchError(f"no Parquet file of a known class in {self._folder}")
 
     @property
+    def encoder(self):
+        return self._encoder
+
+    @encoder.setter
+    def encoder(self, encoder) -> None:
+        self._encoder = encoder
+
+    @property
     def counts(self) -> dict[str, int]:
         return {name: len(data["id"]) for name, data in self._classes.items()}
 

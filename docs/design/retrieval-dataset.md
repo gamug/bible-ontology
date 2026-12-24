@@ -41,3 +41,7 @@ Parquet overhead, an upper-bound proxy and not a real measurement: the GPU encod
 Against the 768 raw bytes of a vector, a row costs about 817 bytes in this proxy, which is 49 bytes (6.4 percent) above the raw vector, even though the rows also carry the id, the IRI and the text (3,587,556 bytes uncompressed over all rows, about 98 per row). The text, id and IRI columns compress well enough that the Parquet metadata and the strings add little over the vectors. Do not read this as the real size: it depends on random vectors and on the real compression of the text.
 
 Real vector bytes per row and the real Parquet size stay `not decided` until the owner's GPU run of `retrieval_vectors`; the size estimate of `dataset-size.md` (768 raw bytes per row, 26.8 MiB) is the figure to replace then. The Hugging Face storage overhead is not decided either.
+
+## Ask the dataset
+
+`uv run python -m bible_ontology.chat` opens a console chat over the dataset in `.cache/retrieval`: type a question and it prints, for each class, the rows nearest by cosine similarity, then the names that match. The question is encoded with the `query: ` prefix, while the rows were encoded with `passage: `, as the E5 model expects. The questions are encoded on the CPU by default, so the chat runs without a GPU; `--gpu` uses CUDA. It shows descriptions, topic headings and term labels and never Bible text or verses, because the dataset holds none. An empty line, `/quit` or the end of the input leaves.
