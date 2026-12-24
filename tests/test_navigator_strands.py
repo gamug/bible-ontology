@@ -256,3 +256,42 @@ def test_the_tools_are_wrapped_with_their_names_docstrings_and_hints(make_sessio
     assert "Find graph nodes by name" in spec["lookup_name"]["description"]
     assert "text" in spec["lookup_name"]["inputSchema"]["json"]["properties"]
     assert "reference" in spec["read_verses"]["inputSchema"]["json"]["properties"]
+
+
+def test_a_tool_failure_gives_the_model_a_fenced_generic_error_without_its_text(make_session):
+    session = make_session()
+    secret = "secret-looking text"
+
+    def broken(*args, **kwargs):
+        raise RuntimeError(secret)
+
+    session.store.find_labels = broken
+    model = ScriptedModel([tool_call("lookup_name", text="Moses"), text("x")])
+    result = ns.Navigator(lambda: session, model=model, language="Spanish").run("q")
+    shown = tool_results(model)[0]
+    assert secret not in shown and secret not in json.dumps(result.session.trace)
+    assert shown.startswith(f"<<<DATA-{session.token}\n") and "error" in shown
+    assert result.stop_reason == "answer"
+
+
+def test_an_exception_escaping_a_tool_wrapper_is_fenced_and_generic(make_session):
+    session = make_session()
+
+    def explode(text: str) -> dict:
+        """Explode."""
+        raise RuntimeError("secret-looking text")
+
+    wrapped = ns._wrap(explode, session, None)
+    out = wrapped(text="x")
+    assert out.startswith(f"<<<DATA-{session.token}") and "secret-looking" not in out and "RuntimeError" in out
+
+
+def test_the_budget_sentence_comes_from_the_session_limits(make_session):
+    default = ns.build_system_prompt(14, 120)
+    assert "14 tool calls" in default and "120 verses" in default
+    assert ns.SYSTEM_PROMPT == default
+    other = ns.build_system_prompt(5, 33)
+    assert "5 tool calls" in other and "33 verses" in other and "14 tool calls" not in other
+    model = ScriptedModel([text("x")])
+    ns.Navigator(lambda: make_session(max_calls=5, max_verses=33), model=model, language="Spanish").run("q")
+    assert "5 tool calls" in model.system_prompts[0] and "33 verses" in model.system_prompts[0]
