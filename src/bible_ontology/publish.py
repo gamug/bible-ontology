@@ -44,7 +44,13 @@ class HubClient(Protocol):
 
 def _safe(path: str) -> bool:
     parts = PurePosixPath(path).parts
-    return bool(parts) and not PurePosixPath(path).is_absolute() and ".." not in parts and "\\" not in path
+    plain = not any(c in path for c in ("\\", ":", "\n", "\r", "\0"))
+    return bool(parts) and not PurePosixPath(path).is_absolute() and ".." not in parts and plain
+
+
+def _shown(path: str) -> str:
+    """A path as one printable token, so a listed name with a line break cannot split a refusal line."""
+    return path.encode("unicode_escape").decode("ascii")
 
 
 def _verify_repository(
@@ -57,7 +63,7 @@ def _verify_repository(
     except Exception as error:  # noqa: BLE001  the type only: the text of a Hub error may echo a request
         return [f"{label}: the {branch} branch cannot be listed ({type(error).__name__})"]
     for path in sorted(listed - set(expected) - TOLERATED_FILES):
-        lines.append(f"{label}/{path}: the file is not listed in the manifest")
+        lines.append(f"{label}/{_shown(path)}: the file is not listed in the manifest")
     for path, entry in sorted(expected.items()):
         if not _safe(path):
             lines.append(f"{label}/{path}: the manifest path is not a plain relative path")

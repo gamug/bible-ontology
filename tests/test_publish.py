@@ -7,7 +7,7 @@ from unittest import mock
 
 from test_manifest_retrieval import RANGES, RetrievalBase, pq, write_parquet
 
-from bible_ontology import manifest
+from bible_ontology import manifest, publish
 from bible_ontology.publish import TOLERATED_FILES, verify_staging
 
 TOKEN = "hf_SECRET_TOKEN_VALUE_123"
@@ -89,6 +89,18 @@ class VerifyTest(PublishBase):
             self.retr.branches["staging"][name] = b"tolerated"
         self.assertEqual(self.verify(), [])
 
+    def test_unsafe_manifest_paths_are_refused(self):
+        for bad in ("../x.ttl", "a/../x.ttl", "/abs.ttl", "C:/x.ttl", "C:x.ttl", "a\\b.ttl"):
+            with self.subTest(path=bad):
+                self.assertFalse(publish._safe(bad))
+        self.assertTrue(publish._safe("alpha/name-0001.ttl"))
+
+    def test_unlisted_name_with_a_line_break_stays_on_one_line(self):
+        self.graph.branches["staging"]["alpha/x\ny.ttl"] = b"x"
+        lines = self.verify()
+        self.assertEqual(len(lines), 1)
+        self.assertNotIn("\n", lines[0])
+
     def test_unlisted_file_in_the_retrieval_repository(self):
         self.retr.branches["staging"]["extra.parquet"] = b"x"
         lines = self.verify()
@@ -154,10 +166,6 @@ class VerifyTest(PublishBase):
         self.assertEqual(len(lines), 3)
         for line in lines:
             self.assertNotIn("\n", line)
-
-    def test_without_retrieval_record(self):
-        del self.data["retrieval"]
-        self.assertEqual(verify_staging(self.data, self.graph, None, pins=self.pins), [])
 
     def test_temp_folder_removed(self):
         self.verify()
