@@ -7,9 +7,9 @@ citation rule (every reference of the answer is in the evidence or was read) and
 `docs/design/grag-navigator.md` section 7 (each `read` item reports "in evidence" and "cited" apart: a gather miss is
 not a thinking miss); the owner judges answer quality.
 
-Where things go. The run files hold the model's ANSWER, which may quote verses: it is the model's output and goes only
-to the run folder, which must be OUTSIDE the repository. They hold references, counts, ids, routes, the usage and the
-elapsed time, and never the thinking text, the prompt, the verse text or the key. Everything the question, the graph
+Where things go. The run files hold the question text and the model's ANSWER text, which may quote verses: they go
+only to the run folder, which must be OUTSIDE the repository (checked by resolving the path, `..` and links). Otherwise
+they hold references, counts, ids, routes, the usage and the elapsed time, and never the thinking text, the prompt, the verse text or the key. Everything the question, the graph
 facts and the verse text of the agent send goes to DeepSeek (one call per question for `thinking`, adr-039; several
 model turns for `navigator`, adr-038); the flag `--yes-send-to-deepseek` is required for any real call. The key is
 loaded by `disambiguate.load_key` and never printed. The run is idempotent and resumable: a question whose run file
@@ -254,7 +254,7 @@ def is_complete(path: Path, number: int, agent: str | None = None) -> bool:
     return agent is None or data.get("agent") == agent
 
 
-TOTALS = ("tool_calls", "verses", "input_tokens", "completion_tokens", "elapsed_seconds")
+TOTALS = ("tool_calls", "verses", "input_tokens", "completion_tokens", "reasoning_tokens", "elapsed_seconds")
 
 
 def build_summary(numbers: Sequence[int], out_dir: Path, agent: str | None = None) -> dict:
@@ -276,6 +276,7 @@ def build_summary(numbers: Sequence[int], out_dir: Path, agent: str | None = Non
             "verses": usage.get("verses") or 0,
             "input_tokens": usage.get("input_tokens") or 0,
             "completion_tokens": usage.get("completion_tokens") or 0,
+            "reasoning_tokens": usage.get("reasoning_tokens") or 0,
             "elapsed_seconds": data.get("elapsed_seconds") or 0,
             "stop_reason": data.get("stop_reason", ""),
         }
@@ -301,7 +302,8 @@ def format_summary(summary: dict) -> str:
     totals = summary["totals"]
     lines.append(
         f"total: {totals['tool_calls']} tool calls, {totals['verses']} verses, {totals['input_tokens']} input and "
-        f"{totals['completion_tokens']} output tokens, {totals['elapsed_seconds']:.1f} s"
+        f"{totals['completion_tokens']} output tokens ({totals['reasoning_tokens']} reasoning), "
+        f"{totals['elapsed_seconds']:.1f} s"
     )
     lines.append(f"passes {summary['passes']} of {summary['of']}")
     if summary["of"] == 13 and summary["passes"] >= 10:  # only when all 13 questions are selected
@@ -648,9 +650,11 @@ def _run(args, run, retriever, make_encoder, out) -> int:
             print("evaluate: interrupted; the finished run files are kept, run it again to resume", file=sys.stderr)
             return 130
         finally:
-            summary = build_summary(run.numbers, run.out_dir, args.agent)
-            write_atomic(run.out_dir / "summary.json", summary)
-        print(format_summary(summary), file=out)
+            # the file covers every question with a complete run file, so a partial run keeps earlier results
+            write_atomic(
+                run.out_dir / "summary.json", build_summary(range(1, len(run.questions) + 1), run.out_dir, args.agent)
+            )
+        print(format_summary(build_summary(run.numbers, run.out_dir, args.agent)), file=out)
         return 1 if failed else 0
     finally:
         store.close()

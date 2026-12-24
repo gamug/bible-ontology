@@ -72,6 +72,7 @@ def test_a_text_item_matches_whole_words_only_and_ignores_accents():
     assert verdict(1, "vivió 365 años", [], table=table)["passed"]
     assert verdict(1, "fue JONAS el profeta", [], table=table)["passed"]
     assert not verdict(1, "vivió 1365 o 3650 años", [], table=table)["passed"]
+    assert verdict(1, "el profeta Jonás", [], table={1: (ev.text("Jonas"),)})["passed"]  # accent only in the answer
     assert not verdict(1, "Jonasson", [], table=table)["passed"]
 
 
@@ -298,7 +299,8 @@ def test_a_file_of_the_other_agent_is_not_complete_for_this_run(tmp_path):
 def run_file(number, passed, **extra):
     return {
         "complete": True, "question_number": number, "stop_reason": "answer",
-        "usage": {"input_tokens": 100 * number, "completion_tokens": 10 * number, "tool_calls": number,
+        "usage": {"input_tokens": 100 * number, "completion_tokens": 10 * number, "reasoning_tokens": 5 * number,
+                  "tool_calls": number,
                   "verses": 2 * number},
         "elapsed_seconds": 1.5,
         "must_reach": {"passed": passed},
@@ -313,11 +315,27 @@ def test_the_summary_counts_passes_totals_and_missing_questions(tmp_path):
     assert [q["status"] for q in summary["questions"]] == ["pass", "fail", "not run"]
     assert summary["passes"] == 1 and summary["of"] == 3
     assert summary["totals"] == {
-        "tool_calls": 3, "verses": 6, "input_tokens": 300, "completion_tokens": 30, "elapsed_seconds": 3.0,
+        "tool_calls": 3, "verses": 6, "input_tokens": 300, "completion_tokens": 30, "reasoning_tokens": 15,
+        "elapsed_seconds": 3.0,
     }  # fmt: skip
     table = ev.format_summary(summary)
     assert "passes 1 of 3" in table and "not run" in table
     assert ev.PASS_LINE not in table
+
+
+def test_the_summary_file_keeps_earlier_results_on_a_partial_run(keyed, queries):
+    assert go(keyed, queries, Transport(reply(GOOD), reply(GOOD), reply(GOOD)))[0] == 0
+    code, out, _ = go(keyed, queries, Transport(reply(GOOD)), "--only", "2", "--force")
+    assert code == 0 and "passes 1 of 1" in out  # the printed table lists the selected questions only
+    summary = json.loads((keyed / "runs" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["of"] == 3 and [q["number"] for q in summary["questions"]] == [1, 2, 3]
+    assert summary["passes"] == 2 and summary["questions"][2]["status"] == "fail"  # q3 stopped as empty
+
+
+def test_the_reasoning_tokens_are_in_the_summary_row_and_totals(keyed, queries):
+    go(keyed, queries, Transport(reply(GOOD)), "--only", "1")
+    summary = json.loads((keyed / "runs" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["questions"][0]["reasoning_tokens"] == 5 and summary["totals"]["reasoning_tokens"] == 5
 
 
 def test_the_ten_of_thirteen_line_appears_only_when_all_13_are_selected_and_from_ten_passes(tmp_path):
