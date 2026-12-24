@@ -1,0 +1,378 @@
+"""TASK-132: the GRAG agent core over an invented shard folder, an invented CSV, a fake retriever and a fake chat."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+import rdflib
+
+from bible_ontology import graph_store
+from bible_ontology.bible_text import load_bible
+from bible_ontology.grag_agent import (
+    Answer,
+    Bridge,
+    Evidence,
+    Fact,
+    Features,
+    Seed,
+    answer,
+    answer_prompt,
+    bridge_names,
+    build_evidence,
+    default_books,
+    extract_features,
+    hydrate,
+    parse_references,
+    resolve_seeds,
+    traverse,
+)
+from bible_ontology.graph_store import Edge, GraphStore
+from bible_ontology.passage import BO as _BO
+from bible_ontology.retrieval_search import Hit, NameHit
+
+BO = str(_BO)
+EX = "http://example.org/"
+HEAD = (
+    f"@prefix bo: <{BO}> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+    "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n@prefix ex: <http://example.org/> .\n"
+    "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+)
+ONTOLOGY = HEAD + "bo:parentOf a owl:ObjectProperty ; bo:chainable true .\nbo:seeAlso a owl:ObjectProperty .\n"
+FAMILY = (
+    HEAD
+    + """
+ex:abraham a bo:Person ; bo:labelEn "Abraham" ; bo:parentOf ex:isaac ; bo:seeAlso ex:lot .
+ex:isaac a bo:Person ; bo:labelEn "Isaac" ; bo:parentOf ex:jacob .
+ex:jacob a bo:Person ; bo:labelEn "Jacob" ; bo:parentOf ex:levi .
+ex:levi a bo:Person ; bo:labelEn "Levi" ; bo:parentOf ex:abraham .
+ex:c1 a bo:Claim ; bo:claimSubject ex:abraham ; bo:claimPredicate bo:parentOf ; bo:claimObject ex:isaac ;
+    bo:backedBy ex:p1 ; bo:marker "d" ; bo:descentKind "direct" ; bo:votes "5"^^xsd:integer ;
+    bo:score "0.5"^^xsd:decimal ; bo:source ex:src1 .
+ex:c2 a bo:Claim ; bo:claimSubject ex:isaac ; bo:claimPredicate bo:parentOf ; bo:claimObject ex:jacob ;
+    bo:backedBy ex:p2 ; bo:votes "2"^^xsd:integer ; bo:source ex:src1 .
+ex:nm1 a bo:NameMatch ; bo:claimSubject ex:topicAbraham ; bo:nameMatchTarget ex:abraham ; bo:ambiguous false ;
+    bo:candidateCount "1"^^xsd:integer ; bo:method "exact" ; bo:source ex:src2 .
+ex:nm2 a bo:NameMatch ; bo:claimSubject ex:topicIsaac ; bo:nameMatchTarget ex:isaac ; bo:ambiguous true ;
+    bo:candidateCount "2"^^xsd:integer ; bo:method "exact" ; bo:source ex:src2 .
+ex:src1 a bo:Source ; bo:sourceName "Invented family" ; bo:licence "CC0" ; bo:attribution "Nobody" .
+ex:src2 a bo:Source ; bo:sourceName "Invented matches" ; bo:licence "CC BY 4.0" ; bo:attribution "Someone" .
+ex:p1 a bo:Passage ; bo:fromOrdinal "1001001"^^xsd:integer ; bo:toOrdinal "1001003"^^xsd:integer .
+ex:p2 a bo:Passage ; bo:fromOrdinal "1002001"^^xsd:integer ; bo:toOrdinal "1002001"^^xsd:integer .
+ex:p3 a bo:Passage ; bo:fromOrdinal "2001001"^^xsd:integer ; bo:toOrdinal "2001001"^^xsd:integer .
+"""
+)
+CSV = """Invented title
+
+"Verse ID","Book Name","Book Number",Chapter,Verse,Text
+1,Alfa,1,1,1,verse one
+2,Alfa,1,1,2,verse two
+3,Alfa,1,1,3,verse three
+4,Alfa,1,2,1,verse four
+5,Beta,2,1,1,verse five
+6,Juan,43,3,16,verse six
+7,1 Corintios,46,13,1,verse seven
+8,1 Corintios,46,13,2,verse eight
+"""
+BOOKS = {"gen": 1, "alfa": 1, "juan": 43, "1 corintios": 46, "1 juan": 62}
+
+
+@pytest.fixture
+def store(tmp_path: Path):
+    build = tmp_path / "build"
+    (build / "alpha").mkdir(parents=True)
+    shard = build / "alpha" / "family-0001.ttl"
+    shard.write_text(FAMILY, encoding="utf-8", newline="\n")
+    digest = hashlib.sha256(shard.read_bytes()).hexdigest()
+    entry = {"rdflib": rdflib.__version__, "sha256": digest, "triples": 1}
+    (build / "alpha.triples.json").write_text(json.dumps({shard.name: entry}), encoding="utf-8")
+    (build / "alpha.done").write_text("done", encoding="utf-8")
+    ontology = tmp_path / "ontology"
+    ontology.mkdir()
+    (ontology / "edges.ttl").write_text(ONTOLOGY, encoding="utf-8")
+    db = tmp_path / "index.sqlite"
+    graph_store.build_index(build, db, ontology, progress=False)
+    opened = GraphStore(db)
+    yield opened
+    opened.close()
+
+
+@pytest.fixture
+def bible(tmp_path: Path):
+    path = tmp_path / "invented.csv"
+    path.write_text(CSV, encoding="utf-8")
+    return load_bible(path)
+
+
+class FakeRetriever:
+    def __init__(self, hits=None, names=None):
+        self.hits = hits or {}
+        self.name_hits = names or []
+        self.calls = []
+
+    def search(self, question, top=3):
+        self.calls.append(("search", question, top))
+        return self.hits
+
+    def names(self, question, limit=5):
+        self.calls.append(("names", question, limit))
+        return self.name_hits
+
+
+class FakeChat:
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.sent = []
+
+    def __call__(self, messages):
+        self.sent.append(messages)
+        return self.replies.pop(0)
+
+
+def seed(iri, kind="name", score=1.0):
+    return Seed(EX + iri, kind, iri, score)
+
+
+# --- extract_features
+
+
+def test_extract_features_parses_a_valid_answer():
+    reply = json.dumps(
+        {
+            "entities": ["Abraham"],
+            "topics": ["faith"],
+            "references": ["Gen 1:1"],
+            "relations": ["father"],
+            "language": "es",
+        }
+    )
+    chat = FakeChat(reply)
+    features = extract_features("Quien es Abraham?", chat)
+    assert features == Features(("Abraham",), ("faith",), ("Gen 1:1",), ("father",), "es")
+    (messages,) = chat.sent
+    assert "Quien es Abraham?" in messages[-1]["content"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "not json",
+        "[1]",
+        '{"entities": ["a"]}',
+        '{"entities": 3, "topics": [], "references": [], "relations": [], "language": "es"}',
+    ],
+)
+def test_extract_features_falls_back_on_a_bad_answer(reply):
+    assert extract_features("q?", FakeChat(reply)) == Features((), ("q?",), (), (), "")
+
+
+def test_extract_features_reads_a_fenced_answer():
+    reply = '```json\n{"entities": [], "topics": ["t"], "references": [], "relations": [], "language": "en"}\n```'
+    assert extract_features("q", FakeChat(reply)).topics == ("t",)
+
+
+# --- parse_references
+
+
+def test_parse_references_cases():
+    assert parse_references("Gen 1:1-3", BOOKS) == [(1_001_001, 1_001_003)]
+    assert parse_references("mira Juan 3:16 y", BOOKS) == [(43_003_016, 43_003_016)]
+    assert parse_references("1 Cor 13", BOOKS) == [(46_013_001, 46_013_999)]
+    assert parse_references("1 Juan 3:16", BOOKS) == [(62_003_016, 62_003_016)]
+    assert parse_references("Gen 1-2", BOOKS) == [(1_001_001, 1_002_999)]
+    assert parse_references("Gen 1:30-2:2", BOOKS) == [(1_001_030, 1_002_002)]
+
+
+def test_parse_references_ignores_unknown_books_and_ambiguous_prefixes():
+    assert parse_references("Xyz 1:1 and in 2020 years", BOOKS) == []
+    assert parse_references("Co 1:1", {"1 corintios": 46, "colosenses": 51}) == []
+    assert parse_references("Col 1:1", {"1 corintios": 46, "colosenses": 51}) == [(51_001_001, 51_001_001)]
+
+
+def test_default_books_reads_codes_and_names(bible):
+    books = default_books(bible)
+    assert parse_references("GEN 1:2", books) == [(1_001_002, 1_001_002)]
+    assert parse_references("Juan 3:16", books) == [(43_003_016, 43_003_016)]
+    assert parse_references("1 Cor 13", books) == [(46_013_001, 46_013_999)]
+
+
+# --- resolve_seeds
+
+
+def test_resolve_seeds_merges_and_deduplicates_deterministically(store, bible):
+    hits = {
+        "AiDescription": [Hit(0.9, "a", EX + "abraham", "d"), Hit(0.4, "b", EX + "isaac", "d")],
+        "Topic": [Hit(0.7, "c", EX + "topicAbraham", "t")],
+        "SearchTopic": [Hit(0.3, "d", EX + "st", "s")],
+        "TBox": [Hit(0.2, "e", BO + "parentOf", "x")],
+    }
+    names = [
+        NameHit("Abraham", "Person", EX + "n1", EX + "abraham"),
+        NameHit("Isaac", "Person", EX + "n2", EX + "isaac"),
+    ]
+    retriever = FakeRetriever(hits, names)
+    features = Features(("Abraham",), (), ("GEN 1:2",), (), "es")
+    seeds = resolve_seeds(features, "q", retriever, store, top=3)
+    assert seeds == resolve_seeds(features, "q", FakeRetriever(hits, names), store, top=3)
+    iris = [s.iri for s in seeds]
+    assert len(iris) == len(set(iris))
+    by_iri = {s.iri: s for s in seeds}
+    assert by_iri[EX + "abraham"].score == 1.0 and by_iri[EX + "abraham"].kind == "name"
+    assert by_iri[EX + "isaac"].score == 1.0
+    assert by_iri[EX + "topicAbraham"].kind == "topic"
+    assert by_iri[EX + "st"].kind == "searchtopic"
+    assert by_iri[BO + "parentOf"].kind == "term"
+    assert by_iri[EX + "p1"].kind == "passage"
+    assert [s.score for s in seeds] == sorted((s.score for s in seeds), reverse=True)
+    assert ("search", "q", 3) in retriever.calls and ("names", "q", 5) in retriever.calls
+
+
+def test_resolve_seeds_with_nothing_found(store):
+    assert resolve_seeds(Features((), ("q",), (), (), ""), "q", FakeRetriever(), store) == []
+
+
+# --- traverse
+
+
+def test_traverse_follows_only_chainable_properties_to_the_depth(store):
+    edges = traverse(store, [seed("abraham")], depth=2)
+    assert edges == [
+        Edge(EX + "abraham", BO + "parentOf", EX + "isaac"),
+        Edge(EX + "isaac", BO + "parentOf", EX + "jacob"),
+    ]
+    assert all(e.object != EX + "lot" for e in edges)
+    assert traverse(store, [seed("abraham")], depth=1) == edges[:1]
+    assert traverse(store, [seed("abraham")], depth=0) == []
+
+
+def test_traverse_survives_a_cycle_and_is_deterministic(store):
+    edges = traverse(store, [seed("abraham")], depth=10)
+    assert len(edges) == 4  # abraham -> isaac -> jacob -> levi -> abraham, each edge once
+    assert edges == traverse(store, [seed("abraham")], depth=10)
+
+
+def test_traverse_stops_at_max_nodes(store):
+    edges = traverse(store, [seed("abraham")], depth=10, max_nodes=2)
+    assert edges == [Edge(EX + "abraham", BO + "parentOf", EX + "isaac")]
+
+
+# --- bridge_names
+
+
+def test_bridge_names_flags_an_ambiguous_match(store):
+    bridges = bridge_names(store, [EX + "isaac", EX + "abraham", EX + "isaac"])
+    assert bridges == [
+        Bridge(EX + "topicAbraham", EX + "abraham", False, "exact"),
+        Bridge(EX + "topicIsaac", EX + "isaac", True, "exact"),
+    ]
+
+
+# --- hydrate
+
+
+def test_hydrate_attaches_claims_passages_qualifiers_and_source(store):
+    edge = Edge(EX + "abraham", BO + "parentOf", EX + "isaac")
+    bridge = Bridge(EX + "topicAbraham", EX + "abraham", False, "exact")
+    facts = hydrate(store, [edge], [bridge])
+    assert [f.edge for f in facts] == [edge, None]
+    first = facts[0]
+    (claim,) = first.claims
+    assert (claim.marker, claim.descent_kind, claim.votes, claim.score) == ("d", "direct", 5, 0.5)
+    assert first.passages == (EX + "p1",)
+    assert first.source is not None and first.source.name == "Invented family"
+    assert facts[1].bridge == bridge and facts[1].source.licence == "CC BY 4.0"
+
+
+def test_hydrate_keeps_an_edge_without_claim(store):
+    (fact,) = hydrate(store, [Edge(EX + "jacob", BO + "parentOf", EX + "levi")], [])
+    assert fact.claims == () and fact.passages == () and fact.source is None
+
+
+# --- build_evidence
+
+
+def facts_for(store):
+    edges = traverse(store, [seed("abraham")], depth=2)
+    return hydrate(store, edges, bridge_names(store, [EX + "abraham", EX + "isaac"]))
+
+
+def test_build_evidence_reads_verse_text_and_orders_facts(store, bible):
+    facts = facts_for(store)
+    evidence = build_evidence("q", [seed("p3", "passage")], facts, bible, store)
+    assert (1_001_001, "verse one") in evidence.verses and (2_001_001, "verse five") in evidence.verses
+    assert (43_003_016, "verse six") not in evidence.verses
+    votes = [f.claims[0].votes if f.claims else None for f in evidence.facts]
+    assert votes[0] == 5  # most votes first
+    assert any("ambiguous" in n for n in evidence.notes)
+
+
+def test_build_evidence_cuts_at_each_cap_and_notes_it(store, bible):
+    facts = facts_for(store)
+    seeds = [Seed(EX + "p3", "passage", "p3", 1.0)]
+    by_facts = build_evidence("q", seeds, facts, bible, store, max_facts=1)
+    assert len(by_facts.facts) == 1 and any("facts" in n for n in by_facts.notes)
+    by_verses = build_evidence("q", seeds, facts, bible, store, max_verses=2)
+    assert len(by_verses.verses) == 2 and any("verses" in n for n in by_verses.notes)
+    by_chars = build_evidence("q", seeds, facts, bible, store, max_chars=len("verse one") + 1)
+    assert len(by_chars.verses) == 1 and any("characters" in n for n in by_chars.notes)
+
+
+def test_build_evidence_records_what_was_not_found(store, bible):
+    evidence = build_evidence("q", [], [], bible, store)
+    assert evidence.verses == () and evidence.facts == ()
+    assert any("no seed" in n for n in evidence.notes) and any("no fact" in n for n in evidence.notes)
+
+
+# --- prompts and answer
+
+
+def test_answer_prompt_says_when_nothing_was_found():
+    evidence = Evidence("q?", (), (), (), ("no seed was found",))
+    messages = answer_prompt(evidence, "es")
+    text = "\n".join(m["content"] for m in messages)
+    assert "q?" in text and "nothing" in text.lower()
+
+
+FEATURES_REPLY = json.dumps(
+    {"entities": ["Abraham"], "topics": [], "references": ["Gen 1:1-2"], "relations": [], "language": "es"}
+)
+
+
+def run_answer(store, bible, monkeypatch, reply="Abraham fue padre de Isaac [GEN 1:1].", features=FEATURES_REPLY):
+    monkeypatch.setenv("LLM_API_KEY", "sk-fake-key-123")
+    retriever = FakeRetriever(
+        {"AiDescription": [Hit(0.9, "a", EX + "abraham", "d")]},
+        [NameHit("Abraham", "Person", EX + "n1", EX + "abraham")],
+    )
+    chat = FakeChat(features, reply)
+    return answer("Quien es Abraham?", retriever, store, bible, chat, depth=2), chat
+
+
+def test_answer_runs_the_stages_and_sends_only_question_facts_and_verses(store, bible, monkeypatch):
+    result, chat = run_answer(store, bible, monkeypatch)
+    assert isinstance(result, Answer) and result.text.startswith("Abraham fue padre")
+    assert len(chat.sent) == 2
+    prompt = "\n".join(m["content"] for m in chat.sent[1])
+    assert "Quien es Abraham?" in prompt and "verse one" in prompt and "GEN 1:1" in prompt
+    assert "Invented family" in prompt and "parentOf" in prompt
+    assert "sk-fake-key-123" not in json.dumps(chat.sent) and "sk-fake-key-123" not in repr(result)
+    assert any(f.edge for f in result.evidence.facts)
+    assert any("ambiguous" in n for n in result.notes)
+
+
+def test_answer_with_nothing_found_still_asks_and_says_so(store, bible, monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "sk-fake-key-123")
+    chat = FakeChat("bad", "No hay nada.")
+    result = answer("zzz?", FakeRetriever(), store, bible, chat)
+    assert result.text == "No hay nada." and result.evidence.facts == () and result.references == ()
+    assert any("no seed" in n for n in result.notes)
+
+
+def test_answer_uses_a_separate_answer_chat_when_given(store, bible):
+    plain, text = FakeChat(FEATURES_REPLY), FakeChat("done")
+    result = answer("q", FakeRetriever(), store, bible, plain, answer_chat=text)
+    assert result.text == "done" and len(plain.sent) == 1 and len(text.sent) == 1
+
+
+def test_fact_is_exported():
+    assert Fact(None, None, (), (), None).edge is None

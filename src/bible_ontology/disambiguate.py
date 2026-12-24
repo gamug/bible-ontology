@@ -173,11 +173,14 @@ def collect(sources: Path = SOURCES) -> list[Job]:
     return jobs_from(matches, nave)
 
 
-def deepseek(messages: list[dict[str, str]], model: str, key: str) -> str:
-    """One call to the chat endpoint; JSON answer, temperature 0."""
-    body = json.dumps(
-        {"model": model, "messages": messages, "temperature": 0, "response_format": {"type": "json_object"}}
-    ).encode()
+def deepseek(
+    messages: list[dict[str, str]], model: str, key: str, *, json_mode: bool = True, temperature: float = 0.0
+) -> str:
+    """One call to the chat endpoint; by default a JSON answer at temperature 0 (the disambiguation calls)."""
+    request_body: dict = {"model": model, "messages": messages, "temperature": temperature}
+    if json_mode:
+        request_body["response_format"] = {"type": "json_object"}
+    body = json.dumps(request_body).encode()
     request = urllib.request.Request(
         URL, data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
     )
