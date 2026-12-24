@@ -400,3 +400,43 @@ def test_claims_to_node_finds_the_claims_that_point_at_a_node(store):
     assert [c.subject for c in claims] == [f"{ID}person/Moses"]
     assert store.claims_to_node(f"{ID}form/Nobody", [BO_NS + "hasForm"]) == []
     assert store.claims_to_node(f"{ID}form/Moises", []) == []
+
+
+# --- review 1
+
+
+def test_seeds_beyond_the_cap_make_no_fact_chunk(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_SEEDS", 1)
+    labels = {f.label for f in run(store, bible, pivots(names=("Moises", "Zipporah"))).facts}
+    assert "Moses" in labels and "Zipporah" not in labels
+
+
+def test_the_share_is_not_the_whole_cap(store, bible):
+    fake = FakeRetriever(HITS)
+    session = gather_session(store, bible, fake, max_verses=8)
+    result = gather(pivots(names=("Verso",), numbers=("144.000",)), session, fake)
+    found = refs(result)
+    assert "GEN 1:3" in found  # the pivot sorted first (many hits) cannot fill all 8 slots
+    assert sum(1 for r in found if r.startswith("GEN 3:")) <= 7
+
+
+def test_a_verse_already_chosen_does_not_use_up_the_share_of_another_pivot(store, bible):
+    session = gather_session(store, bible, None, max_verses=2)
+    result = gather(pivots(quotes=("subio al monte",), words=("sefora",)), session, None)
+    assert refs(result) == ["GEN 9:2", "GEN 9:3"]  # GEN 9:2 is shared; the word's own second verse still fits
+
+
+def test_the_selection_fills_the_cap_exactly(store, bible):
+    fake = FakeRetriever(HITS)
+    session = gather_session(store, bible, fake, max_verses=8)
+    result = gather(pivots(words=("prueba",)), session, fake)
+    assert len(result.verses) == 8 and session.verses_read == 8
+
+
+def test_context_stays_inside_the_chapter(store, bible):
+    def context(found):
+        return {v.reference for v in run(store, bible, found).verses if v.context}
+
+    assert context(pivots(quotes=("lamparas",))) == {"GEN 1:2"}  # last verse of chapter 1: GEN 2:1 is no context
+    assert context(pivots(quotes=("ancho",))) == set()  # first verse of chapter 2: no verse before, GEN 1:3 no context
+    assert context(pivots(quotes=("zorro azul",))) == {"GEN 1:2"}  # first verse of the book

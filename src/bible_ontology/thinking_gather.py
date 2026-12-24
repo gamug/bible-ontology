@@ -330,13 +330,13 @@ class _Gather:
         return self.facts[iri]
 
     def seed(self, iri: str, route: str, pivots: set[str], marks: tuple[str, ...] = ()) -> None:
+        if iri not in self.seeds and len(self.seeds) >= GATHER_MAX_SEEDS:
+            self.note(f"seeds: budget of {GATHER_MAX_SEEDS} reached")
+            return
         fact = self.fact(iri)
         _add_once(fact.routes, route)
         for mark in marks:
             _add_once(fact.marks, mark)
-        if iri not in self.seeds and len(self.seeds) >= GATHER_MAX_SEEDS:
-            self.note(f"seeds: budget of {GATHER_MAX_SEEDS} reached")
-            return
         seed = self.seeds.setdefault(iri, _Seed())
         _add_once(seed.routes, route)
         seed.pivots |= pivots
@@ -615,8 +615,7 @@ class _Gather:
                 if used >= share:
                     break
                 if pivot in cand.pivots and units[span]:
-                    take(span)
-                    used += len(units[span])
+                    used += take(span)  # only the verses newly chosen count against the share
         context: dict[int, bool] = {}
         for span, cand in order:  # pass 2: one verse of context around the text hits already chosen
             if cand.hit and span[0] == span[1] and span[0] in chosen:
@@ -708,6 +707,6 @@ def gather(found: Pivots, session: Session, retriever, *, question: str = "") ->
     """Gather the evidence for the pivots (stage 2) and select and read it (stage 3).
 
     `session` comes from `gather_session`; `retriever` is the semantic retriever or None (a note, no crash); `question`
-    is the text sent to the semantic search. The result is the same on every run over the same data.
+    is the text sent to the semantic search. The result is the same on every run for the same pivots, retriever output and index.
     """
     return _Gather(found, session, retriever, question).run()
