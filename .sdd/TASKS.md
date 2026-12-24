@@ -27,7 +27,7 @@ This Work Item implements `FR-020` as `adr-036` describes: the owner stages the 
 
 ### TASK-126 - Promote the staged files and record the revision
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-025
 - **Depends on:** TASK-125
 - **Acceptance criteria:** AC-FR020-01

@@ -5,6 +5,9 @@ argument of `HuggingFaceClient`; it is never printed, logged or put in a message
 its type only, because its text may echo a request).
 """
 
+import contextlib
+import copy
+import json
 import tempfile
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
@@ -20,6 +23,7 @@ MAIN_BRANCH = "main"
 # Files a Hub repository holds besides the manifest's files: its README, the git attributes the Hub creates, and the copy
 # of the manifest the owner may stage next to the data.
 TOLERATED_FILES = frozenset({"README.md", ".gitattributes", "manifest.json"})
+_PROMOTE_TITLE = "Promote staging "  # the title of the commit `HuggingFaceClient.merge` makes on `main`
 
 
 class PublishError(RuntimeError):
@@ -35,11 +39,19 @@ class HubClient(Protocol):
 
     def upload(self, branch: str, path: str, data: bytes) -> None: ...
 
-    def merge(self, source: str, target: str) -> None: ...
+    def merge(self, source: str, target: str) -> None:
+        """Make `target` hold every file of `source` in one new commit on `target`."""
+        ...
 
     def commit_id(self, branch: str) -> str: ...
 
-    def merge_commit_of(self, staging_commit: str) -> str: ...
+    def merge_commit_of(self, staging_commit: str) -> str:
+        """The commit of `main` that holds the staging commit `staging_commit`, or '' when it is not merged yet.
+
+        It never raises for "not merged": the empty string is the one convention. It finds the merge commit even after
+        later commits (the manifest copy) sit on top of it, so a rerun can recover the revision.
+        """
+        ...
 
 
 def _safe(path: str) -> bool:
@@ -124,6 +136,98 @@ def verify_staging(
         return run(Path(temp))
 
 
+def check_release(data: dict) -> None:
+    """Refuse a manifest copy that is not ready to publish: a null or empty `datasetRevision`, or a retrieval record
+    without its `revision`. The committed manifest may keep `null`; only the published copy goes through this."""
+    revision = data.get("datasetRevision")
+    if not isinstance(revision, str) or not revision.strip():
+        raise PublishError("release check: datasetRevision is null or empty")
+    retrieval = data.get("retrieval")
+    if retrieval is not None:
+        value = retrieval.get("revision")
+        if not isinstance(value, str) or not value.strip():
+            raise PublishError("release check: the retrieval record has no revision")
+
+
+def _serialise(data: dict) -> bytes:
+    """The same JSON style as `manifest.write_manifest`."""
+    return (json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+@contextlib.contextmanager
+def _by_type(label: str, what: str):
+    """Turn any client error into a `PublishError` that names the type only: the text may echo a token."""
+    try:
+        yield
+    except PublishError:
+        raise
+    except Exception as error:  # noqa: BLE001 - by type only
+        raise PublishError(f"{label}: {what} failed ({type(error).__name__})") from None
+
+
+def _promote_one(label: str, client: HubClient) -> str:
+    """Merge staging into main unless main already holds the staged head; return the main commit that holds it.
+
+    A staging branch with the same files as `main` makes the Hub skip the empty commit, so nothing is found and the
+    refusal below is raised: such a release has nothing new to promote."""
+    with _by_type(label, "reading the staged head"):
+        head = client.commit_id(STAGING_BRANCH)
+        found = client.merge_commit_of(head)
+    if not found:
+        with _by_type(label, "the merge"):
+            client.merge(STAGING_BRANCH, MAIN_BRANCH)
+        with _by_type(label, "finding the merge commit"):
+            found = client.merge_commit_of(head)
+    if not found:
+        raise PublishError(f"{label}: after the merge, main holds no commit for the staged head")
+    return found
+
+
+def _upload_if_different(label: str, client: HubClient, data: bytes) -> bool:
+    """Upload `manifest.json` to main only when missing or different; return whether it uploaded."""
+    with _by_type(label, "reading the manifest copy"):
+        present = "manifest.json" in client.list_files(MAIN_BRANCH)
+        if present:
+            with tempfile.TemporaryDirectory(prefix="bible-ontology-copy-") as temp:
+                dest = Path(temp) / "manifest.json"
+                client.download(MAIN_BRANCH, "manifest.json", dest)
+                if dest.read_bytes() == data:
+                    return False
+    with _by_type(label, "uploading the manifest copy"):
+        client.upload(MAIN_BRANCH, "manifest.json", data)
+    return True
+
+
+def promote(data: dict, graph_client: HubClient, retrieval_client: HubClient | None, *, pins=None, notes=None) -> dict:
+    """Promote the verified staging branches to `main` and publish the filled manifest copy (adr-036).
+
+    Both repositories are verified before either is merged; any refusal raises `PublishError` listing the lines and
+    changes nothing. Each revision is the `main` commit holding the staged head right after its merge (found again
+    with `merge_commit_of` on a rerun), so it names the data and not the copy. The copy has `datasetRevision` (graph)
+    and `retrieval.revision`; it is uploaded as `manifest.json` to `main` of each repository only where missing or
+    different. A rerun merges and uploads only what is still missing. Returns
+    `{"manifest": copy, "graph_revision": ..., "retrieval_revision": ...}`.
+    """
+    has_retrieval = bool(data.get("retrieval"))
+    if has_retrieval and retrieval_client is None:
+        raise PublishError("the manifest has a retrieval record but no retrieval client was given")
+    lines = verify_staging(data, graph_client, retrieval_client, pins=pins, notes=notes)
+    if lines:
+        raise PublishError("staging is not verified, nothing was promoted:\n" + "\n".join(lines))
+    graph_revision = _promote_one("graph", graph_client)
+    retrieval_revision = _promote_one("retrieval", retrieval_client) if has_retrieval else None
+    filled = copy.deepcopy(data)
+    filled["datasetRevision"] = graph_revision
+    if has_retrieval:
+        filled["retrieval"]["revision"] = retrieval_revision
+    check_release(filled)
+    payload = _serialise(filled)
+    _upload_if_different("graph", graph_client, payload)
+    if has_retrieval:
+        _upload_if_different("retrieval", retrieval_client, payload)
+    return {"manifest": filled, "graph_revision": graph_revision, "retrieval_revision": retrieval_revision}
+
+
 class HuggingFaceClient:
     """`HubClient` over `huggingface_hub` for one dataset repository. The token is only a constructor argument."""
 
@@ -165,10 +269,48 @@ class HuggingFaceClient:
         )
 
     def merge(self, source: str, target: str) -> None:
-        raise PublishError("merge is not implemented yet (TASK-126)")
+        """Copy every file of `source` into one commit on `target` titled `Promote staging <source head>`.
+
+        `huggingface_hub` has no branch-to-branch merge (pull requests start from `refs/pr/N`, not from a branch), and a
+        server-side copy works for LFS files only; so the files are downloaded and committed again in one atomic
+        `create_commit`. The title carries the source head, which `merge_commit_of` searches for. Files of `target`
+        that `source` lacks are deleted, except the repository's own README and `.gitattributes`; the staged
+        `manifest.json` is not copied, because the filled copy is uploaded afterwards. NOT RUN against the Hub: only
+        inspected offline.
+        """
+        from huggingface_hub import CommitOperationAdd, CommitOperationDelete
+
+        head = self.commit_id(source)
+        with tempfile.TemporaryDirectory(prefix="bible-ontology-promote-") as temp:
+            operations = []
+            staged = self.list_files(source)
+            for path in staged:
+                if path == "manifest.json":
+                    continue
+                if not _safe(path):
+                    raise PublishError(
+                        f"{self.repository}: the staged path {_shown(path)} is not a plain relative path"
+                    )
+                local = Path(temp) / "files" / path
+                self.download(source, path, local)
+                operations.append(CommitOperationAdd(path_in_repo=path, path_or_fileobj=str(local)))
+            for path in self.list_files(target):
+                if path not in staged and path not in TOLERATED_FILES:
+                    operations.append(CommitOperationDelete(path_in_repo=path))
+            self._api.create_commit(
+                self.repository,
+                operations,
+                commit_message=f"{_PROMOTE_TITLE}{head}",
+                repo_type="dataset",
+                revision=target,
+            )
 
     def commit_id(self, branch: str) -> str:
         return self._api.repo_info(self.repository, repo_type="dataset", revision=branch).sha
 
     def merge_commit_of(self, staging_commit: str) -> str:
-        raise PublishError("merge_commit_of is not implemented yet (TASK-126)")
+        wanted = f"{_PROMOTE_TITLE}{staging_commit}"
+        for commit in self._api.list_repo_commits(self.repository, repo_type="dataset", revision=MAIN_BRANCH):
+            if commit.title == wanted:
+                return commit.commit_id
+        return ""
