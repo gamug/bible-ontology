@@ -292,9 +292,9 @@ def render_retrieval(rows: list[dict], date: str) -> str:
     lines += [
         "### Not decided",
         "",
-        "- The name index size (SQLite full-text search): not decided, measured by WI-032.",
-        "- The passage index size (SQLite integer ranges): not decided, measured by WI-032.",
-        "- The Parquet overhead (column metadata, compression): not decided, measured by WI-032.",
+        "- The name index size (SQLite full-text search): not decided here, not measured by this tool; the index is measured in docs/design/retrieval-dataset.md.",
+        "- The passage index size (SQLite integer ranges): not decided here, not measured by this tool; the index is measured in docs/design/retrieval-dataset.md.",
+        "- The Parquet overhead (column metadata, compression): not decided here, not measured by this tool; docs/design/retrieval-dataset.md holds a proxy, and the real size is not decided until the owner's GPU run.",
     ]
     return "\n".join(lines) + "\n"
 

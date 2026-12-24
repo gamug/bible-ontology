@@ -34,6 +34,7 @@ FILE_SHA256 = {
 }
 MAX_TOKENS = 512
 DEFAULT_BATCH = 32
+MAX_BATCH = 1024  # texts per model call; a larger batch only risks running out of GPU memory
 DEFAULT_MODEL_DIR = Path(".cache") / "retrieval-model"
 VECTORS_DIR = "vectors"
 RANGES_NAME = "ranges.json"
@@ -179,7 +180,9 @@ class OnnxEncoder:
         """Run a tiny batch under the ONNX Runtime profiler and report which layers ran on which provider."""
         profile_dir = Path(profile_dir)
         profile_dir.mkdir(parents=True, exist_ok=True)
-        session = self._session(str(profile_dir / "ort-profile"))
+        session = self._session(
+            str(profile_dir / "ort-profile")
+        )  # a separate session: profiling stays off while encoding
         self._run(session, [PREFIX + "probe", PREFIX + "a second, longer probe text"])
         path = Path(session.end_profiling())
         try:
@@ -255,6 +258,8 @@ def encode_class(name: str, rows: list[dict], out, encoder, batch_size: int) -> 
                 vectors = np.asarray(encoder([PREFIX + row["text"] for row in batch]), dtype="<f4")
                 if vectors.shape != (len(batch), DIM):
                     raise VectorError(f"the encoder returned shape {vectors.shape}, expected {(len(batch), DIM)}")
+                if not np.isfinite(vectors).all():
+                    raise VectorError("the encoder returned NaN or infinite values; nothing was written for this batch")
                 handle.write(vectors.tobytes())
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -355,6 +360,8 @@ def _batch_size(text: str) -> int:
     value = int(text)
     if value < 1:
         raise argparse.ArgumentTypeError("the batch size must be at least 1")
+    if value > MAX_BATCH:
+        raise argparse.ArgumentTypeError(f"the batch size must be at most {MAX_BATCH}")
     return value
 
 
@@ -365,12 +372,19 @@ def main(argv=None, encoder=None) -> int:
     )
     parser.add_argument("--rows", default=str(DEFAULT_OUT), help="the folder of the JSON-lines files of retrieval_rows")
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="the folder for the Parquet files and ranges.json")
-    parser.add_argument("--batch-size", type=_batch_size, default=DEFAULT_BATCH, help="texts per model call")
+    parser.add_argument(
+        "--batch-size", type=_batch_size, default=DEFAULT_BATCH, help=f"texts per model call (1 to {MAX_BATCH})"
+    )
     parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="where the pinned model files are kept")
     parser.add_argument(
         "--probe", action="store_true", help="load the model, run a tiny batch, report CPU fallback, stop"
     )
     args = parser.parse_args(argv)
+    if args.probe and encoder is not None:
+        print(
+            "retrieval_vectors: --probe needs the real model; it cannot run with an injected encoder", file=sys.stderr
+        )
+        return 1
     if not args.probe and not Path(args.rows).is_dir():
         print(f"retrieval_vectors: {args.rows} is not a folder", file=sys.stderr)
         return 1
