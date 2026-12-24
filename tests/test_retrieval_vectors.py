@@ -326,8 +326,30 @@ class CudaRuntimePinTest(unittest.TestCase):
         }
         self.assertFalse(group["onnxruntime-gpu"].specifier.contains("1.24.0"))
         self.assertTrue(group["onnxruntime-gpu"].specifier.contains("1.22.0"))
-        for name in ("nvidia-cuda-runtime-cu12", "nvidia-cublas-cu12", "nvidia-cudnn-cu12", "nvidia-cufft-cu12"):
+        for name in (
+            "nvidia-cuda-runtime-cu12",
+            "nvidia-cublas-cu12",
+            "nvidia-cudnn-cu12",
+            "nvidia-cufft-cu12",
+            "nvidia-curand-cu12",
+            "nvidia-cuda-nvrtc-cu12",
+            "nvidia-nvjitlink-cu12",
+        ):
             self.assertIn(name, group)
+
+    def test_the_encoder_preloads_the_libraries_before_checking_cuda(self):
+        try:
+            import numpy  # noqa: F401
+            import tokenizers  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy and tokenizers are not installed")
+        calls = []
+        fake = mock.Mock()
+        fake.preload_dlls.side_effect = lambda: calls.append("preload")
+        fake.get_available_providers.side_effect = lambda: calls.append("providers") or ["CPUExecutionProvider"]
+        with mock.patch.dict("sys.modules", {"onnxruntime": fake}), self.assertRaises(rv.VectorError):
+            rv.OnnxEncoder()
+        self.assertEqual(calls, ["preload", "providers"])
 
 
 if __name__ == "__main__":
