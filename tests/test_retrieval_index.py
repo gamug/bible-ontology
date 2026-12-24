@@ -130,6 +130,20 @@ class IndexTest(unittest.TestCase):
         self.assertFalse(self.run_build()["skipped"])
         self.assertEqual(self.query("SELECT count(*) FROM names WHERE names MATCH 'labelEn:abiel'"), [(1,)])
 
+    def test_a_changed_ontology_file_rebuilds(self):
+        self.run_build()
+        (self.ontology / "o.ttl").write_text(ONTOLOGY + "\n# changed\n", encoding="utf-8", newline="\n")
+        self.assertFalse(self.run_build()["skipped"])
+
+    def test_a_passage_with_a_missing_ordinal_is_left_out(self):
+        path = self.build_dir / "beta" / "passage-0001.ttl"
+        path.write_text(
+            path.read_text(encoding="utf-8") + "ex:p9 a bo:Passage ; bo:book ex:GEN ; bo:fromOrdinal 5 .\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        self.assertEqual(self.run_build()["passages"], 3)
+
     def test_no_temporary_file_is_left(self):
         self.run_build()
         self.assertEqual([p.name for p in self.out.parent.iterdir()], ["index.sqlite"])

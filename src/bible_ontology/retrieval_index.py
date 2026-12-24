@@ -1,4 +1,7 @@
-"""SQLite name and passage index for the retrieval dataset: FTS5 over names, integer ranges over passages (WI-032, FR-025)."""
+"""SQLite name and passage index for the retrieval dataset: FTS5 over names, integer ranges over passages (WI-032, FR-025).
+
+A query for a Strong's number that holds a hyphen (for example `H0085-1`) must be quoted in the FTS5 MATCH string.
+"""
 
 import argparse
 import hashlib
