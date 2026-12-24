@@ -407,6 +407,8 @@ def test_claims_to_node_finds_the_claims_that_point_at_a_node(store):
 
 def test_seeds_beyond_the_cap_make_no_fact_chunk(store, bible, monkeypatch):
     monkeypatch.setattr(thinking_gather, "GATHER_MAX_SEEDS", 1)
+    monkeypatch.setattr(thinking_gather, "GATHER_RESERVE_REVERSE", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_RESERVE_SEMANTIC", 0)
     labels = {f.label for f in run(store, bible, pivots(names=("Moises", "Zipporah"))).facts}
     assert "Moses" in labels and "Zipporah" not in labels
 
@@ -440,3 +442,66 @@ def test_context_stays_inside_the_chapter(store, bible):
     assert context(pivots(quotes=("lamparas",))) == {"GEN 1:2"}  # last verse of chapter 1: GEN 2:1 is no context
     assert context(pivots(quotes=("ancho",))) == set()  # first verse of chapter 2: no verse before, GEN 1:3 no context
     assert context(pivots(quotes=("zorro azul",))) == {"GEN 1:2"}  # first verse of the book
+
+
+# --- review 2
+
+
+def test_names_cannot_starve_the_semantic_and_reverse_seeds(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_SEEDS", 4)
+    monkeypatch.setattr(thinking_gather, "GATHER_RESERVE_REVERSE", 1)
+    monkeypatch.setattr(thinking_gather, "GATHER_RESERVE_SEMANTIC", 1)
+    found = pivots(names=("Aaron", "Zipporah", "Life", "Tag"), numbers=("144.000",))
+    result = run(store, bible, found, question="alma inmortal")
+    labels = {f.label for f in result.facts}
+    assert "Immortal soul" in labels  # a semantic seed
+    sealed = next(v for v in result.verses if v.reference == "GEN 2:1")
+    assert "passage of The sealing" in sealed.routes  # a reverse-topic seed reached node_passages
+    assert len([f for f in result.facts if any("name lookup" in r for r in f.routes)]) <= 2
+
+
+def test_the_strong_pivots_get_the_cross_reference_calls(store, bible):
+    names = ("Zorro", "Luna", "Rio", "Subio", "Bajo", "Miro", "Descanso", "Fuego", "Cruz", "Moises", "Otro")
+    result = run(store, bible, pivots(names=names, numbers=("144.000",)))
+    asked = [row["arguments"]["reference"] for row in result.trace if row["tool"] == "cross_references"]
+    assert len(asked) == 8 and "GEN 1:3" in asked  # the number outranks eleven names, not just sorts after them
+
+
+def test_the_bridge_budget_is_split_per_pivot(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 8)
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    count = []
+    for name in ("claims_to_range", "claims_to_node"):
+        original = getattr(store, name)
+        monkeypatch.setattr(store, name, lambda *a, _o=original, **k: count.append(1) or _o(*a, **k))
+    result = run(store, bible, pivots(names=("Moises", "Sefora")))
+    assert len(count) <= 8  # the whole bridge, not 8 for each pivot
+    zipporah = next(f for f in result.facts if f.label == "Zipporah")
+    assert any("Sefora" in route for route in zipporah.routes)
+
+
+def test_forms_are_visited_most_frequent_first(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 6)  # 5 verses, then one form query
+    labels = {f.label for f in run(store, bible, pivots(names=("Moises",))).facts}
+    assert "Moses" in labels  # Moises occurs in 5 verses; the form with 1 occurrence (Aaron) comes after
+
+
+def test_facts_beyond_the_cap_are_not_created(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 1)
+    session = gather_session(store, bible, None)
+    worker = thinking_gather._Gather(pivots(names=("Moises",), numbers=("144.000",)), session, None, "")
+    worker.run()
+    assert len(worker.facts) == 1
+
+
+def test_a_failing_store_gives_a_note_and_no_crash(store, bible, monkeypatch):
+    import sqlite3
+
+    def broken(*args, **kwargs):
+        raise sqlite3.OperationalError("boom")
+
+    monkeypatch.setattr(store, "claims_to_range", broken)
+    monkeypatch.setattr(store, "claims_to_node", broken)
+    result = run(store, bible, pivots(names=("Moises",), numbers=("144.000",)))
+    assert any("claims_to_range" in note for note in result.notes)
+    assert "GEN 1:3" in refs(result)

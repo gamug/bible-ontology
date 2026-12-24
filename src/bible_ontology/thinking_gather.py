@@ -181,6 +181,8 @@ GATHER_MAX_VERSES = 120  # verses in the evidence
 GATHER_MAX_FACTS = 80  # fact chunks
 GATHER_MAX_SEEDS = 12  # nodes kept as seeds
 GATHER_SEMANTIC_SEEDS = 5  # seeds taken from each class of a semantic result
+GATHER_RESERVE_REVERSE = 3  # seed slots the name steps leave free for reverse topics
+GATHER_RESERVE_SEMANTIC = 2  # seed slots the name steps leave free for the semantic search
 GATHER_BRIDGE_PIVOTS = 4  # pivots whose hits are bridged to graph nodes
 GATHER_BRIDGE_HITS = 20  # hit verses looked at per bridged pivot
 GATHER_BRIDGE_QUERIES = 80  # store queries of the bridge
@@ -252,6 +254,7 @@ class GatherResult:
 class _Cand:
     routes: dict[str, int] = field(default_factory=dict)
     pivots: set[str] = field(default_factory=set)
+    hit_pivots: set[str] = field(default_factory=set)  # the pivots whose own text hit or reference this is
     hit: bool = False  # a text hit or a reference of the question (an anchor for reverse topics and cross-references)
 
     @property
@@ -323,15 +326,23 @@ class _Gather:
         cand.routes[route] = max(cand.routes.get(route, 0), weight)
         cand.pivots |= pivots
         cand.hit = cand.hit or hit
+        if hit:
+            cand.hit_pivots |= pivots
 
     def fact(self, iri: str) -> _Fact:
+        """The fact chunk of the node; past the cap a detached chunk is returned and never stored."""
         if iri not in self.facts:
-            self.facts[iri] = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+            made = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+            if len(self.facts) >= GATHER_MAX_FACTS:
+                self.note(f"facts: budget of {GATHER_MAX_FACTS} fact chunks reached")
+                return made
+            self.facts[iri] = made
         return self.facts[iri]
 
-    def seed(self, iri: str, route: str, pivots: set[str], marks: tuple[str, ...] = ()) -> None:
-        if iri not in self.seeds and len(self.seeds) >= GATHER_MAX_SEEDS:
-            self.note(f"seeds: budget of {GATHER_MAX_SEEDS} reached")
+    def seed(self, iri: str, route: str, pivots: set[str], marks: tuple[str, ...] = (), reserve: int = 0) -> None:
+        """Keep a node as a seed; `reserve` slots of the cap stay free for the later steps."""
+        if iri not in self.seeds and len(self.seeds) >= GATHER_MAX_SEEDS - reserve:
+            self.note(f"seeds: budget of {GATHER_MAX_SEEDS - reserve} reached")
             return
         fact = self.fact(iri)
         _add_once(fact.routes, route)
@@ -341,12 +352,22 @@ class _Gather:
         _add_once(seed.routes, route)
         seed.pivots |= pivots
 
-    def query(self) -> bool:
-        if self.queries >= GATHER_BRIDGE_QUERIES:
+    def query(self, left: list[int]) -> bool:
+        """Spend one store query of the bridge from the share of one pivot (`left` holds what remains)."""
+        if left[0] <= 0:
             self.note(f"bridge: budget of {GATHER_BRIDGE_QUERIES} store queries reached")
             return False
+        left[0] -= 1
         self.queries += 1
         return True
+
+    def safe(self, name: str, *arguments) -> list:
+        """A direct store query; a failing store gives a note and an empty list, as the tools do."""
+        try:
+            return getattr(self.store, name)(*arguments)
+        except Exception as error:  # noqa: BLE001 - sqlite3.Error and anything else the store raises
+            self.note(f"store: {name} failed: {type(error).__name__}")
+            return []
 
     # -- step 1 and 2: references and the text
 
@@ -403,31 +424,38 @@ class _Gather:
             for kind, attr in (("quote", "quotes"), ("window", "windows"), ("word", "words"))
         ]
         chosen = [(kind, text) for kind, texts in order for text in texts if self.hits.get(f"{kind}:{text}")]
-        for kind, text in chosen[:GATHER_BRIDGE_PIVOTS]:
+        chosen = chosen[:GATHER_BRIDGE_PIVOTS]
+        share = GATHER_BRIDGE_QUERIES // max(len(chosen), 1)  # one pivot cannot starve the others
+        for kind, text in chosen:
+            left = [share]
             pivot = f"{kind}:{text}"
             verses = list(dict.fromkeys(self.hits[pivot]))[:GATHER_BRIDGE_HITS]
             if kind == "name":
-                self._bridge_persons(pivot, text, verses)
+                self._bridge_persons(pivot, text, verses, left)
             else:
-                self._bridge_topics(pivot, text, verses)
+                self._bridge_topics(pivot, text, verses, left)
 
     def _passes(self, count: int, total: int) -> bool:
         return count >= GATHER_BRIDGE_MIN_HITS and count >= total * GATHER_BRIDGE_SHARE
 
-    def _bridge_persons(self, pivot: str, text: str, verses: list[int]) -> None:
+    def _bridge_persons(self, pivot: str, text: str, verses: list[int], left: list[int]) -> None:
         forms_by_verse: dict[int, set[str]] = {}
         for ordinal in verses:
-            if not self.query():
+            if not self.query(left):
                 return
-            claims = self.store.claims_to_range(ordinal, ordinal, [BO_NS + "occursIn"], 50)
+            claims = self.safe("claims_to_range", ordinal, ordinal, [BO_NS + "occursIn"], 50)
             forms_by_verse[ordinal] = {c.subject for c in claims}
+        occurrences: dict[str, int] = {}
+        for forms in forms_by_verse.values():
+            for form in forms:
+                occurrences[form] = occurrences.get(form, 0) + 1
         owners: dict[str, set[str]] = {}
-        for form in sorted(set().union(*forms_by_verse.values()) if forms_by_verse else set()):
-            if not self.query():
-                return
+        for form in sorted(occurrences, key=lambda f: (-occurrences[f], f)):  # the most frequent forms first
+            if not self.query(left):
+                break
             owners[form] = {
                 c.subject
-                for c in self.store.claims_to_node(form, [BO_NS + "hasForm"], 50)
+                for c in self.safe("claims_to_node", form, [BO_NS + "hasForm"], 50)
                 if _kind(c.subject) == "person"
             }
         counts: dict[str, int] = {}
@@ -437,20 +465,20 @@ class _Gather:
         for person, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
             if self._passes(count, len(verses)):
                 route = f"bridge of the name {text}: likely this person ({count} of {len(verses)} hits)"
-                self.seed(person, route, {pivot}, ("likely",))
+                self.seed(person, route, {pivot}, ("likely",), GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC)
 
-    def _bridge_topics(self, pivot: str, text: str, verses: list[int]) -> None:
+    def _bridge_topics(self, pivot: str, text: str, verses: list[int], left: list[int]) -> None:
         for predicate in _TOPIC_PREDICATES:
             cited: dict[str, set[int]] = {}
             for ordinal in verses:
-                if not self.query():
+                if not self.query(left):
                     return
-                for claim in self.store.claims_to_range(ordinal, ordinal, [BO_NS + predicate], 50):
+                for claim in self.safe("claims_to_range", ordinal, ordinal, [BO_NS + predicate], 50):
                     cited.setdefault(claim.subject, set()).add(ordinal)
             for topic, found in sorted(cited.items(), key=lambda item: (-len(item[1]), item[0])):
                 if len(found) >= GATHER_BRIDGE_MIN_HITS:
                     route = f"bridge of {pivot}: topic cited by {len(found)} of {len(verses)} hit verses"
-                    self.seed(topic, route, {pivot})
+                    self.seed(topic, route, {pivot}, (), GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC)
 
     # -- step 4 and 5: names in the graph, semantic search
 
@@ -460,7 +488,13 @@ class _Gather:
                 result = self.call("lookup_name", "GATHER_LOOKUP_CALLS", text=text)
                 for row in (result or {}).get("nodes", []):
                     marks = ("ambiguous",) if any(m["ambiguous"] for m in row["name_matches"]) else ()
-                    self.seed(row["iri"], f"name lookup of {text}", {f"{kind}:{text}"}, marks)
+                    self.seed(
+                        row["iri"],
+                        f"name lookup of {text}",
+                        {f"{kind}:{text}"},
+                        marks,
+                        GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC,
+                    )
 
     def semantic(self) -> None:
         queries = ([self.question] if self.question.strip() else []) + list(self.pivots.quotes)
@@ -486,7 +520,9 @@ class _Gather:
                     if self.store.label(row["iri"]) is not None:
                         # the retriever's AI-written description (row["text"]) is deliberately not kept: owner
                         # decision 10 of the design is open, so a fact holds only the label, ids and graph claims
-                        self.seed(row["iri"], f"semantic search of {label}", {f"semantic:{query}"})
+                        self.seed(
+                            row["iri"], f"semantic search of {label}", {f"semantic:{query}"}, (), GATHER_RESERVE_REVERSE
+                        )
         if self.used.get("semantic_search", 0) >= GATHER_SEMANTIC_CALLS and len(queries) > GATHER_SEMANTIC_CALLS:
             self.note(f"semantic_search: budget of {GATHER_SEMANTIC_CALLS} calls reached")
 
@@ -500,16 +536,21 @@ class _Gather:
 
     # -- step 6: reverse topics, per source
 
+    def _pivot_rank(self, pivot: str) -> tuple:
+        """Stronger pivots first: the route weight of the kind, then more hits, then the text."""
+        kind, _, text = pivot.partition(":")
+        return (-ROUTE_WEIGHTS.get(kind, 0), -len(self.hits.get(pivot, ())), text)
+
     def anchors(self) -> list[tuple[int, int]]:
-        """The text-hit and reference spans, best first, taking turns between the pivots."""
+        """The text-hit and reference spans, best first, taking turns between the pivots (the strongest pivot first)."""
         by_pivot: dict[str, list[tuple[int, int]]] = {}
         for span, cand in sorted(self.cands.items(), key=lambda item: (-item[1].score, item[0])):
-            if cand.hit:
-                for pivot in sorted(cand.pivots):
-                    by_pivot.setdefault(pivot, []).append(span)
+            for pivot in cand.hit_pivots:
+                by_pivot.setdefault(pivot, []).append(span)
+        ranked = sorted(by_pivot, key=self._pivot_rank)
         order: list[tuple[int, int]] = []
         for rank in range(max((len(v) for v in by_pivot.values()), default=0)):
-            for pivot in sorted(by_pivot):
+            for pivot in ranked:
                 if rank < len(by_pivot[pivot]) and by_pivot[pivot][rank] not in order:
                     order.append(by_pivot[pivot][rank])
         return order
@@ -519,9 +560,9 @@ class _Gather:
             where = span_ref(*span)
             pivots = self.cands[span].pivots
             for predicate, source_name in _TOPIC_PREDICATES.items():
-                for claim in self.store.claims_to_range(*span, [BO_NS + predicate], GATHER_REVERSE_CLAIMS):
+                for claim in self.safe("claims_to_range", *span, [BO_NS + predicate], GATHER_REVERSE_CLAIMS):
                     fact = self.fact(claim.subject)
-                    parents = self.store.neighbours(claim.subject, [BO_NS + "parentTopic"])
+                    parents = self.safe("neighbours", claim.subject, [BO_NS + "parentTopic"])
                     if parents and fact.parent is None:
                         fact.parent = self.store.label(parents[0].object)
                     self._source(fact, claim.source)
@@ -691,10 +732,8 @@ class _Gather:
         verses = self.read(chosen, context)
         facts = tuple(
             Fact(iri, f.label, f.kind, f.parent, f.source, tuple(f.links), tuple(f.marks), tuple(f.routes))
-            for iri, f in list(self.facts.items())[:GATHER_MAX_FACTS]
+            for iri, f in self.facts.items()
         )
-        if len(self.facts) > GATHER_MAX_FACTS:
-            self.note(f"facts: budget of {GATHER_MAX_FACTS} fact chunks reached")
         counts = tuple(sorted(self.used.items())) + (
             ("verses", len(verses)),
             ("facts", len(facts)),
@@ -707,6 +746,7 @@ def gather(found: Pivots, session: Session, retriever, *, question: str = "") ->
     """Gather the evidence for the pivots (stage 2) and select and read it (stage 3).
 
     `session` comes from `gather_session`; `retriever` is the semantic retriever or None (a note, no crash); `question`
-    is the text sent to the semantic search. The result is the same on every run for the same pivots, retriever output and index.
+    is the text sent to the semantic search. The result is the same on every run for the same pivots, retriever output
+    and index. The 60,000-character limit of the evidence is not enforced here: TASK-144 (the evidence formatting) does.
     """
     return _Gather(found, session, retriever, question).run()
