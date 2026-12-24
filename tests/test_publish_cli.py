@@ -5,6 +5,7 @@ import io
 import json
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from test_publish import TOKEN, PublishBase
 
@@ -20,7 +21,7 @@ class CliTest(PublishBase):
         self.data["tag"] = "v0.1.0"
         self.manifest = self.tmp / "v0.1.0.json"
         self.manifest.write_text(json.dumps(self.data), encoding="utf-8")
-        self.env = self.enterContext(__import__("unittest").mock.patch.dict("os.environ", {"HF_TOKEN": TOKEN}))
+        self.env = self.enterContext(mock.patch.dict("os.environ", {"HF_TOKEN": TOKEN}))
 
     def run_cli(self, *args, tag="v0.1.0"):
         out, err = io.StringIO(), io.StringIO()
@@ -88,6 +89,19 @@ class CliTest(PublishBase):
         code, out, err = self.run_cli()
         self.assertEqual(code, 1)
         self.assertNotIn(TOKEN, out + err)
+
+    def test_a_manifest_without_a_tag_is_refused(self):
+        del self.data["tag"]
+        self.manifest.write_text(json.dumps(self.data), encoding="utf-8")
+        code, _, _ = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertEqual(self.graph.downloaded, [])
+
+    def test_a_client_error_is_one_line_without_the_token(self):
+        with mock.patch.object(self.graph, "list_files", side_effect=OSError(f"down {TOKEN}")):
+            code, _, err = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("OSError", err)
 
     def test_tag_mismatch_is_refused(self):
         code, _, err = self.run_cli(tag="v9.9.9")

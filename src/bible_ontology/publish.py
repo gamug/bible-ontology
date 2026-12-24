@@ -357,8 +357,8 @@ def main(argv=None, *, make_client=None, pins=None) -> int:
     if not isinstance(data, dict):
         print("publish: the manifest is not a JSON object", file=sys.stderr)
         return 2
-    if "tag" in data and data["tag"] != args.tag:
-        print(f"publish: the manifest records the tag {data['tag']!r}, not {args.tag!r}", file=sys.stderr)
+    if data.get("tag") != args.tag:
+        print(f"publish: the manifest records the tag {data.get('tag')!r}, not {args.tag!r}", file=sys.stderr)
         return 2
 
     make = make_client or (lambda repository, secret: HuggingFaceClient(repository, secret))
@@ -382,6 +382,9 @@ def main(argv=None, *, make_client=None, pins=None) -> int:
         return 1
     except ManifestError as error:
         print(f"publish: {' '.join(str(error).split())}", file=sys.stderr)
+        return 1
+    except Exception as error:  # noqa: BLE001 - a Hub or network error: its type only, the text may echo a token
+        print(f"publish: a client call failed ({type(error).__name__})", file=sys.stderr)
         return 1
     for note in notes:
         _line(f"note: {note}")
