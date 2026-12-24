@@ -363,3 +363,13 @@ Implement FR-025: build the selectively vectorised retrieval dataset (dense vect
 Implement FR-026: a console chat (`python -m bible_ontology.chat`) that reads the local retrieval dataset built by WI-032 (the Parquet files, `ranges.json` and `index.sqlite` in `.cache/retrieval`), turns each typed question into a vector with the same pinned model `multilingual-e5-base` int8 (the `query: ` prefix the model card prescribes for questions, the `passage: ` prefix already used for the rows) and prints, per vectorised class, the closest rows by cosine similarity, plus the names the full-text index matches. It needs no new dependency (the optional group `retrieval` already holds `onnxruntime-gpu`, `tokenizers`, `numpy` and `pyarrow`), runs the encoder on the CPU unless asked for the GPU, writes nothing and uploads nothing. The retrieval dataset holds no Bible text, so the chat shows the descriptions, topic headings and term labels, not verses. The CPU default for the encoder and the `Could Have` priority are the Manager's choices, reported to the owner.
 
 **Exit criteria:** AC-FR026-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-034 — Question-answering GRAG agent
+
+**Parent:** FR-027  
+**Depends on:** WI-033  
+**Acceptance criteria:** AC-FR027-01
+
+Implement FR-027 as `adr-037` (Accepted by gamug on 2026-12-24) decides, with the four stages of `adr-015-hybrid-grag-retrieval.md`: a read-only loader over the built graph shards (`graph_store`), a reader of the verse text of the owner's local Bible file `bible/rvg_2004.csv` (`bible_text`, the folder `bible/` git-ignored), the agent core (`grag_agent`: DeepSeek extracts the features, the existing `Retriever` and the names index give the seeds, a bounded traversal of the `bo:chainable true` properties, `bo:NameMatch` bridging that flags `bo:ambiguous true`, claim hydration, an evidence bundle with a size cap, and an answer prompt) and the console command `python -m bible_ontology.ask`. The DeepSeek call is an injected function, so every test runs offline on invented data. The default traversal depth 2 (`bo:suggestedMaxDepth` has no value), the evidence cap, the SQLite index under `.cache/graph` and the `Could Have` priority are the Manager's choices, reported to the owner. The question, graph facts and verse text go to DeepSeek only as `adr-037` allows; the key is never shown.
+
+**Exit criteria:** AC-FR027-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.

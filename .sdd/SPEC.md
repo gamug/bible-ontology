@@ -214,6 +214,14 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR026-01
 
+### FR-027 — Question-answering GRAG agent
+
+- **EARS pattern:** Event-Driven
+- **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`).
+- **Priority:** Could Have
+- **Traceability:** UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR027-01
+
 ## Acceptance criteria
 
 Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
@@ -550,6 +558,18 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
+- **AC-FR027-01:**
+
+  ```gherkin
+  SCENARIO: Question-answering GRAG agent
+    GIVEN a tiny invented graph shard folder, a tiny invented CSV in the layout of `bible/rvg_2004.csv`, a fake retriever and a fake chat function that returns canned JSON and a canned answer
+    WHEN the question is asked
+    THEN the agent extracts the features with the fake chat function, finds the seed nodes, follows only the properties annotated `bo:chainable true` up to the depth cap, bridges the `bo:NameMatch` claims and flags the ones with `bo:ambiguous true`, hydrates the claims with `bo:backedBy`, the qualifiers and the `bo:Source`, and reads the verse text of the passages found from the invented CSV
+    AND the answer prompt holds the question, the facts and the verse text, and the printed answer carries the book-chapter-verse references and the uncertainty notes
+    AND no network, no real model, no real Bible text and no key is used or printed, and the folder `bible/` is ignored by Git
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -578,6 +598,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-024 contains WI-031.
 - FR-025 contains WI-032.
 - FR-026 contains WI-033.
+- FR-027 contains WI-034.
 - WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
 - Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
 - Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).

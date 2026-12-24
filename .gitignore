@@ -220,3 +220,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# The owner's local Bible file (adr-037); never committed, the repository stores no Bible text
+bible/
