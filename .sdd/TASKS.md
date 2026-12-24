@@ -20,7 +20,7 @@ This Work Item implements `FR-026`: a console chat that finds, for a typed quest
 
 - [ ] **Done**
 - **Work Item:** WI-033
-- **Depends on:** TASK-124
+- **Depends on:** TASK-124 (complete, see `CHANGELOG.md`)
 - **Acceptance criteria:** AC-FR026-01
 - **Tier:** medium (a small module over files that exist, tested with a fake encoder)
 - **Action:** Test first, with a small invented retrieval folder (tiny Parquet files written with invented int8 vectors and a `ranges.json`, a tiny SQLite index built with `retrieval_index.write_index`) and a fake encoder. `src/bible_ontology/retrieval_search.py` defines `Retriever(folder, encoder)`: it loads each class file that exists (a class with no file is skipped), dequantises the int8 vectors with `ranges.json`, and `search(question, top)` encodes `query: ` plus the question, returns for each class the `top` rows with the highest cosine similarity (score, id, IRI, text), highest first, and `names(question, limit)` returns the rows of the full-text index that match the words of the question (a word with a quote or an FTS operator never breaks the query; an empty question gives nothing). A missing folder, a missing `ranges.json` or a folder with no Parquet file raises a clear error. Report each open choice.
