@@ -252,6 +252,8 @@ def check_retrieval(record: dict, folder=None) -> list[str]:
 
     Without `folder` only the record is checked. Without pyarrow the Parquet row count and vector dimension are not
     verified, and a note says so (never a silent pass).
+    The notes are only returned: a caller that ignores the return value gets no warning, so print them
+    (`write_manifest` does).
     """
     if record.get("repository") != RETRIEVAL_REPOSITORY:
         raise ManifestError(
@@ -270,6 +272,10 @@ def check_retrieval(record: dict, folder=None) -> list[str]:
     if record["ranges"] not in by_path or RETRIEVAL_INDEX not in by_path:
         raise ManifestError(f"retrieval: the record lacks {record['ranges']} or {RETRIEVAL_INDEX}")
     for name, count in rows.items():
+        if not _CLASS.fullmatch(str(name)):
+            raise ManifestError(f"retrieval: {name!r} is not a class name")
+        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+            raise ManifestError(f"retrieval: the class {name} has {count!r} rows (an empty class has no record)")
         entry = by_path.get(f"{name}.parquet")
         if entry is None:
             raise ManifestError(f"retrieval: the class {name} has rows but no file record")

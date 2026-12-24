@@ -1,6 +1,8 @@
 """TASK-124: the retrieval record of the release manifest (adr-034, adr-035), on tiny invented files."""
 
+import contextlib
 import copy
+import io
 import json
 import subprocess
 import sys
@@ -152,6 +154,24 @@ class CheckTest(RetrievalBase):
         with self.assertRaisesRegex(ManifestError, "Topic"):
             manifest.check_retrieval(data, self.retrieval)
 
+    def test_zero_row_class_in_the_record_is_refused(self):
+        data = self.record()
+        data["rows"]["TBox"] = 0
+        with self.assertRaisesRegex(ManifestError, "empty class"):
+            manifest.check_retrieval(data, self.retrieval)
+
+    def test_file_record_rows_must_equal_the_class_rows(self):
+        data = self.record()
+        data["rows"]["Topic"] += 1
+        with self.assertRaisesRegex(ManifestError, "file record says"):
+            manifest.check_retrieval(data, self.retrieval)
+
+    def test_class_name_cannot_be_a_path(self):
+        data = self.record()
+        data["rows"]["../x"] = 1
+        with self.assertRaisesRegex(ManifestError, "not a class name"):
+            manifest.check_retrieval(data, self.retrieval)
+
     def test_ranges_dimension_differs(self):
         data = self.record()
         data["dimension"] = 512
@@ -179,6 +199,14 @@ class WriteTest(RetrievalBase):
         second = manifest.write_manifest("v1", self.build, out, **kwargs).read_bytes()
         self.assertEqual(first, second)
         self.assertIn(b'"retrieval"', first)
+
+    def test_write_prints_the_notes_of_skipped_checks(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            manifest.write_manifest(
+                "v1", self.build, self.root / "out", pins=self.pins, metadata=self.metadata, retrieval=self.retrieval
+            )
+        self.assertIn("manifest: note: retrieval: pyarrow is not installed", err.getvalue())
 
     def test_cli_refuses_a_missing_folder(self):
         (self.root / "empty").mkdir()
@@ -228,6 +256,13 @@ class ParquetCheckTest(RetrievalBase):
         ]
         with self.assertRaisesRegex(ManifestError, "rows"):
             manifest.check_retrieval(data, self.retrieval)
+
+    def test_vector_type_other_than_int8_is_refused(self):
+        values = pa.array([0.5] * (2 * 768), type=pa.float32())
+        table = pa.table({"vector": pa.FixedSizeListArray.from_arrays(values, 768)})
+        pq.write_table(table, self.retrieval / "Topic.parquet")
+        with self.assertRaisesRegex(ManifestError, "int8"):
+            manifest.check_retrieval(self.record(), self.retrieval)
 
     def test_dimension_differs_in_file(self):
         write_parquet(self.retrieval / "Topic.parquet", 2, dimension=64)
