@@ -103,6 +103,31 @@ class RetrieverTest(unittest.TestCase):
         self.assertEqual([h.id for h in result["AiDescription"]], ["p"])
         self.assertEqual(retriever.counts, {"Topic": 3, "AiDescription": 1})
 
+    def test_cosine_ignores_query_length_and_orders_shuffled_rows(self):
+        _write_class(
+            self.folder,
+            "Topic",
+            [
+                ("low", "low", _vec((0, 30), (1, 127))),
+                ("high", "high", _vec((0, 127))),
+                ("mid", "mid", _vec((0, 127), (1, 60))),
+            ],
+        )
+        encoder = FakeEncoder(_vec((0, 5)))  # not a unit vector
+        hits = rs.Retriever(self.folder, encoder).search("q", top=3)["Topic"]
+        self.assertEqual([h.id for h in hits], ["high", "mid", "low"])
+        self.assertAlmostEqual(hits[0].score, 1.0, places=5)
+        self.assertLess(hits[2].score, hits[1].score)
+
+    def test_top_zero_or_negative_gives_no_rows(self):
+        retriever, _ = self._retriever()
+        self.assertEqual(retriever.search("q", top=0)["Topic"], [])
+        self.assertEqual(retriever.search("q", top=-2)["Topic"], [])
+
+    def test_names_limit(self):
+        retriever, _ = self._retriever()
+        self.assertEqual(retriever.names("Moses", limit=0), [])
+
     def test_blank_question(self):
         retriever, encoder = self._retriever()
         self.assertEqual(retriever.search("   "), {})
