@@ -25,7 +25,16 @@ dev = [
 ]
 # WI-032 (TASK-123): the int8 vectors; CI never installs this group (uv sync --locked --group retrieval).
 retrieval = [
-    "onnxruntime-gpu>=1.20",
+    # CUDA 12 build (1.22 and older on PyPI): a driver that supports CUDA 12.x is enough; 1.24 and newer need CUDA 13.
+    "onnxruntime-gpu>=1.20,<1.23",
+    # The CUDA 12 libraries the build loads, so no system-wide CUDA Toolkit or cuDNN install is needed.
+    "nvidia-cuda-runtime-cu12>=12",
+    "nvidia-cublas-cu12>=12",
+    "nvidia-cudnn-cu12>=9",
+    "nvidia-cufft-cu12>=11",
+    "nvidia-curand-cu12>=10",
+    "nvidia-cuda-nvrtc-cu12>=12",
+    "nvidia-nvjitlink-cu12>=12",
     "tokenizers>=0.21,<1",
     "huggingface_hub>=0.30",
     "numpy>=2.0",
@@ -50,3 +59,11 @@ name = "cz_customize"
 # Conventional Commits with the mandatory [FR-xxx][WI-xxx][TASK-xxx] suffix on the subject.
 [tool.commitizen.customize]
 schema_pattern = '(?s)(build|ci|chore|docs|feat|fix|perf|refactor|revert|style|test)(\(\S+\))?!?: [^\n\r]+ \[FR-\d{3}\]\[WI-\d{3}\]\[TASK-\d{3}\]((\n\n.*)|(\s*))?$'
+
+[tool.uv]
+# The lock must hold wheels for the owner's machine (Windows) and for CI (Linux): some nvidia-* libraries of the group
+# `retrieval` only publish wheels for some platforms, and without this uv could pick a version with no Windows wheel.
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]

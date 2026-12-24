@@ -313,5 +313,44 @@ class TokenizersPinTest(unittest.TestCase):
         self.assertTrue(specifier.contains("0.23.3"))
 
 
+class CudaRuntimePinTest(unittest.TestCase):
+    def test_the_group_pins_the_cuda_12_build_and_ships_its_libraries(self):
+        """onnxruntime-gpu 1.24+ needs CUDA 13 (driver 580+); the owner's driver supports CUDA 12.8."""
+        import tomllib
+
+        from packaging.requirements import Requirement
+
+        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+        group = {
+            Requirement(item).name: Requirement(item) for item in tomllib.loads(text)["dependency-groups"]["retrieval"]
+        }
+        self.assertFalse(group["onnxruntime-gpu"].specifier.contains("1.24.0"))
+        self.assertTrue(group["onnxruntime-gpu"].specifier.contains("1.22.0"))
+        for name in (
+            "nvidia-cuda-runtime-cu12",
+            "nvidia-cublas-cu12",
+            "nvidia-cudnn-cu12",
+            "nvidia-cufft-cu12",
+            "nvidia-curand-cu12",
+            "nvidia-cuda-nvrtc-cu12",
+            "nvidia-nvjitlink-cu12",
+        ):
+            self.assertIn(name, group)
+
+    def test_the_encoder_preloads_the_libraries_before_checking_cuda(self):
+        try:
+            import numpy  # noqa: F401
+            import tokenizers  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy and tokenizers are not installed")
+        calls = []
+        fake = mock.Mock()
+        fake.preload_dlls.side_effect = lambda: calls.append("preload")
+        fake.get_available_providers.side_effect = lambda: calls.append("providers") or ["CPUExecutionProvider"]
+        with mock.patch.dict("sys.modules", {"onnxruntime": fake}), self.assertRaises(rv.VectorError):
+            rv.OnnxEncoder()
+        self.assertEqual(calls, ["preload", "providers"])
+
+
 if __name__ == "__main__":
     unittest.main()

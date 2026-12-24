@@ -144,6 +144,9 @@ class OnnxEncoder:
             raise VectorError(f"{error.name} is missing; {OPTIONAL_HINT}") from error
         self._np = np
         self._ort = onnxruntime
+        preload = getattr(onnxruntime, "preload_dlls", None)
+        if preload is not None:
+            preload()  # finds the CUDA and cuDNN libraries of the nvidia-* packages in the environment
         require_cuda(onnxruntime.get_available_providers())
         self.model_path, tokenizer_path = download_model(model_dir)
         self.tokenizer = Tokenizer.from_file(str(tokenizer_path))
