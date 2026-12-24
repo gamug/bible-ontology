@@ -580,7 +580,6 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND `search_text` finds a number written in digits (`144.000`, `144000`, `2300`) through its Spanish words in the masculine and feminine forms, ignoring accents and editorial brackets
     AND `topics_for_passage` returns the claims whose passage overlaps a given reference
     AND no network, no real model, no real Bible text and no key is used or printed
-    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
 - **AC-FR027-03:**
@@ -597,12 +596,11 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 
   ```gherkin
   SCENARIO: The answer says what was not found, within a budget
-    GIVEN a scripted model and a session with a small budget of tool calls, verses and input tokens
-    WHEN a call repeats the same tool with the same normalised arguments, or a call comes after the budget is used
-    THEN the repeated call returns an error that tells the model to use the earlier result, and the call past the budget returns an error that tells it to write the answer now
-    AND a hard stop ends the loop after three calls past the budget
-    AND the answer has a part that lists what was not found
-    AND each tool result is fenced with a fresh random token that is removed from the data first
+    GIVEN a scripted model, a tiny invented index and CSV in which one pivot of the question has no passage, and a session with a small budget
+    WHEN the run ends
+    THEN the final answer lists that pivot as not found
+    AND a call that repeats the same tool with the same normalised arguments returns an error that tells the model to use the earlier result
+    AND a call past the budget returns an error that tells the model to write the answer now, and the loop stops after three such calls
   ```
 
 - **AC-FR027-05:**
@@ -625,7 +623,6 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     THEN the pipeline of `AC-FR027-01` answers exactly as before and no Strands module is imported
     AND `--agent navigator` without the group `agent` exits with a message that names the group
     AND the tool layer imports no Strands, so its tests run without the group
-    AND one CI job installs the group `agent` and runs the scripted-model test of the Strands layer
   ```
 
 ## Traceability

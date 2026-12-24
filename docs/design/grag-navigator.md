@@ -62,23 +62,23 @@ Pivot method, stated as steps the model is told to follow:
 3. From each verse hit call `topics_for_passage` to climb into the graph; from a topic call `node_passages` and `describe_node` to reach siblings and parents; then `read_verses` on the best passages.
 4. Read before citing: a passage counts as evidence only after `read_verses`.
 
-Budget: at most 14 tool calls and 6 model turns of reasoning between them, a 120-verse ledger cap, and a soft cap of 60,000 input tokens summed over the loop. Guards live in our `Session`, not in Strands, so they do not depend on SDK internals: a call with the same tool and normalised arguments returns `{"error": "already called; use the earlier result"}`; past the budget every tool returns `{"error": "budget exhausted; write the answer now"}`; a hard stop raises after 3 calls past the budget.
+Budget: at most 14 tool calls and 6 model turns of reasoning between them, a 120-verse ledger cap, and a soft cap of 60,000 input tokens summed over the loop. The token count is the usage the model reports per turn when it is available, else the characters of the messages sent divided by 4 (a Manager choice). Guards live in our `Session`, not in Strands, so they do not depend on SDK internals: a call with the same tool and normalised arguments returns `{"error": "already called; use the earlier result"}`; past the budget every tool returns `{"error": "budget exhausted; write the answer now"}`; a hard stop raises after 3 calls past the budget.
 
 Enough evidence: the model stops when each pivot has at least one read verse that addresses it, or when two consecutive tool calls add no new verse or node. The prompt asks it to list, before answering, which pivots are covered.
 
-Final answer, built by the model and then checked by code: written in the question's language; sections "Respuesta", "Evidencia" (each point with its references and a label `texto directo`, `inferido de varios textos` or `dato del grafo`), "Lo que no se encontró", and a premise correction when needed. Code post-check (reusing `_cites`): every `BOOK C:V` in the text must be in the ledger; a cited reference not read is listed in the notes as "cited without being read" and the console shows it. The printed trace lists tool calls in order with arguments and result sizes.
+Final answer, built by the model and then checked by code: written in the question's language; sections (labels proposed, owner to confirm) "Respuesta", "Evidencia" (each point with its references and a label `texto directo`, `inferido de varios textos` or `dato del grafo`; these confidence labels are also proposed, owner to confirm), "Lo que no se encontró", and a premise correction when needed. Code post-check (reusing `_cites`): every `BOOK C:V` in the text must be in the ledger; a cited reference not read is listed in the notes as "cited without being read" and the console shows it. The printed trace lists tool calls in order with arguments and result sizes.
 
 ## 5. Strands integration
 
-Dependency: `strands-agents` 1.71.0. Its `strands.models.openai.OpenAIModel(client_args=..., **model_config)` was seen in a throwaway environment; a real DeepSeek call was not made. Not verified: whether `OpenAIModel` needs the `openai` package through an extra (`strands-agents[openai]`), whether the model id in `disambiguate.MODEL` (`deepseek-flash`) supports function calling, and whether Strands offers a max-iterations setting in 1.71.0. The core install pulls about 53 packages, including `boto3` (its default Bedrock model), `mcp` and `opentelemetry`. Recommendation: an optional dependency group `agent` like the existing `retrieval` group, imported only inside `bible_ontology/navigator_strands.py`, so the base install and the normal imports stay light (constitution: "Optional heavy dependency groups must remain isolated from normal package imports").
+Dependency: `strands-agents` 1.71.0. Its `strands.models.openai.OpenAIModel(client_args=..., **model_config)` was seen in a throwaway environment; a real DeepSeek call was not made. Not verified: whether `OpenAIModel` needs the `openai` package through an extra (`strands-agents[openai]`), whether the model id in `disambiguate.MODEL` (`deepseek-flash`), which `NAVIGATOR_MODEL` may or may not equal, supports function calling, and whether Strands offers a max-iterations setting in 1.71.0. The core install pulls about 53 packages, including `boto3` (its default Bedrock model), `mcp` and `opentelemetry`. Recommendation: an optional dependency group `agent` like the existing `retrieval` group, imported only inside `bible_ontology/navigator_strands.py`, so the base install and the normal imports stay light (constitution: "Optional heavy dependency groups must remain isolated from normal package imports").
 
-Model construction: `OpenAIModel(client_args={"api_key": load_key(), "base_url": "https://api.deepseek.com"}, model_id=MODEL, params={"temperature": 0.2})`. The key goes only into `client_args`; it is never put in the trace, an exception message or `repr`. Provider exceptions are re-raised with the type only, as `grag_agent.answer` does.
+Model construction: `OpenAIModel(client_args={"api_key": load_key(), "base_url": "https://api.deepseek.com"}, model_id=NAVIGATOR_MODEL, params={"temperature": 0.2})`. The key goes only into `client_args`; it is never put in the trace, an exception message or `repr`. Provider exceptions are re-raised with the type only, as `grag_agent.answer` does.
 
 Tools: plain functions in `bible_ontology/navigator_tools.py`, built by a factory `make_tools(session)` that closes over the store, Bible, retriever and session; the Strands module wraps each with `@tool`. The tool layer imports no Strands, so its tests run without the `agent` group.
 
 Offline testing: the tool layer is tested directly with invented fixtures. The loop is tested with a scripted fake model that returns a fixed sequence of tool calls and a final text; whether it subclasses `strands.models.Model` or the loop is behind our own `Navigator` protocol depends on how stable that base class is, which was not verified.
 
-Trace: one JSON line per tool call (tool, arguments, result size, hit count, references returned), kept in memory and printed with `--trace`; written to a file only on `--trace-file`, with references but never verse text, never the key, never the prompt.
+Trace: one JSON line per tool call (tool, arguments and references returned, as the owner decided; the result size and hit count are the Manager's addition to the owner's "references and arguments only", for the owner to confirm), kept in memory and printed with `--trace`; written to a file only on `--trace-file`, with references but never verse text, never the key, never the prompt.
 
 Old pipeline: kept behind `ask --agent pipeline` during evaluation, so both can run on the 13 questions; the default switch follows decision 4. Reused as is: `GraphStore`, `build_index`, `Bible`, `load_bible`, `cite`, `parse_references`, `default_books`, `new_token`, `_cites`, `disambiguate.load_key`, `Retriever`, `ask.py` argument handling, the DeepSeek warning and progress bars.
 
@@ -94,7 +94,7 @@ Key: loaded by `disambiguate.load_key`, never printed, logged or cached; tests n
 
 ## 7. Evaluation plan
 
-Pass means the answer cites, after reading, the listed verses or states the listed fact; the verses below were all confirmed in the file.
+The must-reach list is a Manager choice, for the owner to change. Pass means the answer cites, after reading, the listed verses or states the listed fact; the verses below were all confirmed in the file.
 
 | # | Question | Must reach |
 | --- | --- | --- |
@@ -118,38 +118,7 @@ Offline tests with invented data only: a tiny Bible CSV (about 20 invented Spani
 
 ## 8. The ADR and the constitution sentences
 
-The text of `adr-038` is in `adr.md`; the owner's decisions are in section 10. The draft that preceded it read:
-
-### `adr-038`: A graph-navigating question-answering agent with Strands Agents
-
-- **Status**: Proposed (draft; the Accepted text is in `adr.md`)
-- **Proposed on**: 2026-12-24
-- **Approved by**: N/A
-- **Approved on**: N/A
-- **Rejected by**: N/A
-- **Rejected on**: N/A
-- **Rejection reason**: N/A
-- **Deprecated by**: N/A
-- **Deprecated on**: N/A
-- **Deprecation reason**: N/A
-- **Supersedes**: N/A
-- **Superseded By**: N/A
-- **Context**: The `adr-037` agent answered 2 of 13 owner validation questions well. Its fixed pipeline reads the verses the routing picks, not the ones the model needs: in the 144.000 question it found the right topic and still filled its 40 verse slots with GEN 8 and NUM 4. Numbers exist only as Spanish words in the local Bible file, and graph labels are English. The owner asked on 2026-12-24 for an agent that navigates the graph, pivoting on names, numbers and facts, built with Strands Agents and DeepSeek.
-- **Decision Drivers**:
-  - **Business goal**: answers that reach the passages the question is about, with citations of verses actually read and a plain list of what was not found
-  - **Technical constraint**: no Bible text stored by the repository or written to disk by the agent; only the question, graph facts and verse text go to DeepSeek; tests are offline with invented data
-  - **Quality attribute**: bounded steps and data per question; a traceable chain of tool calls
-- **Considered Options**:
-  1. A Strands agent loop over read-only graph and text tools, DeepSeek through the OpenAI-compatible model
-  2. Improve the fixed pipeline: add text search and reverse topics as extra stages, keep two LLM calls
-  3. A hand-written tool loop on `urllib` with no new dependency
-- **Decision**: Adopt option 1, as the owner decided on 2026-12-24. Tools are the eight in `docs/design/grag-navigator.md`; verse search is an in-memory scan with accent, bracket and number-word normalisation; Strands is an optional dependency group imported by one module; the old pipeline stays available as `--agent pipeline`.
-- **Consequences (Positive)**: number, phrase and verse pivots reach passages the vectors miss; the reverse topic lookup uses the graph's Nave and OpenBible claims; each answer has a trace.
-- **Consequences (Trade-offs)**: about 53 more packages in the optional group; several model turns per question, so more cost and latency than two calls; answer quality now depends on the model's tool use.
-- **Mitigation**: budgets and duplicate guards in our own session object; a citation post-check; the fixed pipeline kept for comparison; the tool layer tested without Strands.
-- **Rejected Options**: option 2 keeps the model unable to follow up on what it finds; option 3 rebuilds what Strands provides and was not chosen by the owner.
-- **Traceability**: `FR-027`; WI-035; extends `adr-037`
-- **External Docs**: Strands Agents SDK documentation (version 1.71.0)
+The Accepted text of `adr-038` is in `adr.md`; the owner's decisions are in section 10.
 
 Constitution sentences for the owner (pending call; `.sdd/constitution.md`, `config.yaml` and `docs/PRODUCT.md` are not edited by this work):
 
@@ -175,15 +144,15 @@ One PR per task, test first, at least two review rounds each.
 The owner decided these on 2026-12-24 in an interactive session. Decision 9 is still open.
 
 1. **Requirement**: extend `FR-027` with the new criteria `AC-FR027-02` to `AC-FR027-06`; no `FR-028`. `AC-FR027-01` stays intact.
-2. **Dependency placement**: Strands Agents in an optional dependency group named `agent`, not a base dependency, imported only by `bible_ontology/navigator_strands.py`.
+2. **Dependency placement**: Strands Agents in an optional dependency group named `agent`, not a base dependency, imported only by `bible_ontology/navigator_strands.py`. Gate: before the dependency is added, the owner decides whether the constitution sentence "New libraries, frameworks, model checkpoints, storage engines, or platform dependencies require a reviewed rationale and a constitution amendment when they alter these guarantees" applies; TASK-138 does not start until the owner answers.
 3. **CI**: the group `agent` is installed in one CI job, for the cheap scripted-model test.
 4. **Default agent**: the old pipeline stays the default of `ask` until the 13-question run (`validation/queries.txt`) passes at least 10; then the default switches and a later Work Item removes the old one. The navigator is `--agent navigator`.
 5. **Budget**: start with 14 tool calls, 120 verses and 60,000 input tokens per question; record the actual use per question in the run files.
 6. **DeepSeek model id**: a separate `NAVIGATOR_MODEL` constant. Function-calling support is unverified; TASK-138 first reads the DeepSeek API documentation, then makes one owner-approved test call with an invented harmless prompt and a dummy tool (no Bible or graph data).
 7. **Verse text search**: an in-memory scan with accent, editorial-bracket and number-to-Spanish-words normalisation; no FTS5 and no Bible text written to disk.
-8. **Trace**: references, arguments and result sizes only; no verse text on disk.
+8. **Trace**: references and arguments only; no verse text on disk. The result size and hit count per call are the Manager's addition, for the owner to confirm.
 9. **Open**: the Spanish section labels and confidence labels of the answer (`Respuesta`, `Evidencia`, `texto directo`, `inferido de varios textos`, `dato del grafo`, `Lo que no se encontró`) are proposed; the owner confirms them or picks another scheme. `adr-038` does not fix them.
-10. **Doctrinal neutrality**: for disputed doctrinal questions the agent presents what the texts say and names the readings the evidence supports, with no verdict and no named tradition.
+10. **Doctrinal neutrality**: for disputed doctrinal questions the agent presents what the texts say and gives no verdict (decided). That it also names the readings the evidence supports and names no tradition is proposed wording, owner to confirm.
 11. **Evaluation run**: the owner approves one real run of the 13 questions with their evidence to DeepSeek, in TASK-140; every later real run needs a new approval.
 
 Also decided: the agent's LLM is DeepSeek through `LLM_API_KEY`; the scope is the graph tools plus the verse-text tools; what goes to DeepSeek is the question, graph facts and verse text, now over several model turns.
