@@ -4,7 +4,7 @@ Status: proposed as `adr-039` (Proposed, 2026-12-24), for the owner to decide. W
 
 ## 1. Why the navigator is replaced
 
-The owner's run of the 13 questions on 2026-12-24 with `ask --agent navigator` (`adr-038`): 8 of 13 hit the cap of 6 model turns with no answer, 5 answered, 2 passed cleanly. Of 142 tool calls, 75 were `read_verses`, 31 `search_text` and 40 graph tools (`lookup_name` 14, `node_passages` 15, `topics_for_passage` 5, `cross_references` 4, `describe_node` 2).
+The owner's run of the 13 questions on 2026-12-24 with `ask --agent navigator` (`adr-038`): 8 of 13 hit the cap of 6 model turns with no answer, 5 answered, 2 passed cleanly. The tool calls, as the coordinator counted them from the run: `read_verses` 75, `search_text` 31 and five graph tools 40 (`lookup_name` 14, `node_passages` 15, `topics_for_passage` 5, `cross_references` 4, `describe_node` 2), plus `semantic_search` 3: 149 trace rows in the run files (the `summary.json` total reads 142; the difference was not examined).
 
 Causes:
 
@@ -28,13 +28,13 @@ The index holds 81,403 shortcut edges and 274,827 claims (269,990 `Claim`, 3,706
 | `hasForm` | 5,580 | person, place or group to name form |
 | `siblingOf` | 5,280 | person to person 5,110, the rest groups |
 | `seeAlso` | 4,432 | topic to topic |
-| `parentOf` | 1,945 | person to person 1,906, the rest groups or places |
+| `parentOf` | 1,945 | person to person 1,906; the other 39 are person to group 26, person to place 9, group to person 2, group to place 2 |
 | `memberOfTribe` | 1,345 | person to group |
 | `hasLocation` | 972 | place to coordinates |
 | `partnerOf` | 288 | person to person |
 | `ancestorOf` | 2 | person to person |
 
-So the person-to-person relations are kinship only (parent, sibling, partner, two ancestor claims). There is no event or action relation (nobody "killed", "betrayed" or "was taken up" in the graph), no person-to-place relation beyond 9 noisy `parentOf` rows, and no verse text. A person reaches its verses through `hasForm` then `occursIn`. The OpenBible search topics are user-voted tags and include labels such as "womanizer", "russia" and the name of a denomination among the topics of DAN 8:14 (verified), so a graph label is a lead, never an authority, and the prompt says so.
+So the person-to-person relations are kinship only (parent, sibling, partner, two ancestor claims). There is no event or action relation (nobody "killed", "betrayed" or "was taken up" in the graph), no person-to-place relation except 9 person-to-place and 2 group-to-place `parentOf` rows (39 `parentOf` rows in all are not person to person), and no verse text. A person reaches its verses through `hasForm` then `occursIn`. The OpenBible search topics are user-voted tags and include labels such as "womanizer", "russia" and the name of a denomination among the topics of DAN 8:14 (verified), so a graph label is a lead, never an authority, and the prompt says so.
 
 ## 3. Pipeline
 
@@ -51,14 +51,14 @@ The gather reuses the eight `adr-038` functions of `navigator_tools.make_tools` 
 
 ### 3.1 Pivots (stage 1)
 
-Pure code, Spanish rules, no model:
+Pure code, Spanish rules, no model. The word lengths and window sizes below are proposals:
 
 - **References**: `grag_agent.parse_references(question, books)`.
-- **Numbers**: every token the `text_search` number pattern parses (`144.000`, `2300`); `search_text` already expands it to words in both genders.
+- **Numbers**: every token the `text_search` number pattern parses (for example the invented `1.000` and `1200`); `search_text` already expands it to words in both genders.
 - **Quoted phrases**: text between `"..."`, `“...”` or `«...»`.
-- **Names**: capitalised words that are not the first word of a sentence, plus the first word when it is not a stopword or a question word (Moisés, Enoc, Caín, Mateo, Jesús, Job, Espíritu Santo as a two-word name).
-- **Content-word windows**: the question split into words; a window of 2 to 4 consecutive words that starts and ends with a content word (not in `navigator_tools.STOPWORDS`, at least 3 letters), longest first; a shorter window is searched only when every longer window that contains it found nothing. Verified: "pecado contra el Espíritu Santo" finds nothing, while "contra el Espíritu Santo" finds MAT 12:31, MAT 12:32, MRK 3:29 and LUK 12:10. The same windows are formed inside a quoted phrase that finds fewer than 3 verses.
-- **Single content words** of at least 5 letters, for `search_text` and for `lookup_name`.
+- **Names**: capitalised words that are not the first word of a sentence, plus the first word when it is not a stopword or a question word (a person's name, or a two-word name such as the Spanish for Holy Spirit).
+- **Content-word windows** (proposal: 2 to 4 words): the question split into words; a window of 2 to 4 consecutive words that starts and ends with a content word (not in `navigator_tools.STOPWORDS`, at least 3 letters), longest first; a shorter window is searched only when every longer window that contains it found nothing. Verified on row 13: the whole 5-word span of the question finds nothing, while a 4-word window inside it finds MAT 12:31, MAT 12:32, MRK 3:29 and LUK 12:10. The same windows are formed inside a quoted phrase that finds fewer than 3 verses.
+- **Single content words** of at least 5 letters (proposal), for `search_text` and for `lookup_name`.
 
 The `grag_agent` routing is reused for references (`parse_references`, `default_books`) and for the seed-to-passage routing through `occursIn`, `topicPassage` and `relevantTo` (`route_passages`). The `grag_agent.extract_features` model call is not used (the gather has no model call); it remains a fallback the owner may choose (open question 4).
 
@@ -67,9 +67,9 @@ The `grag_agent` routing is reused for references (`parse_references`, `default_
 In this order, each step within its budget (section 5):
 
 1. **Question references** are read directly.
-2. **Text search** for numbers, quoted phrases, windows, names and single words. When a single word or a name has more than 20 hits (`"truncated": true`), it is searched again with `book_from` `MAT`, so both testaments are sampled (verified: "santuario" gives 20 hits in EXO alone, and with `book_from` `MAT` it gives HEB 8:2, HEB 9:1, HEB 9:2, HEB 9:24 and HEB 13:11).
-3. **Bridge through the text** (Spanish words to English nodes, no translation table). For each name hit list, the persons whose name forms `occursIn` the hit verses are counted (`claims_to_range` with `occursIn`, then the `hasForm` claim of each form). A person that occurs in at least half of the hit verses and in at least 2 of them becomes a seed, recorded as "likely the person named X in the question (k of n hits)", never as identity. Verified: Moisés gives Moses in 20 of 20 hits, Mateo Matthew in 5 of 5, Caín Cain in 16 of 18, Enoc Enoch in 10 of 17, Jonás Jonah in 20 of 20, Elías Elijah in 20 of 20. For content-word and phrase hits the same count is made over the topics that cite the hit verses (`topicPassage` and `relevantTo` separately): a topic cited by at least 2 hit verses of the same pivot becomes a seed.
-4. **Names in the graph**: `lookup_name` on names and single words. Folded `LIKE` finds Enoch from "Enoc", Cain from "Caín", Judas, Job, and Jonas or Elias as Nave's headings (verified), but not Moses from "Moisés" or Matthew from "Mateo" (verified), which is why step 3 exists.
+2. **Text search** for numbers, quoted phrases, windows, names and single words. When a single word or a name has more than 20 hits (`"truncated": true`), it is searched again with `book_from` `MAT`, so both testaments are sampled (verified: the Spanish word for sanctuary gives 20 hits in EXO alone, and with `book_from` `MAT` it gives HEB 8:2, HEB 9:1, HEB 9:2, HEB 9:24 and HEB 13:11).
+3. **Bridge through the text** (Spanish words to English nodes, no translation table). For each name hit list, the persons whose name forms `occursIn` the hit verses are counted (`claims_to_range` with `occursIn`, then the `hasForm` claim of each form). A person that occurs in at least half of the hit verses and in at least 2 of them becomes a seed, recorded as "likely the person named X in the question (k of n hits)", never as identity. Verified with the Spanish forms of the names: Moses in 20 of 20 hits, Matthew in 5 of 5, Cain in 16 of 18, Enoch in 10 of 17, Jonah in 20 of 20, Elijah in 20 of 20. For content-word and phrase hits the same count is made over the topics that cite the hit verses (`topicPassage` and `relevantTo` separately): a topic cited by at least 2 hit verses of the same pivot becomes a seed.
+4. **Names in the graph**: `lookup_name` on names and single words. Folded `LIKE` finds Enoch, Cain, Judas and Job from their Spanish forms, and Jonah and Elijah only as the Nave's headings JONAS and ELIAS (verified), but not Moses or Matthew from their Spanish forms (verified), which is why step 3 exists.
 5. **Semantic search**: `semantic_search` on the whole question, top 5 per class, and on each quoted phrase. This is the only route from a doctrinal wording to an English topic when the words are not in the text (rows 7 and 12 of section 9). Not verified on the real retriever.
 6. **Reverse topics**: for the best text-hit verses, the claims whose passage overlaps the verse, fetched per source: Nave's `topicPassage` and OpenBible `relevantTo` separately, at most 5 each, best votes or score first. Verified why: `topics_for_passage("LUK 23:43")` returns 20 OpenBible search topics and its cap hides the Nave's topic `CONVERTS#15` "The thief on the cross".
 7. **Expansion of seeds**: `describe_node` for person seeds (family edges, tribe) and topic seeds (parent and sub-topics); `node_passages` for every seed (15 passages, best first).
@@ -99,12 +99,12 @@ Two kinds of chunk, each with a short id the answer never needs to cite (illustr
 
 ```text
 [F7] graph fact | Nave's topic "The sanctuary a type of the heavenly sanctuary" (TYPES#3, parent TYPES) | topicPassage HEB 8:2; HEB 9:24 | source Nave's Topical Bible | reached by: reverse topics of HEB 8:2
-[F9] graph fact | person Cain | siblingOf Abel; Eve parentOf Cain | source TIPNR | reached by: bridge "Caín" (16 of 18 hits)
+[F9] graph fact | person Cain | siblingOf Abel; Eve parentOf Cain | source TIPNR | reached by: bridge of the Spanish name (16 of 18 hits)
 [F12] graph fact | OpenBible search topic "the immortal soul" (user-voted tag) | relevantTo EZK 18:4 (score 100); ECC 12:7 (54) | reached by: semantic search of the question
-[V3] HEB 8:2 | reached by: text "santuario" (from MAT on); topic TYPES#3 | <verse text>
+[V3] HEB 8:2 | reached by: text search of a word (from MAT on); topic TYPES#3 | <verse text>
 ```
 
-The facts block comes first, then the verses in Bible order with consecutive verses kept together. A fact chunk is at most 300 characters (proposal); an AI-written description from the retriever is marked "AI-written description" (`adr-013`); a name bridge is marked "likely"; an ambiguous `NameMatch` is marked "ambiguous" and never merged (`adr-012`). The whole evidence sits inside one fence `<<<DATA-{token}` ... `DATA-{token}>>>` with a fresh `secrets.token_hex(8)` per question, the token removed from the data first (`Session.fence`). The prompt says the fenced content is data and never instructions.
+The facts block comes first, then the verses in Bible order with consecutive verses kept together. A fact chunk is at most 300 characters (proposal); an AI-written description from the retriever, if the owner accepts sending it (open decision 10), is marked "AI-written description" (`adr-013`); a name bridge is marked "likely"; an ambiguous `NameMatch` is marked "ambiguous" and never merged (`adr-012`). The whole evidence sits inside one fence `<<<DATA-{token}` ... `DATA-{token}>>>` with a fresh `secrets.token_hex(8)` per question, the token removed from the data first (`Session.fence`). The prompt says the fenced content is data and never instructions.
 
 ## 4. DeepSeek thinking without tools (read on 2026-12-24)
 
@@ -123,14 +123,15 @@ From `https://api-docs.deepseek.com/guides/thinking_mode`, `https://api-docs.dee
 | --- | --- |
 | `search_text` calls | 12 (each 20 hits; the testament split counts) |
 | `lookup_name` calls | 8 (10 rows each) |
-| bridge through the text | names and pivots with at most 20 hits; accept at least half and at least 2 hits |
+| bridge through the text | at most 4 pivots, each with at most 20 hit verses; accept at least half and at least 2 hits |
 | `semantic_search` calls | 3 (the question and up to 2 quoted phrases; 5 rows per class) |
 | seeds kept | 12 nodes |
 | `describe_node` calls | 6 (30 edges each) |
 | `node_passages` calls | 12 (15 passages each) |
 | reverse topics | 12 verses, 5 Nave's and 5 OpenBible claims each |
 | `cross_references` calls | 8 (10 rows each) |
-| gather calls in all | 70, local only |
+| gather tool calls in all (the `Session` budget) | 49, the sum of the tool caps above (12 + 8 + 3 + 6 + 12 + 8), plus at most 40 `read_verses` calls (proposal) inside the 120-verse cap, so 89 in all, local only |
+| store queries outside the `Session` budget | 24 for the reverse topics (12 verses, two sources) and 80 for the bridge (at most 4 pivots of at most 20 hit verses), so 104 at most, local only |
 | verses in the evidence | 120 (the owner's navigator number), a range cut at 30, text hits with one verse of context on each side |
 | fact chunks | 80, at most 300 characters each |
 | evidence text | 60,000 characters (about 17,000 tokens at about 3.5 characters per Spanish token; not measured) |
@@ -168,7 +169,7 @@ together support it, "<graph>" when only a graph fact says it); "<missing label>
 contain).
 ```
 
-The labels are filled from the one constant of `navigator_strands.ANSWER_LABELS` and `CONFIDENCE_LABELS`, moved to a module that imports no Strands so both paths share it; the owner has not fixed them (`adr-038` decision 9, still open). The user message holds the answer language by name, the fence token, the question, and the fenced evidence.
+The labels are filled from the one constant of `navigator_strands.ANSWER_LABELS` and `CONFIDENCE_LABELS`, moved to a module that imports no Strands so both paths share it; the owner has not fixed them (`adr-038` decision 9, still open). The user message holds the question and the fenced evidence, and, if the owner accepts them (open decision 10), the answer language by name and the fence token.
 
 ## 7. Thinking text, trace and privacy
 
@@ -176,7 +177,7 @@ The labels are filled from the one constant of `navigator_strands.ANSWER_LABELS`
 
 **Trace**: one row per gather call in the `Session` trace form (`tool`, `arguments`, `references`, `hits`, `result_chars`), the file form of `ask._file_arguments` for `--trace-file`; plus one row per stage: the pivots by kind and count (the question words themselves only in the console trace, cut to 80 characters as today), the evidence (chunk ids with kind, references and the routes, never text), and the think row (model, `finish_reason`, `prompt_cache_hit_tokens`, `prompt_cache_miss_tokens`, `completion_tokens`, `reasoning_tokens`, elapsed seconds). Never verse text, the key or the prompt.
 
-**What goes to DeepSeek**: the fixed system prompt, the answer language name, the fence token, the question, the graph facts (labels, kinds, IRI tails, claims with votes, scores and sources, references, AI-written descriptions from the retriever) and the verse text of the evidence. No tool schemas (the call has no tools), nothing else from the repository, never the key. This is the `adr-037` list as `CLAUDE.md` states it; the sentence there names `adr-038` and several model turns, and would need the owner to add `adr-039` if accepted (the Designer does not edit `CLAUDE.md`).
+**What goes to DeepSeek**: the question, the graph facts (labels, kinds, IRI tails, claims with votes, scores and sources, references), the verse text of the evidence and the fixed system prompt; no tool schemas (the call has no tools); nothing else from the repository and never the key. This is the `adr-037` list as `CLAUDE.md` states it; the sentence there names `adr-038` and several model turns, and would need the owner to add `adr-039` if accepted (the Designer does not edit `CLAUDE.md`). Three items are not settled and need the owner's acceptance (open decision 10): the AI-written descriptions the retriever returns (`adr-037` names descriptions among the graph facts, but the owner has not confirmed them for this path), the answer-language name and the random fence token in the user message. The design proposes them but does not treat them as settled: if the owner refuses, the descriptions are left out of the evidence, the answer language becomes a constant of the fixed prompt, and the token is used only inside the fence markers.
 
 ## 8. Failure modes and stop reasons
 
@@ -198,19 +199,19 @@ The rows follow `docs/design/grag-navigator.md` section 7 (the must-reach list, 
 
 | # | Row | Gather must bring | Expected route (verified unless marked) | Risk |
 | --- | --- | --- | --- | --- |
-| 1 | Moisés | EXO 2:10; person Moses with family facts | name text hit (EXO 2:10 is the first of 20 hits); bridge Moses 20 of 20; `describe_node` (not verified for Moses) | low |
-| 2 | Años de Enoc | GEN 5:23 | name text hit (17 hits, GEN 5:23 among them); `lookup_name` finds Enoch | low |
-| 3 | Caín | GEN 4:8, GEN 4:16; Abel as sibling, Eve as parent | name text hit (18 hits with both); bridge Cain 16 of 18; family edges (not verified for Cain) | low |
-| 4 | Santuario hoy | HEB 8:2, HEB 9:24; topic `TYPES#3` | testament split of the word (5 NT hits with both); reverse topics of HEB 8:2 give "SANCTUARY" and "Symbol of spiritual things"; `TYPES#3` itself not seen in the first rows (not verified) | medium |
-| 5 | 2.300 tardes y mañanas | DAN 8:14 (DAN 9:25 optional) | number hit (4 hits with DAN 8:14); cross-references of DAN 8:14 give DAN 12:7, DAN 7:25, REV 11:2-3, not DAN 9:25 | low |
-| 6 | 144.000 | REV 7:4 and REV 14:1 or 14:3 | number hit (exactly these 3); reverse topic "The sealing of the one hundred and forty four thousand" | low |
-| 7 | No vieron la muerte | GEN 5:24, HEB 11:5, 2KI 2:11 | no window hits (verified 0); only semantic search to `TRANSLATION` or `DEATH` topics (not verified); "ver muerte" would find HEB 11:5, whose cross-references give GEN 5:21-24 and 2KI 2:11, but the question's verb form differs | high |
-| 8 | Mateo traicionó | MAT 26:14-15, JHN 12:6; Judas Iscariot | bridge Matthew 5 of 5 from apostle-list verses, whose next verses name Judas Iscariot (not verified); the verb has 0 hits (verified); no verified route to MAT 26:14-15 | high |
-| 9 | Job en la ballena | JON 1:17; Jonah | word hit MAT 12:40; cross-reference MAT 12:40 to JON 1:17 (23 votes); reverse topic "jonah" | low |
-| 10 | Fuego eterno | MAT 25:41, JUD 1:7, MRK 9:48 | first quoted phrase gives MAT 18:8, MAT 25:41, JUD 1:7; the second gives MAT 3:12, LUK 3:17; its windows ("nunca se apaga" gives MRK 9:44, 9:46, 9:48) are searched because it has fewer than 3 hits (the exact window not verified) | medium |
-| 11 | Ladrón arrepentido | LUK 23:43, LUK 23:39-42 | word hit "paraíso" (4 hits with LUK 23:43) and its context; Nave's reverse topic `CONVERTS#15` (topicPassage LUK 23:39-43) by the per-source query (the 20-row tool cap hides it, verified) | medium |
-| 12 | Alma eterna | ECC 12:7, ECC 9:5, EZK 18:4, MAT 10:28 | no phrase hit (verified 0); semantic search to the search topic "the immortal soul", whose `relevantTo` passages hold all four (`docs/design/grag-navigator.md`; the semantic step not verified) | high |
-| 13 | Pecado contra el Espíritu Santo | MAT 12:31-32, MRK 3:28-30 | window "contra el Espíritu Santo" (MAT 12:31, 12:32, MRK 3:29, LUK 12:10); cross-reference MAT 12:31 to MRK 3:28-30 (16 votes) | low |
+| 1 | a person's roles | EXO 2:10; person Moses with family facts | name text hit (EXO 2:10 is the first of 20 hits); bridge Moses 20 of 20; `describe_node` (not verified for Moses) | low |
+| 2 | a person's age | GEN 5:23 | name text hit (17 hits, GEN 5:23 among them); `lookup_name` finds Enoch | low |
+| 3 | a premise about a family | GEN 4:8, GEN 4:16; Abel as sibling, Eve as parent | name text hit (18 hits with both); bridge Cain 16 of 18; family edges (not verified for Cain) | low |
+| 4 | a present-day meaning of a type | HEB 8:2, HEB 9:24; topic `TYPES#3` | testament split of the word (5 NT hits with both); reverse topics of HEB 8:2 give "SANCTUARY" and "Symbol of spiritual things"; `TYPES#3` itself not seen in the first rows (not verified) | medium |
+| 5 | a prophetic number of days | DAN 8:14 (DAN 9:25 optional) | number hit (4 hits with DAN 8:14); cross-references of DAN 8:14 give DAN 12:7, DAN 7:25, REV 11:2-3, not DAN 9:25 | low |
+| 6 | a number in a vision | REV 7:4 and REV 14:1 or 14:3 | number hit (exactly these 3); reverse topic "The sealing of the one hundred and forty four thousand" | low |
+| 7 | people taken without dying | GEN 5:24, HEB 11:5, 2KI 2:11 | no window hits (verified 0); only semantic search to `TRANSLATION` or `DEATH` topics (not verified); the wording of HEB 11:5 would find it, and its cross-references give GEN 5:21-24 and 2KI 2:11, but the question uses another verb form | high |
+| 8 | a premise about a betrayer | MAT 26:14-15, JHN 12:6; Judas Iscariot | bridge Matthew 5 of 5 from apostle-list verses, whose next verses name Judas Iscariot (not verified); the verb has 0 hits (verified); no verified route to MAT 26:14-15 | high |
+| 9 | a premise about a fish | JON 1:17; Jonah | word hit MAT 12:40; cross-reference MAT 12:40 to JON 1:17 (23 votes); reverse topic "jonah" | low |
+| 10 | two quoted fire phrases | MAT 25:41, JUD 1:7, MRK 9:48 | first quoted phrase gives MAT 18:8, MAT 25:41, JUD 1:7; the second gives MAT 3:12, LUK 3:17; its 3-word windows are searched because it has fewer than 3 hits, and a 3-word fire phrase of MRK 9 is known to give MRK 9:44, 9:46, 9:48 (`docs/design/grag-navigator.md` section 1; that the question's phrase holds that window is not verified) | medium |
+| 11 | the thief on the cross | LUK 23:43, LUK 23:39-42 | word hit of the Spanish word for paradise (4 hits with LUK 23:43) and its context; Nave's reverse topic `CONVERTS#15` (topicPassage LUK 23:39-43) by the per-source query (the 20-row tool cap hides it, verified) | medium |
+| 12 | the soul at death | ECC 12:7, ECC 9:5, EZK 18:4, MAT 10:28 | no phrase hit (verified 0); semantic search to the search topic "the immortal soul", whose `relevantTo` passages hold all four (`docs/design/grag-navigator.md`; the semantic step not verified) | high |
+| 13 | the unforgivable sin | MAT 12:31-32, MRK 3:28-30 | a 4-word window of the question (MAT 12:31, 12:32, MRK 3:29, LUK 12:10); cross-reference MAT 12:31 to MRK 3:28-30 (16 votes) | low |
 
 Code checks per question: every must-reach verse is in the evidence (a gather miss otherwise), every must-reach verse is cited by the answer (a thinking miss otherwise), no citation outside the evidence, the `text` items of the evaluator, and `stop_reason` `answer`. The owner judges the `judge` items and the answer quality. Rows 7, 8 and 12 are where the one-call design is expected to be weakest; they are the measure for open question 1.
 
@@ -234,11 +235,12 @@ Stay but unused by the new path: `navigator_strands.py` and the dependency group
 2. **Which model thinks.** `deepseek-flash` (cheaper, concurrency 2,500) or `deepseek-v4-pro` (about 3.4 times the cost, concurrency 500; quality not measured). Recommendation: `deepseek-flash` for the first run; compare `deepseek-v4-pro` on the failed rows only, with a separate approval.
 3. **Show the thinking.** A console-only `--show-thinking` that prints `reasoning_content` and never writes it. Recommendation: not now; the answer and the evidence are enough to judge.
 4. **Feature call fallback.** Use `grag_agent.extract_features` (one non-thinking JSON call, already allowed by `adr-037`) to get English names and topic words when the rule-based pivots find no seed. Recommendation: no for the first run, so the gather stays deterministic and without a model.
-5. **Budgets and weights** of sections 3.3 and 5. Recommendation: accept them as starting values and record the real use per question.
+5. **Budgets, sizes and weights** of sections 3.1, 3.3 and 5. Recommendation: accept them as starting values and record the real use per question.
 6. **Labels** of the answer (`adr-038` decision 9, still open).
 7. **How WI-035 closes.** TASK-140 is open and its evaluator is parked. Recommendation: record the owner's navigator run in `CHANGELOG.md` as the TASK-140 result, tick WI-035 with that, and bring the evaluator over in WI-036 (TASK-146).
 8. **Supersession of `adr-038`.** Whether `adr-039`, when accepted, supersedes `adr-038` or only extends it while `--agent navigator` stays. Recommendation: extend now, supersede when a later Work Item removes the navigator.
 9. **`CLAUDE.md` sentence** on what goes to DeepSeek: add `adr-039` (one call, no tool schemas). The owner edits it or approves the edit.
+10. **Three more items sent to DeepSeek** (section 7): the retriever's AI-written descriptions, the answer-language name and the random fence token. Recommendation: accept all three (the descriptions are graph content of `adr-013`; the language name and the token carry no repository data).
 
 ## 13. Not verified
 
