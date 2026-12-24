@@ -361,8 +361,18 @@ def main(
     parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY), help="the folder of the ontology Turtle files")
     parser.add_argument("--index", default=str(DEFAULT_DB), help="the SQLite graph index (written here)")
     parser.add_argument("--bible", default=str(DEFAULT_BIBLE), help="the local Bible CSV file (never committed)")
-    parser.add_argument("--top", type=_positive, default=3, help="rows per class of the entry-point search")
-    parser.add_argument("--depth", type=_positive, default=2, help="the traversal depth of the shortcut triples")
+    parser.add_argument(
+        "--top",
+        type=_positive,
+        default=3,
+        help="rows per class of the entry-point search (the pipeline only; not used by --agent thinking)",
+    )
+    parser.add_argument(
+        "--depth",
+        type=_positive,
+        default=2,
+        help="the traversal depth of the shortcut triples (the pipeline only; not used by --agent thinking)",
+    )
     parser.add_argument("--gpu", action="store_true", help="encode the questions on CUDA (default: CPU)")
     parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="the folder of the model files")
     parser.add_argument("--show-evidence", action="store_true", help="print the evidence sent to DeepSeek")
@@ -389,6 +399,9 @@ def main(
         if reconfigure is not None:
             reconfigure(errors="replace")
     thinking = args.agent == "thinking"
+    if thinking and not re.fullmatch(r"[A-Za-z]{2,3}", args.language):
+        print("ask: --language must be an ISO 639 code of 2 or 3 letters", file=sys.stderr)
+        return 2
     if (
         args.agent in ("navigator", "thinking") and args.trace_file
     ):  # checked first: a wrong path must not cost a build or a key
@@ -532,6 +545,10 @@ def main(
             except (disambiguate.RunError, OSError, ValueError, KeyError) as error:
                 # a provider or network failure: only the type is shown, the message may echo request data
                 print(f"ask: the question failed ({type(error).__name__}); ask it again", file=sys.stderr)
+            except Exception as error:
+                if not thinking:
+                    raise
+                print(f"ask: the agent failed ({type(error).__name__}); ask it again", file=sys.stderr)
     finally:
         store.close()
 

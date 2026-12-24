@@ -253,9 +253,8 @@ def test_the_thinking_path_imports_no_strands(tmp_path):
         "import sys, io, os, pathlib, pytest\n"
         "sys.path.insert(0, 'tests')\n"
         "import test_ask_thinking as t\nimport test_ask\nfrom bible_ontology import ask\n"
-        "make = test_ask.world._get_wrapped_function()\n"
         "with pytest.MonkeyPatch.context() as mp:\n"
-        "    world = make(pathlib.Path(sys.argv[1]), mp)\n"
+        "    world = test_ask.build_world(pathlib.Path(sys.argv[1]))\n"
         "    mp.setenv('LLM_API_KEY', t.KEY)\n"
         "    out = io.StringIO()\n"
         "    code = ask.main(test_ask.args(world, '--agent', 'thinking'), retriever=test_ask.FakeRetriever(),\n"
@@ -298,3 +297,35 @@ def test_the_default_transport_is_the_module_function_looked_up_at_call_time(key
             args(keyed, "--agent", "thinking"), retriever=FakeRetriever(), input_fn=Typed(QUESTION), out=out
         )
     assert code == 0 and GOOD in out.getvalue() and len(fake.requests) == 1
+
+
+def test_the_citation_check_uses_the_book_names_of_the_bible_file(keyed):
+    # "Alfa 2:5" is a reference only through the book names of the CSV; the default table would not see it
+    _, out, _, _ = console(keyed, [QUESTION], transport=Transport(reply("Dice GEN 1:1 y Alfa 2:5.")))
+    assert "Note: cited outside the evidence: GEN 2:5" in out
+
+
+@pytest.mark.parametrize("code", ["", "e", "espanol", "e5", "es-419", "x y"])
+def test_a_language_code_that_is_not_2_or_3_letters_is_refused_for_the_thinking_path(keyed, code):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stderr(err):
+        status = ask.main(args(keyed, "--agent", "thinking", "--language", code), out=out, transport=Transport())
+    assert status == 2 and "--language" in err.getvalue() and err.getvalue().count("\n") == 1
+    assert "Traceback" not in err.getvalue() and out.getvalue() == ""
+    assert not (keyed / "index.sqlite").exists()
+
+
+def test_an_unexpected_failure_in_the_gather_is_reported_by_type_and_the_loop_continues(keyed, monkeypatch):
+    real = ask.thinking_gather.gather
+    calls = []
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError(f"secret {KEY} {VERSE}")
+        return real(*a, **k)
+
+    monkeypatch.setattr(ask.thinking_gather, "gather", flaky)
+    code, out, err, transport = console(keyed, ["uno Abraham", "dos Abraham"], transport=Transport(reply()))
+    assert code == 0 and "ask: the agent failed (RuntimeError); ask it again" in err
+    assert KEY not in err and VERSE not in err and GOOD in out and len(transport.requests) == 1
