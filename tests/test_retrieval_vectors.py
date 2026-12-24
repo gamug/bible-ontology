@@ -297,10 +297,6 @@ class CliTests(unittest.TestCase):
             self.assertEqual(rv.main(["--probe", "--rows", tmp, "--out", tmp], encoder=FakeEncoder()), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TokenizersPinTest(unittest.TestCase):
     def test_tokenizers_stays_below_one(self):
         """tokenizers 1.0 removed Tokenizer.enable_truncation and enable_padding that OnnxEncoder calls."""
@@ -315,3 +311,7 @@ class TokenizersPinTest(unittest.TestCase):
         specifier = Requirement(specs[0]).specifier
         self.assertFalse(specifier.contains("1.0.0"))
         self.assertTrue(specifier.contains("0.23.3"))
+
+
+if __name__ == "__main__":
+    unittest.main()
