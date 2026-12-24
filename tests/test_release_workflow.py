@@ -73,6 +73,12 @@ def test_the_filled_manifest_is_attached_with_the_builtin_token():
     assert step["env"] == {"GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}
 
 
+def test_the_job_has_a_timeout_and_the_attached_file_is_the_one_promote_writes():
+    assert FLOW["jobs"]["publish"]["timeout-minutes"] <= 360
+    out = re.search(r'--out "([^"]+)"', STEPS[index("--promote")]["run"]).group(1)
+    assert out in STEPS[index("gh release upload")]["run"]
+
+
 def test_every_action_is_pinned_by_a_full_sha():
     uses = [step["uses"] for step in STEPS if "uses" in step]
     assert uses
