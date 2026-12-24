@@ -19,6 +19,7 @@ from strands.models import Model
 from strands.models.openai import OpenAIModel
 from strands.tools.executors import SequentialToolExecutor
 
+from bible_ontology.answer_labels import ANSWER_LABELS, CONFIDENCE_LABELS
 from bible_ontology.navigator_tools import BUDGET, MAX_CALLS, MAX_VERSES, BudgetError, Session, make_tools
 
 NAVIGATOR_MODEL = "deepseek-flash"  # not disambiguate.MODEL: the two may diverge
@@ -28,14 +29,6 @@ TEMPERATURE = 0.2
 # sent back (HTTP 400 otherwise) and the temperature has no effect, so the loop asks for the non-thinking mode.
 EXTRA_BODY = {"thinking": {"type": "disabled"}}
 MAX_TURNS = 6  # model turns per question (a Manager choice, adr-038); the tool, verse and token caps are in Session
-
-# Proposed labels, the owner has not fixed them (design decision 9): change them here and nowhere else.
-ANSWER_LABELS = {"answer": "Respuesta", "evidence": "Evidencia", "missing": "Lo que no se encontró"}
-CONFIDENCE_LABELS = {
-    "direct": "texto directo",
-    "inferred": "inferido de varios textos",
-    "graph": "dato del grafo",
-}
 
 STOP_MESSAGES = {
     "turns": "The loop was stopped: the limit of model turns was reached before a final answer.",

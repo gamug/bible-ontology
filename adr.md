@@ -1180,10 +1180,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-039`: Gather the evidence in code, then let DeepSeek think over it in one call without tools
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-24
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-24
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
