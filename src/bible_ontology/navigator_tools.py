@@ -28,6 +28,9 @@ _STOPWORD_TEXT = (
     "son fue lo le les mi tu me te no ni si como mas pero sin sobre entre este esta ese esa hay ser the and for with"
 )
 MAX_RESULT_CHARS = 4000
+MAX_CALLS = 14  # tool calls per question
+MAX_VERSES = 120  # verses read per question
+MAX_INPUT_TOKENS = 60_000  # soft cap on the input tokens summed over the loop
 PASSAGE_SCAN = 2000  # passages looked at for the outgoing side; a saturated scan sets truncated
 FETCH = 50  # the most claims the store returns in one query
 MAX_DUPLICATES = 10  # duplicate calls answered per question; the next one raises BudgetError
@@ -117,9 +120,9 @@ class Session:
         bible: Bible,
         retriever,
         *,
-        max_calls: int = 14,
-        max_verses: int = 120,
-        max_input_tokens: int = 60_000,
+        max_calls: int = MAX_CALLS,
+        max_verses: int = MAX_VERSES,
+        max_input_tokens: int = MAX_INPUT_TOKENS,
     ) -> None:
         self.store = store
         self.bible = bible
