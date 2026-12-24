@@ -1,7 +1,7 @@
 """A console chat over the retrieval dataset (FR-026): type a question, read the nearest rows and names.
 
 The dataset holds descriptions, topic headings and term labels, no Bible text and no verses. The question is
-encoded on the CPU by default (`--gpu` for CUDA); nothing is written and no network is used once the model is cached.
+encoded on the CPU by default (`--gpu` for CUDA); nothing is written. The model files are checked, and downloaded when missing, as `retrieval_vectors` does.
 """
 
 import argparse
@@ -68,6 +68,10 @@ def main(argv=None, encoder=None, input_fn=input, out=None, make_encoder=None) -
     parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="the folder of the model files")
     args = parser.parse_args(argv)
     out = out if out is not None else sys.stdout
+    for stream in (sys.stdout, sys.stderr):  # a Windows console may not hold Hebrew or Greek labels
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="replace")
     make_encoder = make_encoder or (lambda model_dir, cpu: OnnxEncoder(model_dir, cpu=cpu))
     try:
         retriever = Retriever(args.retrieval, encoder)  # the dataset loads first: a missing one fails fast
@@ -95,12 +99,12 @@ def main(argv=None, encoder=None, input_fn=input, out=None, make_encoder=None) -
             return 0
         try:
             _answer(retriever, question, args.top, out)
+        except KeyboardInterrupt:
+            print(file=out)
+            return 0
         except (SearchError, VectorError) as error:
             print(f"chat: {error}", file=sys.stderr)
 
 
 if __name__ == "__main__":
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        reconfigure(errors="replace")
     sys.exit(main())

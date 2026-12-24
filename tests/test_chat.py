@@ -132,6 +132,18 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(errors.getvalue().count("chat: the model failed"), 2)
 
+    def test_ctrl_c_during_an_answer_leaves_quietly(self):
+        def interrupted(texts):
+            raise KeyboardInterrupt
+
+        code = chat.main(
+            ["--retrieval", str(self.folder)],
+            input_fn=lambda prompt: "who is Moses",
+            out=io.StringIO(),
+            make_encoder=lambda model_dir, cpu: interrupted,
+        )
+        self.assertEqual(code, 0)
+
     def test_ends_on_empty_line_and_on_end_of_input(self):
         self.assertEqual(self._run([""])[0], 0)
         self.assertEqual(self._run(["hello"])[0], 0)
