@@ -353,3 +353,13 @@ Implement FR-024: estimate the size of the ontology and triples dataset from the
 Implement FR-025: build the selectively vectorised retrieval dataset (dense vectors for AI-written descriptions, topics and ontology terms; full-text and passage-bound indexes for names and canon structure; no vectors for claims or sources) beside the ontology and triples dataset, and record it in the release manifest; WI-025 uploads it. The design is `adr-035` (Accepted by gamug on 2026-12-23): the model `multilingual-e5-base` int8 (the Xenova ONNX file) with 768 dimensions run by ONNX Runtime on the GPU, Parquet vectors, one SQLite index file, the private repository `gamug/bible-ontology-retrieval`. WI-032 starts when the constitution amendment that removes the "vector store" and "SQLite build and index-builder" exclusions (`config.yaml` and the hash-guarded `docs/PRODUCT.md`) is merged; the upload needs the owner's explicit approval.
 
 **Exit criteria:** AC-FR025-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
+
+### WI-033 — Console chat over the retrieval dataset
+
+**Parent:** FR-026  
+**Depends on:** WI-032  
+**Acceptance criteria:** AC-FR026-01
+
+Implement FR-026: a console chat (`python -m bible_ontology.chat`) that reads the local retrieval dataset built by WI-032 (the Parquet files, `ranges.json` and `index.sqlite` in `.cache/retrieval`), turns each typed question into a vector with the same pinned model `multilingual-e5-base` int8 (the `query: ` prefix the model card prescribes for questions, the `passage: ` prefix already used for the rows) and prints, per vectorised class, the closest rows by cosine similarity, plus the names the full-text index matches. It needs no new dependency (the optional group `retrieval` already holds `onnxruntime`, `tokenizers`, `numpy` and `pyarrow`), runs the encoder on the CPU unless asked for the GPU, writes nothing and uploads nothing. The retrieval dataset holds no Bible text and no verse links, so the chat shows the descriptions, topic headings and term labels, not verses.
+
+**Exit criteria:** AC-FR026-01 holds, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.

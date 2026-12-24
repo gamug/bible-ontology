@@ -206,6 +206,14 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
 - **Acceptance criteria:** AC-FR025-01
 
+### FR-026 — Console chat over the retrieval dataset
+
+- **EARS pattern:** Ubiquitous
+- **Statement:** The repository shall provide a console chat that answers a question typed by the maintainer with the closest rows of the retrieval dataset of FR-025 (the AI-written descriptions, the topics and the ontology terms by vector similarity, and the names by the full-text index), reading only the local files of that dataset and storing or showing no Bible text.
+- **Priority:** Could Have
+- **Traceability:** UC-004 in `docs/PRODUCT.md`
+- **Acceptance criteria:** AC-FR026-01
+
 ## Acceptance criteria
 
 Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
@@ -532,6 +540,16 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
+- **AC-FR026-01:**
+
+  ```gherkin
+  SCENARIO: Console chat over the retrieval dataset
+    GIVEN the repository state this requirement applies to
+    WHEN the Work Item WI-033 is complete
+    THEN the repository shall provide a console chat that answers a question typed by the maintainer with the closest rows of the retrieval dataset of FR-025 (the AI-written descriptions, the topics and the ontology terms by vector similarity, and the names by the full-text index), reading only the local files of that dataset and storing or showing no Bible text.
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -559,6 +577,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-023 contains WI-029 and WI-030.
 - FR-024 contains WI-031.
 - FR-025 contains WI-032.
+- FR-026 contains WI-033.
 - WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
 - Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
 - Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).
