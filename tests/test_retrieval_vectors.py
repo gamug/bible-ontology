@@ -313,5 +313,22 @@ class TokenizersPinTest(unittest.TestCase):
         self.assertTrue(specifier.contains("0.23.3"))
 
 
+class CudaRuntimePinTest(unittest.TestCase):
+    def test_the_group_pins_the_cuda_12_build_and_ships_its_libraries(self):
+        """onnxruntime-gpu 1.24+ needs CUDA 13 (driver 580+); the owner's driver supports CUDA 12.8."""
+        import tomllib
+
+        from packaging.requirements import Requirement
+
+        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+        group = {
+            Requirement(item).name: Requirement(item) for item in tomllib.loads(text)["dependency-groups"]["retrieval"]
+        }
+        self.assertFalse(group["onnxruntime-gpu"].specifier.contains("1.24.0"))
+        self.assertTrue(group["onnxruntime-gpu"].specifier.contains("1.22.0"))
+        for name in ("nvidia-cuda-runtime-cu12", "nvidia-cublas-cu12", "nvidia-cudnn-cu12", "nvidia-cufft-cu12"):
+            self.assertIn(name, group)
+
+
 if __name__ == "__main__":
     unittest.main()
