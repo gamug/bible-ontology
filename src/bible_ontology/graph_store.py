@@ -11,6 +11,7 @@ import hashlib
 import json
 import sqlite3
 import sys
+import unicodedata
 from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
@@ -105,12 +106,36 @@ class NameMatch:
 
 
 @dataclass(frozen=True)
+class LabelMatch:
+    iri: str
+    label: str
+    kind: str  # the segment after /id/ in the IRI (person, place, group, topic, searchtopic, other), else "other"
+
+
+@dataclass(frozen=True)
 class Source:
     iri: str
     name: str
     licence: str
     attribution: str
     url: str | None
+
+
+def fold(text: str) -> str:
+    """The text in lower case without accents, so "Moisés" and "moises" compare equal."""
+    plain = unicodedata.normalize("NFKD", text.casefold())
+    return unicodedata.normalize("NFC", "".join(c for c in plain if not unicodedata.combining(c)))
+
+
+def _like(text: str) -> str:
+    """The text with the LIKE wildcards and the escape character made literal (ESCAPE '\\')."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _kind_of(iri: str) -> str:
+    _, found, rest = iri.partition("/id/")
+    kind = rest.partition("/")[0] if found and "/" in rest else ""
+    return kind or "other"
 
 
 def read_chainable(ontology: Path) -> frozenset[str]:
@@ -385,6 +410,7 @@ class GraphStore:
                 raise GraphStoreError(
                     f"{db}: the graph index is not finished; run `uv run python -m bible_ontology.graph_store`"
                 )
+            self._db.create_function("fold", 1, fold, deterministic=True)
             self._chainable = frozenset(json.loads(stamp[0])["chainable"])
         except sqlite3.Error as error:
             self._db.close()
@@ -485,6 +511,64 @@ class GraphStore:
             "GROUP BY iri ORDER BY min(from_ordinal), min(to_ordinal), iri LIMIT ?"
         )
         return [r[0] for r in self._db.execute(query, (to_ordinal, from_ordinal, limit))]
+
+    def find_labels(self, text: str, kinds: Iterable[str] | None = None, limit: int = 10) -> list[LabelMatch]:
+        """The nodes whose label holds the text, ignoring case and accents: exact, then prefix, then contains, then
+        the shorter label first. `kinds` (when not empty) keeps the nodes of those kinds; `limit` is clamped to 1..50.
+        The text is untrusted: it is bound as a parameter and its LIKE wildcards are made literal."""
+        needle = fold(text).strip()
+        if not needle:
+            return []
+        limit = max(1, min(50, int(limit)))
+        wanted = sorted({k for k in (kinds or ()) if k})
+        query = "SELECT iri, text FROM label WHERE fold(text) LIKE ? ESCAPE '\\'"
+        params: list = [f"%{_like(needle)}%"]
+        if wanted:
+            query += " AND (" + " OR ".join("iri LIKE ? ESCAPE '\\'" for _ in wanted) + ")"
+            params += [f"%/id/{_like(kind)}/%" for kind in wanted]
+        best: dict[str, tuple] = {}
+        for iri, label in self._db.execute(query, params):
+            folded = fold(label).strip()
+            rank = 0 if folded == needle else 1 if folded.startswith(needle) else 2
+            key = (rank, len(label), label, iri)
+            if iri not in best or key < best[iri]:
+                best[iri] = key
+        ordered = sorted(best.values())[:limit]
+        return [LabelMatch(iri, label, _kind_of(iri)) for _, _, label, iri in ordered]
+
+    def claims_to_range(
+        self, from_ordinal: int, to_ordinal: int, predicates: Iterable[str] | None = None, limit: int = 20
+    ) -> list[Claim]:
+        """The claims backed by a passage that overlaps [from_ordinal, to_ordinal] (the reverse of claims_from): the
+        best score, then votes, first and a claim without a score last, then by IRI; `limit` is clamped to 1..50."""
+        if from_ordinal > to_ordinal:
+            return []
+        limit = max(1, min(50, int(limit)))
+        props = sorted(set(predicates or ()))
+        query = (
+            "SELECT c.iri FROM claim c WHERE c.iri IN (SELECT claim FROM backed WHERE passage IN "
+            "(SELECT iri FROM passage WHERE from_ordinal <= ? AND to_ordinal >= ?))"
+        )
+        params: list = [to_ordinal, from_ordinal]
+        if props:
+            query += f" AND c.predicate IN ({','.join('?' * len(props))})"
+            params += props
+        query += (
+            " GROUP BY c.iri ORDER BY max(c.score) IS NULL, max(c.score) DESC, max(c.votes) IS NULL, "
+            "max(c.votes) DESC, c.iri LIMIT ?"
+        )
+        order = [row[0] for row in self._db.execute(query, (*params, limit))]
+        if not order:
+            return []
+        found = {
+            claim.iri: claim
+            for claim in self._claims(
+                f"SELECT DISTINCT {self._CLAIM_COLUMNS} FROM claim WHERE iri IN ({','.join('?' * len(order))}) "
+                "ORDER BY iri",
+                tuple(order),
+            )
+        }
+        return [found[iri] for iri in order if iri in found]
 
     def source(self, iri: str) -> Source | None:
         row = self._db.execute(
