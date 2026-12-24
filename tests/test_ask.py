@@ -77,10 +77,8 @@ class Typed:
         return self.lines.pop(0)
 
 
-@pytest.fixture
-def world(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)  # a `.env` in the repository must not leak into a test
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
+def build_world(tmp_path):
+    """The invented shards, ontology and CSV in the folder; a plain helper so a subprocess can use it too."""
     shard = tmp_path / "build" / "alpha" / "family-0001.ttl"
     shard.parent.mkdir(parents=True)
     shard.write_text(FAMILY, encoding="utf-8", newline="\n")
@@ -91,6 +89,13 @@ def world(tmp_path, monkeypatch):
     (tmp_path / "ontology" / "edges.ttl").write_text(ONTOLOGY, encoding="utf-8")
     (tmp_path / "bible.csv").write_text(CSV, encoding="utf-8")
     return tmp_path
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # a `.env` in the repository must not leak into a test
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    return build_world(tmp_path)
 
 
 def args(world, *extra):

@@ -8,10 +8,12 @@ import argparse
 import json
 import re
 import sys
+import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from types import SimpleNamespace
 
-from bible_ontology import disambiguate
+from bible_ontology import disambiguate, thinking_answer, thinking_gather  # no Strands on this path (adr-039)
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import USFM, BibleTextError, load_bible
@@ -34,6 +36,10 @@ AGENT_HINT = "the navigator needs the optional group agent: run `uv sync --group
 NAVIGATOR_WARNING = (
     "Warning: with --agent navigator the question, the graph facts and the verse text the agent reads are sent to "
     "DeepSeek over several model turns (adr-038). Do not type anything private."
+)
+THINKING_WARNING = (
+    "Warning: with --agent thinking the question, the graph facts and the verse text found for it are sent to "
+    "DeepSeek in one call per question, with no second call (adr-039). Do not type anything private."
 )
 LANGUAGES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German", "it": "Italian"}
 
@@ -205,6 +211,129 @@ def _print_navigator(result, bible_books, out, trace: bool) -> None:
             )
 
 
+def _show_transport(transport, out):
+    """Print the exact messages of the one thinking call before they are sent."""
+
+    def shown(request: dict, key: str) -> dict:
+        print("\nEvidence sent to DeepSeek:", file=out)
+        for message in request["messages"]:
+            print(f"--- {message['role']}\n{message['content']}", file=out)
+        print("--- end of the evidence", file=out)
+        return transport(request, key)
+
+    return shown
+
+
+PIVOT_KINDS = ("references", "numbers", "quotes", "names", "windows", "words")
+
+
+def _pivot_row(pivots, *, for_file: bool) -> dict:
+    """The pivots by kind and count; the question words themselves only for the console, cut like the tool arguments."""
+    counts = {kind: len(getattr(pivots, kind)) for kind in PIVOT_KINDS}
+    row = {"tool": "pivots", "counts": counts}
+    references = [span_ref(first, last) for first, last in pivots.references]
+    if references:
+        row["references"] = references
+    if not for_file:
+        row["words"] = {
+            kind: [_scalar(word) for word in getattr(pivots, kind)] for kind in PIVOT_KINDS[1:] if getattr(pivots, kind)
+        }
+    return row
+
+
+def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict]:
+    """The stage rows after the gather rows: pivots, evidence (ids, kinds, references, routes) and think; no text."""
+    rows = [_pivot_row(pivots, for_file=for_file)]
+    evidence = outcome.evidence
+    rows.append(
+        {
+            "tool": "evidence",
+            "facts": evidence.fact_count,
+            "verses": evidence.verse_count,
+            "chunks": [dict(chunk) for chunk in evidence.trace],
+        }
+    )
+    usage = outcome.usage
+    if usage is not None:
+        rows.append(
+            {
+                "tool": "think",
+                "model": thinking_answer.THINKING_MODEL,
+                "finish_reason": outcome.finish_reason,
+                "cache_hit_tokens": usage.cache_hit_tokens,
+                "cache_miss_tokens": usage.cache_miss_tokens,
+                "completion_tokens": usage.completion_tokens,
+                "reasoning_tokens": usage.reasoning_tokens,
+                "reasoning_chars": outcome.reasoning_chars,
+                "elapsed_seconds": round(elapsed, 1),
+            }
+        )
+    return rows
+
+
+def _thinking_rows(gathered, pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict]:
+    return [
+        *_trace_lines(SimpleNamespace(trace=gathered.trace), for_file=for_file),
+        *_stage_rows(pivots, outcome, elapsed, for_file=for_file),
+    ]
+
+
+def _print_thinking_trace(rows: list[dict], out) -> None:
+    print("\nTrace:", file=out)
+    for number, row in enumerate(rows, 1):
+        tool = row["tool"]
+        if tool == "pivots":
+            counts = " ".join(f"{kind}={count}" for kind, count in row["counts"].items())
+            print(f"  {number}. pivots: {counts}", file=out)
+            for kind, words in row["words"].items():
+                print(f"       {kind}: {json.dumps(words, ensure_ascii=False)}", file=out)
+        elif tool == "evidence":
+            print(f"  {number}. evidence: {row['facts']} facts, {row['verses']} verses", file=out)
+            for chunk in row["chunks"]:
+                refs = ", ".join(chunk["references"])
+                print(f"       {chunk['id']} {chunk['kind']} {refs} routes={chunk['routes']}", file=out)
+        elif tool == "think":
+            fields = " ".join(f"{name}={value}" for name, value in row.items() if name != "tool")
+            print(f"  {number}. think: {fields}", file=out)
+        else:
+            arguments = json.dumps(row["arguments"], ensure_ascii=False)
+            print(
+                f"  {number}. {tool} {arguments} hits={row['hits']} references={len(row['references'])} "
+                f"result_chars={row['result_chars']}",
+                file=out,
+            )
+
+
+def _count(value) -> str:
+    return "?" if value is None else str(value)
+
+
+def _print_thinking(outcome, pivots, rows: list[dict], elapsed: float, out, trace: bool) -> None:
+    """The answer, then the notes: the stop reason, the evidence notes, the citations outside it, counts and tokens."""
+    if outcome.stop_reason == "empty":
+        tried = [f"{kind}={len(getattr(pivots, kind))}" for kind in PIVOT_KINDS if getattr(pivots, kind)]
+        print("\nNothing was found in the graph or the text; no request was sent.", file=out)
+        print("Pivots tried: " + (", ".join(tried) or "none"), file=out)
+    else:
+        print(f"\n{outcome.content}", file=out)
+        if outcome.stop_reason != "answer":
+            print(f"Note: stop reason: {outcome.stop_reason}", file=out)
+        for note in outcome.notes:
+            print(f"Note: {note}", file=out)
+        usage = outcome.usage
+        if usage is not None:
+            hit, miss = usage.cache_hit_tokens, usage.cache_miss_tokens
+            tokens = _count(None if hit is None or miss is None else hit + miss)
+            print(
+                f"Note: evidence: {outcome.evidence.fact_count} facts, {outcome.evidence.verse_count} verses; "
+                f"tokens: {tokens} input ({_count(hit)} cached), {_count(usage.completion_tokens)} output "
+                f"({_count(usage.reasoning_tokens)} reasoning); {elapsed:.1f} s",
+                file=out,
+            )
+    if trace:
+        _print_thinking_trace(rows, out)
+
+
 def _print(result, out) -> None:
     print(f"\n{result.text}", file=out)
     print("\nReferences:", file=out)
@@ -222,6 +351,7 @@ def main(
     out=None,
     make_encoder=None,
     model=None,
+    transport=None,
 ) -> int:
     parser = argparse.ArgumentParser(
         prog="bible_ontology.ask", description="Ask questions to the graph and the Bible text (FR-027)."
@@ -231,19 +361,36 @@ def main(
     parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY), help="the folder of the ontology Turtle files")
     parser.add_argument("--index", default=str(DEFAULT_DB), help="the SQLite graph index (written here)")
     parser.add_argument("--bible", default=str(DEFAULT_BIBLE), help="the local Bible CSV file (never committed)")
-    parser.add_argument("--top", type=_positive, default=3, help="rows per class of the entry-point search")
-    parser.add_argument("--depth", type=_positive, default=2, help="the traversal depth of the shortcut triples")
+    parser.add_argument(
+        "--top",
+        type=_positive,
+        default=3,
+        help="rows per class of the entry-point search (the pipeline only; not used by --agent thinking)",
+    )
+    parser.add_argument(
+        "--depth",
+        type=_positive,
+        default=2,
+        help="the traversal depth of the shortcut triples (the pipeline only; not used by --agent thinking)",
+    )
     parser.add_argument("--gpu", action="store_true", help="encode the questions on CUDA (default: CPU)")
     parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="the folder of the model files")
     parser.add_argument("--show-evidence", action="store_true", help="print the evidence sent to DeepSeek")
     parser.add_argument("--rebuild-index", action="store_true", help="delete the graph index and parse every shard")
     parser.add_argument(
-        "--agent", choices=("pipeline", "navigator"), default="pipeline",
-        help="pipeline: the fixed stages (default); navigator: the tool-using agent (needs `uv sync --group agent`)",
+        "--agent", choices=("pipeline", "navigator", "thinking"), default="pipeline",
+        help="pipeline: the fixed stages (default); navigator: the tool-using agent (needs `uv sync --group agent`); "
+        "thinking: gather the evidence, then one thinking call",
     )  # fmt: skip
-    parser.add_argument("--trace", action="store_true", help="navigator: print the tool calls after the answer")
-    parser.add_argument("--trace-file", help="navigator: write the tool calls as JSON lines (never verse text)")
-    parser.add_argument("--language", default="es", help="navigator: the ISO 639-1 code of the answer language")
+    parser.add_argument(
+        "--trace", action="store_true", help="navigator, thinking: print the tool calls after the answer"
+    )
+    parser.add_argument(
+        "--trace-file", help="navigator, thinking: write the tool calls as JSON lines (never verse text)"
+    )
+    parser.add_argument(
+        "--language", default="es", help="navigator, thinking: the ISO 639-1 code of the answer language"
+    )
     parser.add_argument("--no-progress", action="store_true", help="no progress bar while the index is built")
     args = parser.parse_args(argv)
     out = out if out is not None else sys.stdout
@@ -251,7 +398,13 @@ def main(
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(errors="replace")
-    if args.agent == "navigator" and args.trace_file:  # checked first: a wrong path must not cost a build or a key
+    thinking = args.agent == "thinking"
+    if thinking and not re.fullmatch(r"[A-Za-z]{2,3}", args.language):
+        print("ask: --language must be an ISO 639 code of 2 or 3 letters", file=sys.stderr)
+        return 2
+    if (
+        args.agent in ("navigator", "thinking") and args.trace_file
+    ):  # checked first: a wrong path must not cost a build or a key
         problem = check_trace_path(Path(args.trace_file))
         if problem:
             print(f"ask: --trace-file {args.trace_file}: {problem}", file=sys.stderr)
@@ -276,11 +429,11 @@ def main(
             return 2
     features_chat = answer_chat = chat
     key = None
-    if chat is None and not (navigator_module and model is not None):
+    if thinking or (chat is None and not (navigator_module and model is not None)):
         # the key is checked before the index is built or the Bible file is read
         try:
             key = disambiguate.load_key()
-            if not navigator_module:
+            if not navigator_module and not thinking:
                 features_chat, answer_chat = make_chats(key)
         except disambiguate.RunError:
             print(f"ask: {disambiguate.KEY_NAME} is not set in the environment or in .env", file=sys.stderr)
@@ -313,11 +466,16 @@ def main(
             except VectorError as error:
                 print(f"ask: {error}", file=sys.stderr)
                 return 1
+        send = transport or thinking_answer.urllib_transport  # looked up now: the tests replace it
         if args.show_evidence:
-            answer_chat = _show(answer_chat, out)
-        print(NAVIGATOR_WARNING if navigator_module else WARNING, file=out)
+            if thinking:
+                send = _show_transport(send, out)
+            else:
+                answer_chat = _show(answer_chat, out)
+        print(THINKING_WARNING if thinking else NAVIGATOR_WARNING if navigator_module else WARNING, file=out)
         navigator = None
         agent_errors = (navigator_module.NavigatorError,) if navigator_module else ()
+        books = default_books(bible)
         trace_path = Path(args.trace_file) if args.trace_file else None
         if navigator_module:
             navigator = navigator_module.Navigator(
@@ -326,8 +484,8 @@ def main(
                 key=key,
                 language=language_name(args.language),
             )
-            if trace_path:
-                trace_path.write_text("", encoding="utf-8")
+        if trace_path and (navigator_module or thinking):
+            trace_path.write_text("", encoding="utf-8")
         print(f"Graph index: {index}: {parsed} shards parsed; {len(bible)} verses loaded.", file=out)
         print("Type a question; an empty line or /quit leaves.", file=out)
         while True:
@@ -339,9 +497,32 @@ def main(
             if not question or question == "/quit":
                 return 0
             try:
+                if thinking:
+                    pivots = thinking_gather.question_pivots(question, books)
+                    started = time.monotonic()
+                    gathered = thinking_gather.gather(
+                        pivots, thinking_gather.gather_session(store, bible, retriever), retriever, question=question
+                    )
+                    outcome = thinking_answer.answer_question(
+                        question, language_name(args.language), gathered, send, key,
+                        citations_checker=lambda text, read: check_citations(text, read, books),
+                    )  # fmt: skip
+                    elapsed = time.monotonic() - started
+                    if outcome.stop_reason == "error":
+                        print(f"ask: the agent failed ({outcome.error_type}); ask it again", file=sys.stderr)
+                        continue
+                    _print_thinking(
+                        outcome, pivots, _thinking_rows(gathered, pivots, outcome, elapsed, for_file=False),
+                        elapsed, out, args.trace,
+                    )  # fmt: skip
+                    if trace_path:
+                        with trace_path.open("a", encoding="utf-8", newline="\n") as handle:
+                            for row in _thinking_rows(gathered, pivots, outcome, elapsed, for_file=True):
+                                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    continue
                 if navigator:
                     result = navigator.run(question)
-                    _print_navigator(result, default_books(bible), out, args.trace)
+                    _print_navigator(result, books, out, args.trace)
                     if trace_path:
                         with trace_path.open("a", encoding="utf-8", newline="\n") as handle:
                             for row in _trace_lines(result.session, for_file=True):
@@ -364,6 +545,10 @@ def main(
             except (disambiguate.RunError, OSError, ValueError, KeyError) as error:
                 # a provider or network failure: only the type is shown, the message may echo request data
                 print(f"ask: the question failed ({type(error).__name__}); ask it again", file=sys.stderr)
+            except Exception as error:
+                if not thinking:
+                    raise
+                print(f"ask: the agent failed ({type(error).__name__}); ask it again", file=sys.stderr)
     finally:
         store.close()
 
