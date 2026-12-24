@@ -28,6 +28,7 @@ THINKING_MAX_TOKENS = 32000
 THINKING_TIMEOUT = 300  # seconds; no retry on `length`
 MAX_FACTS = 80  # fact chunks
 MAX_FACT_CHARS = 300  # characters of one fact chunk
+MAX_LANGUAGE_CHARS = 40  # characters of the language name in the user message
 MAX_EVIDENCE_CHARS = 60_000  # characters of the chunks together (the two fence lines are outside)
 
 Transport = Callable[[dict, str], dict]  # (request, key) -> the decoded reply; the key is for the header only
@@ -57,6 +58,7 @@ class ThinkResult:
     finish_reason: str | None
     usage: Usage
     stop_reason: str  # answer, empty, truncated or filtered; the rest is decided by `answer_question`
+    note: str = ""  # why, when the finish reason was none of the known ones
 
 
 @dataclass(frozen=True)
@@ -238,10 +240,16 @@ when only a graph fact says it); "{ANSWER_LABELS["missing"]}" (what the evidence
 """
 
 
+def _language(language: str, token: str) -> str:
+    """One short line: control characters and newlines become spaces, the token goes, the length is capped."""
+    line = "".join(c if c.isprintable() else " " for c in _clean(str(language), token))
+    return " ".join(line.split())[:MAX_LANGUAGE_CHARS].strip()
+
+
 def build_messages(question: str, language: str, evidence: Evidence, token: str) -> list[dict[str, str]]:
     """The system prompt and the user message: language by name, fence token, question, then the fenced evidence."""
     user = (
-        f"Answer language: {_clean(language, token)}.\n"
+        f"Answer language: {_language(language, token)}.\n"
         f"Data fence token for this question: {token}.\n"
         f"Question: {_clean(question, token)}\n\n"
         f"Evidence:\n{evidence.text}"
@@ -286,12 +294,15 @@ def think(messages: list[dict[str, str]], transport: Transport, key: str) -> Thi
         reasoning_chars = len(thought) if isinstance(thought, str) else 0
         del thought  # the thinking text is dropped here and never kept
         finish = choice.get("finish_reason")
-        raw = reply.get("usage") or {}
+        raw = reply.get("usage")
+        raw = raw if isinstance(raw, dict) else {}
+        details = raw.get("completion_tokens_details")
+        details = details if isinstance(details, dict) else {}
         usage = Usage(
             _count(raw.get("prompt_cache_hit_tokens")),
             _count(raw.get("prompt_cache_miss_tokens")),
             _count(raw.get("completion_tokens")),
-            _count((raw.get("completion_tokens_details") or {}).get("reasoning_tokens")),
+            _count(details.get("reasoning_tokens")),
         )
         if not isinstance(content, str):
             raise TypeError
@@ -300,15 +311,20 @@ def think(messages: list[dict[str, str]], transport: Transport, key: str) -> Thi
     if failure is not None:
         raise ThinkingError(failure)
     content = content.replace(key, "***") if key else content
+    note = ""
     if finish == "length":
         stop = "truncated"
     elif finish == "content_filter":
         stop = "filtered"
+    elif finish is not None and finish != "stop":
+        stop = "truncated"
+        name = finish[:40] if isinstance(finish, str) else f"of type {type(finish).__name__}"
+        note = f"unexpected finish_reason {name}; the reply is not treated as an answer"
     elif not content.strip():
         stop = "empty"
     else:
         stop = "answer"
-    return ThinkResult(content, reasoning_chars, finish, usage, stop)
+    return ThinkResult(content, reasoning_chars, finish if isinstance(finish, str) else None, usage, stop, note)
 
 
 # ---- the answer ----------------------------------------------------------------------------------------------------
@@ -351,7 +367,9 @@ def answer_question(
             cited = {o for a, b in parse_references(out.content, _TABLE) for o in range(a, b + 1)}
             if not cited & set(evidence.verse_ordinals):
                 stop = "uncited"
-    if stop == "truncated":
+    if out.note:
+        notes.append(out.note)
+    if stop == "truncated" and not out.note:
         notes.append("the reply was cut at max_tokens (finish_reason length); it is not an answer")
     elif stop == "filtered":
         notes.append("the reply was stopped by the content filter")
