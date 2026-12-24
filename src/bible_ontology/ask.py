@@ -272,8 +272,10 @@ def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict
 
 
 def _thinking_rows(gathered, pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict]:
+    second = [{"tool": "round 2", **dict(gathered.round_two)}] if gathered.round_two else []
     return [
         *_trace_lines(SimpleNamespace(trace=gathered.trace), for_file=for_file),
+        *second,
         *_stage_rows(pivots, outcome, elapsed, for_file=for_file),
     ]
 
@@ -292,6 +294,9 @@ def _print_thinking_trace(rows: list[dict], out) -> None:
             for chunk in row["chunks"]:
                 refs = ", ".join(chunk["references"])
                 print(f"       {chunk['id']} {chunk['kind']} {refs} routes={chunk['routes']}", file=out)
+        elif tool == "round 2":
+            fields = " ".join(f"{name}={value}" for name, value in row.items() if name != "tool")
+            print(f"  {number}. round 2: {fields}", file=out)
         elif tool == "think":
             fields = " ".join(f"{name}={value}" for name, value in row.items() if name != "tool")
             print(f"  {number}. think: {fields}", file=out)

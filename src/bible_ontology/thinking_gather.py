@@ -167,8 +167,18 @@ GATHER_SEMANTIC_CALLS = 3  # semantic_search calls: the question and up to two q
 GATHER_DESCRIBE_CALLS = 6  # describe_node calls
 GATHER_PASSAGE_CALLS = 12  # node_passages calls
 GATHER_CROSS_CALLS = 8  # cross_references calls
-GATHER_MAX_VERSES = 120  # verses in the evidence
-GATHER_READ_BUDGET = GATHER_MAX_VERSES  # read_verses calls: one per run, at most one per chosen verse (local reads)
+GATHER_MAX_VERSES = 120  # verses chosen by round 1 (the owner's number)
+GATHER_ROUND2_VERSES = 60  # verse slots of round 2, on top of round 1 (design section 14.4)
+GATHER_TOTAL_VERSES = GATHER_MAX_VERSES + GATHER_ROUND2_VERSES  # verses in the evidence, the Session verse cap
+GATHER_READ_BUDGET = GATHER_TOTAL_VERSES  # read_verses calls: one per run, at most one per chosen verse (local reads)
+GATHER_ROUND2_SEMANTIC_CALLS = 3  # semantic_search calls of round 2, on zero-hit windows only
+GATHER_ROUND2_SEEDS = 10  # new seeds of round 2, each with one node_passages call
+GATHER_ROUND2_CROSS_CALLS = 8  # cross_references calls of round 2
+GATHER_ROUND2_PRECISE = 12  # precise hits used by round 2
+GATHER_PRECISE_MAX = 5  # distinct verses at most in a search_text call whose hits are precise
+GATHER_ENCLOSING_MAX = 10  # verses at most in a topic passage read whole around a precise hit
+GATHER_ENCLOSING_CLAIMS = 50  # claims looked at per precise hit and source
+GATHER_ENCLOSING_KEPT = 5  # enclosing passages kept per precise hit and source
 GATHER_MAX_CALLS = (
     GATHER_SEARCH_CALLS
     + GATHER_LOOKUP_CALLS
@@ -176,8 +186,11 @@ GATHER_MAX_CALLS = (
     + GATHER_DESCRIBE_CALLS
     + GATHER_PASSAGE_CALLS
     + GATHER_CROSS_CALLS
+    + GATHER_ROUND2_SEMANTIC_CALLS
+    + GATHER_ROUND2_SEEDS
+    + GATHER_ROUND2_CROSS_CALLS
     + GATHER_READ_BUDGET
-)  # 169, the Session budget: 49 for the search stages and 120 for the reads, which run last; the navigator keeps 14
+)  # 250, the Session budget: 49 for round 1, 21 for round 2 and 180 for the reads, which run last
 GATHER_MAX_FACTS = 80  # fact chunks
 GATHER_MAX_SEEDS = 12  # nodes kept as seeds
 GATHER_SEMANTIC_SEEDS = 5  # seeds taken from each class of a semantic result
@@ -204,13 +217,14 @@ ROUTE_WEIGHTS = {  # design section 3.3
     "name": 10,
     "word": 10,
 }
-CROSS_MAX = 20  # cross-reference weight is votes / 2, at most this
+CROSS_MAX = 20  # cross-reference weight is votes / 2 in round 1 and the votes in round 2, at most this
+ENCLOSING_WEIGHT = 20  # weight of a topic passage that encloses a precise hit (round 2)
 EXTRA_ROUTE = 5  # for each extra distinct route
 _TOPIC_PREDICATES = {"topicPassage": "Nave's topic", "relevantTo": "OpenBible search topic"}
 
 
-def gather_session(store: GraphStore, bible: Bible, retriever, *, max_verses: int = GATHER_MAX_VERSES) -> Session:
-    """A `Session` with the gather budget (169 tool calls, 120 verses); the navigator's constants are untouched."""
+def gather_session(store: GraphStore, bible: Bible, retriever, *, max_verses: int = GATHER_TOTAL_VERSES) -> Session:
+    """A `Session` with the gather budget (250 tool calls, 180 verses); the navigator's constants are untouched."""
     return Session(store, bible, retriever, max_calls=GATHER_MAX_CALLS, max_verses=max_verses)
 
 
@@ -223,6 +237,7 @@ class Verse:
     text: str = field(repr=False)
     routes: tuple[str, ...]  # the routes that reached it, empty for a context verse
     context: bool  # read only as the neighbour of a text hit
+    round_two: bool = False  # round 2 chose it; its routes start with "round 2"; dropped first over the character cap
 
 
 @dataclass(frozen=True)
@@ -248,6 +263,9 @@ class GatherResult:
     notes: tuple[str, ...]  # a budget that stopped, a missing retriever, a dropped route
     trace: tuple[dict, ...]  # the session trace rows (references only, no text)
     counts: tuple[tuple[str, int], ...]  # calls per tool, then `verses`, `facts`, `seeds`
+    round_two: tuple[
+        tuple[str, int], ...
+    ] = ()  # round 2 only: calls per tool, `new_seeds`, `precise_hits`, `verses_added`
 
 
 @dataclass
@@ -305,19 +323,26 @@ class _Gather:
         self.used: dict[str, int] = {}
         self.queries = 0
         self.hits: dict[str, list[int]] = {}  # pivot id -> first ordinals of its text hits, in order
+        self.zero_windows: list[str] = []  # windows searched without a hit, longest first
+        self.precise: list[tuple[str, int]] = []  # (pivot id, ordinal) of the hits of calls with 1 to 5 distinct verses
+        self.crossed: set[str] = set()  # references whose cross-references round 1 asked for
+        self.used2: dict[str, int] = {}  # calls of round 2 by tool
+        self.cands2: dict[tuple[int, int], _Cand] = {}
+        self.seeds2: dict[str, _Seed] = {}
 
     # -- bookkeeping
 
     def note(self, text: str) -> None:
         _add_once(self.notes, text)
 
-    def call(self, tool: str, cap_name: str, **arguments) -> dict | None:
+    def call(self, tool: str, cap_name: str, *, round_two: bool = False, **arguments) -> dict | None:
         """One tool call inside its own cap (read at call time); None when the cap is spent or the call failed."""
         cap = globals()[cap_name]
-        if self.used.get(tool, 0) >= cap:
-            self.note(f"{tool}: budget of {cap} calls reached")
+        used = self.used2 if round_two else self.used
+        if used.get(tool, 0) >= cap:
+            self.note(f"{'round 2 ' if round_two else ''}{tool}: budget of {cap} calls reached")
             return None
-        self.used[tool] = self.used.get(tool, 0) + 1
+        used[tool] = used.get(tool, 0) + 1
         result = self.tools[tool](**arguments)
         return None if "error" in result else result
 
@@ -392,6 +417,11 @@ class _Gather:
             if isinstance(span, tuple):
                 found.append(span[0])
         pivot = f"{kind}:{text}"
+        distinct = list(dict.fromkeys(found))
+        if 1 <= len(distinct) <= GATHER_PRECISE_MAX:
+            self.precise.extend((pivot, ordinal) for ordinal in distinct)
+        if kind == "window" and not found and not extra:
+            self.zero_windows.append(text)
         route = f"text search of {kind} {text}" + (" (from MAT on)" if extra else "")
         for ordinal in found:
             self.add((ordinal, ordinal), route, ROUTE_WEIGHTS[kind], {pivot}, True)
@@ -561,16 +591,20 @@ class _Gather:
             pivots = self.cands[span].pivots
             for predicate, source_name in _TOPIC_PREDICATES.items():
                 for claim in self.safe("claims_to_range", *span, [BO_NS + predicate], GATHER_REVERSE_CLAIMS):
-                    fact = self.fact(claim.subject)
-                    parents = self.safe("neighbours", claim.subject, [BO_NS + "parentTopic"])
-                    if parents and fact.parent is None:
-                        fact.parent = self.store.label(parents[0].object)
-                    self._source(fact, claim.source)
-                    if fact.source is None:
-                        fact.source = source_name
-                    detail = f"votes {claim.votes}" if claim.votes is not None else f"score {claim.score}"
-                    _add_once(fact.links, f"{predicate} {where} ({detail})", GATHER_FACT_LINKS)
+                    self._topic_fact(claim, predicate, source_name, where)
                     self.seed(claim.subject, f"reverse topics of {where}", set(pivots))
+
+    def _topic_fact(self, claim, predicate: str, source_name: str, where: str) -> _Fact:
+        fact = self.fact(claim.subject)
+        parents = self.safe("neighbours", claim.subject, [BO_NS + "parentTopic"])
+        if parents and fact.parent is None:
+            fact.parent = self.store.label(parents[0].object)
+        self._source(fact, claim.source)
+        if fact.source is None:
+            fact.source = source_name
+        detail = f"votes {claim.votes}" if claim.votes is not None else f"score {claim.score}"
+        _add_once(fact.links, f"{predicate} {where} ({detail})", GATHER_FACT_LINKS)
+        return fact
 
     def _source(self, fact: _Fact, iri: str | None) -> None:
         found = self.store.source(iri) if iri else None
@@ -618,6 +652,7 @@ class _Gather:
                 if self.used.get("cross_references", 0) >= GATHER_CROSS_CALLS:
                     return
                 continue
+            self.crossed.add(where)
             for row in result["references"]:
                 other = self.session.span(row["from"] if row["direction"] == "incoming" else row["to"])
                 if isinstance(other, tuple):
@@ -636,7 +671,7 @@ class _Gather:
 
     def select(self) -> tuple[dict[int, None], dict[int, bool]]:
         """The chosen ordinals in the order of the selection (a dict used as an ordered set), and the context ones."""
-        cap = self.session.max_verses
+        cap = min(GATHER_MAX_VERSES, self.session.max_verses)
         chosen: dict[int, None] = {}
         order = sorted(self.cands.items(), key=lambda item: (-item[1].score, item[0]))
         units = {span: self._ordinals(span) for span, _ in order}
@@ -696,7 +731,7 @@ class _Gather:
                 runs.append([ordinal])
         return [(run[0], run[-1]) for run in runs]
 
-    def read(self, chosen: dict[int, None], context: dict[int, bool]) -> tuple[Verse, ...]:
+    def read_texts(self, chosen: dict[int, None]) -> dict[int, str]:
         """Read the chosen runs, the run of the best-selected verse first; the evidence is still in Bible order."""
         rank = {ordinal: index for index, ordinal in enumerate(chosen)}
         runs = self.runs(sorted(chosen))  # runs join consecutive verses whatever the read order
@@ -712,17 +747,161 @@ class _Gather:
                 span = self.session.span(row["reference"])
                 if isinstance(span, tuple):
                     verses[span[0]] = row["text"]
-        routes = {o: [] for o in verses}
-        for span, cand in sorted(self.cands.items()):
-            for ordinal in self._ordinals(span):
+        return verses
+
+    @staticmethod
+    def _route_lists(cands: dict[tuple[int, int], _Cand], ordinals: list[int], units) -> dict[int, list[str]]:
+        routes: dict[int, list[str]] = {o: [] for o in ordinals}
+        for span, cand in sorted(cands.items()):
+            for ordinal in units(span):
                 if ordinal in routes:
                     routes[ordinal] += [
                         r for r in sorted(cand.routes, key=lambda r: (-cand.routes[r], r)) if r not in routes[ordinal]
                     ]
-        return tuple(
-            Verse(cite(o), o, verses[o], tuple(routes[o]), bool(context.get(o) and not routes[o]))
-            for o in sorted(verses)
-        )
+        return routes
+
+    def build(self, texts: dict[int, str], texts2: dict[int, str], context: dict[int, bool]) -> tuple[Verse, ...]:
+        """Round 1 and round 2 verses in one Bible-order list; a round 2 verse lists its round 2 routes first."""
+        ordinals = sorted(texts | texts2)
+        first = self._route_lists(self.cands, ordinals, self._ordinals)
+        second = self._route_lists(self.cands2, ordinals, self._ordinals)
+        out = []
+        for ordinal in ordinals:
+            if ordinal in texts2 and ordinal not in texts:
+                routes = tuple(second[ordinal] + [r for r in first[ordinal] if r not in second[ordinal]])
+                out.append(Verse(cite(ordinal), ordinal, texts2[ordinal], routes, False, True))
+            else:
+                routes = tuple(first[ordinal])
+                out.append(
+                    Verse(cite(ordinal), ordinal, texts[ordinal], routes, bool(context.get(ordinal) and not routes))
+                )
+        return tuple(out)
+
+    # -- round 2 (design section 14.3 and 14.4): once, from the round 1 results, after the selection is final
+
+    def add2(self, span: tuple[int, int], route: str, weight: int, pivot: str) -> None:
+        cand = self.cands2.setdefault(span, _Cand())
+        cand.routes[route] = max(cand.routes.get(route, 0), weight)
+        cand.pivots.add(pivot)
+
+    def round_two_semantic(self) -> None:
+        windows = self.zero_windows[:GATHER_ROUND2_SEMANTIC_CALLS]
+        if not windows:
+            return
+        if self.retriever is None:
+            self.note("round 2 semantic_search: no retriever, so no semantic search")
+            return
+        lists: list[tuple[str, list[dict]]] = []  # one list per window and class, the best row first
+        for window in windows:
+            result = self.call("semantic_search", "GATHER_ROUND2_SEMANTIC_CALLS", round_two=True, query=window, top=5)
+            if result is None:
+                break
+            lists += [(window, rows[:GATHER_SEMANTIC_SEEDS]) for rows in result.values()]
+        for rank in range(GATHER_SEMANTIC_SEEDS):  # round robin: the best row of every window and class first
+            for window, rows in lists:
+                if rank >= len(rows):
+                    continue
+                iri = rows[rank]["iri"]
+                if iri in self.seeds or iri in self.seeds2 or self.store.label(iri) is None:
+                    continue
+                if len(self.seeds2) >= GATHER_ROUND2_SEEDS:
+                    self.note(f"round 2 seeds: budget of {GATHER_ROUND2_SEEDS} reached")
+                    return
+                fact = self.fact(iri)
+                route = f"round 2 semantic search of the window {window[:40]}"
+                _add_once(fact.routes, route)
+                self.seeds2[iri] = _Seed([route], {f"seed:{iri}"})
+
+    def round_two_passages(self) -> None:
+        for iri in self.seeds2:
+            result = self.call("node_passages", "GATHER_ROUND2_SEEDS", round_two=True, iri=iri)
+            if result is None:
+                continue
+            fact = self.fact(iri)
+            for row in result["passages"]:
+                span = self.session.span(row["reference"])
+                if not isinstance(span, tuple):
+                    continue
+                self.add2(span, f"round 2 passage of {fact.label}", ROUTE_WEIGHTS["seed"], f"seed:{iri}")
+                _add_once(fact.links, f"{row['predicate']} {row['reference']}", GATHER_FACT_LINKS)
+                if fact.source is None:
+                    fact.source = row["source"]
+
+    def round_two_neighbours(self) -> int:
+        """Cross-references and enclosing topic passages of the precise hits; returns how many hits were used."""
+        hits = list(dict.fromkeys(ordinal for _, ordinal in self.precise))[:GATHER_ROUND2_PRECISE]
+        for ordinal in hits:
+            where, pivot = span_ref(ordinal, ordinal), f"precise:{ordinal}"
+            if where not in self.crossed:
+                result = self.call("cross_references", "GATHER_ROUND2_CROSS_CALLS", round_two=True, reference=where)
+                for row in (result or {}).get("references", []):
+                    other = self.session.span(row["from"] if row["direction"] == "incoming" else row["to"])
+                    if isinstance(other, tuple):
+                        route = f"round 2 cross-reference of {where} ({row['votes']} votes)"
+                        self.add2(other, route, min(CROSS_MAX, row["votes"]), pivot)
+            for predicate, source_name in _TOPIC_PREDICATES.items():
+                kept = 0
+                for claim in self.safe(
+                    "claims_to_range", ordinal, ordinal, [BO_NS + predicate], GATHER_ENCLOSING_CLAIMS
+                ):
+                    span = self.store.passage_range(claim.object) if claim.object else None
+                    if span is None or not span[0] <= ordinal <= span[1] or kept >= GATHER_ENCLOSING_KEPT:
+                        continue
+                    if len(self.bible.range(*span, limit=GATHER_ENCLOSING_MAX + 1)) > GATHER_ENCLOSING_MAX:
+                        continue
+                    kept += 1
+                    fact = self._topic_fact(claim, predicate, source_name, where)
+                    route = f"round 2 passage of {fact.label} that encloses {where}"
+                    _add_once(fact.routes, route)
+                    self.add2(span, route, ENCLOSING_WEIGHT, pivot)
+        return len(hits)
+
+    def select_two(self, chosen: dict[int, None], room: int) -> dict[int, None]:
+        """Round 2 slots: an equal share per round 2 pivot for its best verses, then by score, ties by Bible order."""
+        found: dict[int, None] = {}
+        merged: dict[tuple[int, int], _Cand] = {}
+        for span, cand in self.cands2.items():
+            routes = dict(cand.routes)  # promotion: the round 1 routes of the verses it reaches again count too
+            for other, earlier in self.cands.items():
+                if span[0] <= other[0] and other[1] <= span[1]:
+                    for route, weight in earlier.routes.items():
+                        routes[route] = max(routes.get(route, 0), weight)
+            merged[span] = _Cand(routes=routes, pivots=cand.pivots)
+        units = {span: [o for o in self._ordinals(span) if o not in chosen] for span in merged}
+        order = sorted((s for s in merged if units[s]), key=lambda s: (-merged[s].score, s))
+
+        def take(span: tuple[int, int]) -> int:
+            added = 0
+            for ordinal in units[span]:
+                if ordinal not in found and len(found) < room:
+                    found[ordinal] = None
+                    added += 1
+            return added
+
+        pivots = sorted({p for s in order for p in merged[s].pivots})
+        share = max(1, room // max(len(pivots), 1))
+        for pivot in pivots:
+            used = 0
+            for span in order:
+                if used >= share or len(found) >= room:
+                    break
+                if pivot in merged[span].pivots:
+                    used += take(span)
+        for span in order:
+            take(span)
+        if any(not set(units[s]) <= set(found) for s in order):
+            self.note(f"round 2 verses: cap of {room} verse slots reached")
+        return found
+
+    def round_two(self, chosen: dict[int, None]) -> tuple[dict[int, None], int, int]:
+        """Round 2; the verses it chooses, then the number of round 2 seeds and of precise hits used."""
+        room = min(GATHER_ROUND2_VERSES, self.session.max_verses - len(chosen))
+        if room <= 0:
+            return {}, 0, 0
+        self.round_two_semantic()
+        self.round_two_passages()
+        hits = self.round_two_neighbours()
+        return self.select_two(chosen, room), len(self.seeds2), hits
 
     def run(self) -> GatherResult:
         self.references()
@@ -734,17 +913,32 @@ class _Gather:
         self.expand()
         self.cross()
         chosen, context = self.select()
-        verses = self.read(chosen, context)
+        texts = self.read_texts(chosen)
+        reads_before = self.used.get("read_verses", 0)
+        chosen2, new_seeds, precise = self.round_two(chosen)
+        texts2 = self.read_texts(chosen2)
+        verses = self.build(texts, texts2, context)
         facts = tuple(
             Fact(iri, f.label, f.kind, f.parent, f.source, tuple(f.links), tuple(f.marks), tuple(f.routes))
             for iri, f in self.facts.items()
         )
-        counts = tuple(sorted(self.used.items())) + (
+        total = dict(self.used)
+        for tool, count in self.used2.items():
+            total[tool] = total.get(tool, 0) + count
+        counts = tuple(sorted(total.items())) + (
             ("verses", len(verses)),
             ("facts", len(facts)),
             ("seeds", len(self.seeds)),
         )
-        return GatherResult(verses, facts, tuple(self.notes), tuple(self.session.trace), counts)
+        second_calls = dict(self.used2)
+        if reads := self.used.get("read_verses", 0) - reads_before:
+            second_calls["read_verses"] = reads
+        round_two = tuple(sorted(second_calls.items())) + (
+            ("new_seeds", new_seeds),
+            ("precise_hits", precise),
+            ("verses_added", sum(v.round_two for v in verses)),
+        )
+        return GatherResult(verses, facts, tuple(self.notes), tuple(self.session.trace), counts, round_two)
 
 
 def gather(found: Pivots, session: Session, retriever, *, question: str = "") -> GatherResult:

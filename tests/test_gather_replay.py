@@ -49,6 +49,8 @@ def test_the_replay_reports_per_question_whether_each_must_reach_verse_is_in_the
     rows = {row["question_number"]: row for row in report(world)["questions"]}
     assert rows[1]["verses"] >= 1 and rows[1]["facts"] >= 0 and rows[1]["evidence_chars"] > 0
     assert [(i["item"], i["in_evidence"]) for i in rows[1]["items"]] == [("read GEN 1:1", True)]  # judge items skipped
+    assert all("in_round_one" in item for row in rows.values() for item in row["items"])  # the coverage after round 1
+    assert rows[1]["items"][0]["in_round_one"] is True and "round_two_verses" in rows[1]
     assert [i["in_evidence"] for i in rows[2]["items"]] == [True, False]  # any_read met by GEN 1:1; GEN 1:2 absent
     assert rows[3]["verses"] == 0 and rows[3]["items"][0]["in_evidence"] is False
     assert "Q01" in out and "Q03" in out and "GEN 1:2" in out  # the table names the missing verse

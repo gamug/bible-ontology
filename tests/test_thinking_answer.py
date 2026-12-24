@@ -35,8 +35,14 @@ def ordinal(ref: str) -> int:
     return CODES[book] * 1_000_000 + int(chapter) * 1000 + int(verse)
 
 
-def verse(ref: str, text: str = "texto", routes: tuple[str, ...] = ("text search",), context: bool = False) -> Verse:
-    return Verse(ref, ordinal(ref), text, routes, context)
+def verse(
+    ref: str,
+    text: str = "texto",
+    routes: tuple[str, ...] = ("text search",),
+    context: bool = False,
+    round_two: bool = False,
+) -> Verse:
+    return Verse(ref, ordinal(ref), text, routes, context, round_two)
 
 
 def fact(label: str = "Cain", **kw) -> Fact:
@@ -467,3 +473,42 @@ def test_first_dropped_context_verse_is_the_last_in_bible_order(monkeypatch):
     assert evidence.dropped_verses >= 1
     assert "PSA 1:11" not in evidence.verse_refs
     assert "PSA 1:3" in evidence.verse_refs
+
+
+# --- TASK-150: the evidence of round 2 and the character cap
+
+
+def test_over_the_character_cap_the_round_two_verses_go_before_any_round_one_item(monkeypatch):
+    monkeypatch.setattr(thinking_answer, "MAX_EVIDENCE_CHARS", 1500)
+    long = "palabra " * 20
+    one = [verse(f"GEN 1:{n}", long) for n in (1, 5, 9)] + [verse("GEN 1:3", long, routes=(), context=True)]
+    two = [verse(f"GEN 1:{n}", long, routes=("round 2 passage",), round_two=True) for n in (2, 6, 10, 11)]
+    facts = [fact(f"Fact {n}") for n in range(3)]
+    result = build_evidence(gathered(one + two, facts), TOKEN)
+    assert result.dropped_verses > 0 and result.dropped_facts == 0
+    kept = set(result.verse_refs)
+    assert {"GEN 1:1", "GEN 1:3", "GEN 1:5", "GEN 1:9"} <= kept  # every round 1 verse, the context one too
+    assert result.fact_count == 3
+    assert len(result.text) < 1500 + 200
+
+
+def test_when_round_two_is_gone_the_old_order_applies_to_round_one(monkeypatch):
+    monkeypatch.setattr(thinking_answer, "MAX_EVIDENCE_CHARS", 300)
+    long = "palabra " * 20
+    items = [verse("GEN 1:1", long, routes=("a", "b")), verse("GEN 1:3", long, routes=(), context=True)]
+    two = [verse("GEN 1:7", long, routes=("round 2 x",), round_two=True)]
+    result = build_evidence(gathered(items + two), TOKEN)
+    assert "GEN 1:7" not in result.verse_refs and "GEN 1:3" not in result.verse_refs  # round 2, then the context
+    assert result.verse_refs == ("GEN 1:1",)
+
+
+def test_round_one_and_round_two_verses_merge_into_one_bible_order_run():
+    one = [verse("GEN 1:2"), verse("GEN 1:4")]
+    two = [
+        verse("GEN 1:5", routes=("round 2 x",), round_two=True),
+        verse("GEN 1:3", routes=("round 2 y",), round_two=True),
+    ]
+    result = build_evidence(gathered(two + one), TOKEN)  # given in no order at all
+    assert result.verse_refs == ("GEN 1:2", "GEN 1:3", "GEN 1:4", "GEN 1:5")
+    assert "[V1] GEN 1:2-5 |" in result.text and "[V2]" not in result.text
+    assert "round 2 x" in result.text and "round 2 y" in result.text

@@ -149,6 +149,13 @@ def test_the_console_trace_has_the_gather_rows_and_the_stage_rows(keyed):
     assert "completion_tokens=13" in trace and "cache_hit_tokens=7" in trace and "cache_miss_tokens=11" in trace
 
 
+def test_the_trace_has_one_round_two_row_with_counts_and_no_text(keyed):
+    _, out, _, _ = console(keyed, [QUESTION], "--trace")
+    rows = [line for line in out.split("Trace:")[1].splitlines() if "round 2:" in line]
+    assert len(rows) == 1 and "new_seeds=" in rows[0] and "precise_hits=" in rows[0] and "verses_added=" in rows[0]
+    assert VERSE not in rows[0]
+
+
 def test_the_console_trace_cuts_question_words_to_80_characters(keyed):
     long_name = "Zorobabel " + "Abrahamico" * 10
     _, out, _, _ = console(keyed, [f"¿Qué dice Alfa 1:1 de {long_name}?"], "--trace")
