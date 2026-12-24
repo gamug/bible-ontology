@@ -1,7 +1,9 @@
 """TASK-138: the Strands loop of the graph-navigating agent, driven by a scripted model (no network, no key)."""
 
 import copy
+import inspect
 import json
+from pathlib import Path
 
 import pytest
 
@@ -193,7 +195,8 @@ def test_a_provider_exception_is_re_raised_with_the_type_only(make_session):
         navigator(model, make_session).run("q")
     assert str(caught.value) == "RuntimeError"
     assert KEY not in repr(caught.value)
-    assert caught.value.__cause__ is None and caught.value.__suppress_context__
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None  # the original exception, and its text, is not reachable
 
 
 def test_the_key_is_in_no_repr_or_trace(make_session):
@@ -295,3 +298,14 @@ def test_the_budget_sentence_comes_from_the_session_limits(make_session):
     model = ScriptedModel([text("x")])
     ns.Navigator(lambda: make_session(max_calls=5, max_verses=33), model=model, language="Spanish").run("q")
     assert "5 tool calls" in model.system_prompts[0] and "33 verses" in model.system_prompts[0]
+
+
+def test_the_budget_constants_are_the_session_defaults_and_the_prompt_states_them():
+    from bible_ontology import navigator_tools as nt
+
+    assert (nt.MAX_CALLS, nt.MAX_VERSES, nt.MAX_INPUT_TOKENS) == (14, 120, 60_000)
+    defaults = inspect.signature(Session.__init__).parameters
+    assert defaults["max_calls"].default == nt.MAX_CALLS and defaults["max_verses"].default == nt.MAX_VERSES
+    assert defaults["max_input_tokens"].default == nt.MAX_INPUT_TOKENS
+    assert f"{nt.MAX_CALLS} tool calls" in ns.SYSTEM_PROMPT and f"{nt.MAX_VERSES} verses" in ns.SYSTEM_PROMPT
+    assert "inspect.signature(Session" not in Path(ns.__file__).read_text("utf-8")

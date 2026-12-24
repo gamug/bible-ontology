@@ -19,7 +19,7 @@ from strands.models import Model
 from strands.models.openai import OpenAIModel
 from strands.tools.executors import SequentialToolExecutor
 
-from bible_ontology.navigator_tools import BUDGET, BudgetError, Session, make_tools
+from bible_ontology.navigator_tools import BUDGET, MAX_CALLS, MAX_VERSES, BudgetError, Session, make_tools
 
 NAVIGATOR_MODEL = "deepseek-flash"  # not disambiguate.MODEL: the two may diverge
 NAVIGATOR_URL = "https://api.deepseek.com"
@@ -87,8 +87,7 @@ start with a short correction of it.
     """
 
 
-_DEFAULTS = inspect.signature(Session.__init__).parameters
-SYSTEM_PROMPT = build_system_prompt(_DEFAULTS["max_calls"].default, _DEFAULTS["max_verses"].default)
+SYSTEM_PROMPT = build_system_prompt(MAX_CALLS, MAX_VERSES)
 
 
 class NavigatorError(Exception):
@@ -209,6 +208,7 @@ class Navigator:
     def run(self, question: str) -> NavigatorResult:
         session = self._factory()
         state = _Run(session, self.max_turns)
+        failed = ""
         try:
             model = self._model or build_model(self._key or "")
             agent = Agent(
@@ -223,5 +223,7 @@ class Navigator:
             state.sync_usage(agent)
             answer = "".join(str(block.get("text", "")) for block in result.message.get("content", []))
         except Exception as error:  # noqa: BLE001 - any provider or loop failure leaves as its type name only
-            raise NavigatorError(type(error).__name__) from None
+            failed = type(error).__name__
+        if failed:  # raised outside the except block, so no __context__ keeps the original exception and its text
+            raise NavigatorError(failed)
         return NavigatorResult(answer.strip(), session, state.reason, state.turns)
