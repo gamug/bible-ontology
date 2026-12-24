@@ -133,6 +133,10 @@ class PoolingTests(unittest.TestCase):
         clipped = rv.scale_int8(np.array([[5.0, -9.0, 2.0]]), lo, hi)
         self.assertEqual(clipped.tolist(), [[127, -127, 0]])
 
+    def test_int8_scaling_rounds_to_nearest(self):
+        q = rv.scale_int8(np.array([[(127 + 76.6) / 254]]), np.array([0.0]), np.array([1.0]))
+        self.assertEqual(q.tolist(), [[77]])
+
 
 @unittest.skipIf(np is None, "numpy is in the optional group; install it to run this test")
 class FloatCacheTests(unittest.TestCase):
@@ -240,6 +244,15 @@ class RunTests(unittest.TestCase):
         self.assertEqual(enc.seen, [])
         self.assertEqual((self.out / "Topic.parquet").read_bytes(), before)
         self.assertEqual([p.name for p in self.out.glob(".*.tmp")], [])
+
+    def test_changed_ranges_rewrite_the_other_classes_files(self):
+        rv.run(self.rows, self.out, FakeEncoder(), batch_size=2)
+        before = (self.out / "Topic.parquet").read_bytes()
+        make_rows(self.rows, {"TBox": 3})
+        path = self.rows / "TBox.jsonl"
+        path.write_text(path.read_text(encoding="utf-8").replace("text TBox", "other words"), encoding="utf-8")
+        rv.run(self.rows, self.out, FakeEncoder(), batch_size=2)
+        self.assertNotEqual((self.out / "Topic.parquet").read_bytes(), before)
 
     def test_stop_then_rerun_matches_uninterrupted_run(self):
         with self.assertRaises(KeyboardInterrupt):
