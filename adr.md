@@ -1146,3 +1146,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 gives no deep prose and no verse text; option 3 leaves the stages 2 to 4 of `adr-015-hybrid-grag-retrieval.md` unused; option 4 needs a network and an upload the owner has not approved.
 - **Traceability**: `FR-027`, `FR-026`, `FR-025`; WI-034, WI-033; extends `adr-015` (the design file), `adr-028` and `adr-030` for the data sent
 - **External Docs**: N/A
+
+### `adr-038`: A graph-navigating question-answering agent with Strands Agents
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-24
+- **Approved by**: gamug
+- **Approved on**: 2026-12-24
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The `adr-037` agent answered 2 of the 13 owner validation questions (`validation/queries.txt`) well. Its fixed pipeline reads the verses the routing picks, not the ones the model needs: in the 144.000 question it found the right topic and still filled its 40 verse slots with GEN 8 and NUM 4. Numbers exist only as Spanish words in the local Bible file, and graph labels are English. The owner asked on 2026-12-24 for an agent that navigates the graph, pivoting on names, numbers and facts, built with Strands Agents and DeepSeek. The evidence and the checked facts are in `docs/design/grag-navigator.md`.
+- **Decision Drivers**:
+  - **Business goal**: answers that reach the passages the question is about, with citations of verses actually read and a plain list of what was not found
+  - **Technical constraint**: no Bible text stored by the repository or written to disk by the agent; only the question, graph facts and verse text go to DeepSeek; tests are offline with invented data
+  - **Quality attribute**: bounded steps and data per question; a traceable chain of tool calls
+- **Considered Options**:
+  1. A Strands agent loop over read-only graph and text tools, DeepSeek through the OpenAI-compatible model
+  2. Improve the fixed pipeline: add text search and reverse topics as extra stages, keep two LLM calls
+  3. A hand-written tool loop on `urllib` with no new dependency
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-24 in an interactive session (approved by gamug). The agent is a Strands Agents loop whose tools are the eight in `docs/design/grag-navigator.md` (`lookup_name`, `describe_node`, `node_passages`, `topics_for_passage`, `cross_references`, `read_verses`, `search_text`, `semantic_search`), all read-only over the built graph index and the owner's local Bible file; the LLM is DeepSeek through `LLM_API_KEY` as in `adr-037`; the loop is wrapped by our own session object that enforces the budget and a duplicate-call guard. The owner's decisions: (1) the requirement is `FR-027`, extended with new acceptance criteria, and `AC-FR027-01` stays intact; (2) Strands Agents is an optional dependency group named `agent`, imported only by one module, not a base dependency; (3) one CI job installs the group `agent` for the scripted-model test; (4) the old pipeline stays the default of `ask` until the 13-question run passes at least 10, then the default switches and a later Work Item removes the old one, and the navigator is `--agent navigator`; (5) the budget starts at 14 tool calls, 120 verses and 60,000 input tokens per question, and the actual use per question is recorded in the run files; (6) the DeepSeek model id is a separate `NAVIGATOR_MODEL` constant, whose function-calling support is unverified, so the task that adds it first reads the DeepSeek API documentation and then makes one owner-approved test call with an invented harmless prompt and a dummy tool, with no Bible or graph data; (7) verse text search is an in-memory scan with accent, editorial-bracket and number-to-Spanish-words normalisation, with no FTS5 and no Bible text written to disk; (8) the trace holds references, arguments and result sizes only, never verse text, the key or the prompt; (9) for disputed doctrinal questions the agent presents what the texts say and names the readings the evidence supports, with no verdict and no named tradition; (10) the owner approves one real run of the 13 questions with their evidence to DeepSeek, in the evaluation task; every later real run needs a new approval. What goes to DeepSeek is the question, the graph facts and the verse text that `adr-037` lists, now over several model turns; nothing else, and never the key. The Spanish section labels and confidence labels of the answer are not fixed here; the owner has not decided them.
+- **Consequences (Positive)**: number, phrase and verse pivots reach passages the vectors miss; the reverse topic lookup uses the graph's Nave and OpenBible claims; each answer has a trace; the tool layer is testable without Strands.
+- **Consequences (Trade-offs)**: about 53 more packages in the optional group `agent` (including `boto3`, `mcp` and `opentelemetry`; the exact list is not verified); several model turns per question, so more cost and latency than two calls (not measured); answer quality depends on the model's tool use; the question, graph facts and verse text reach DeepSeek over several turns, the risk `adr-037` already accepted, now repeated per turn.
+- **Mitigation**: budgets and duplicate guards in our own session object, not in Strands; each tool result is fenced with a fresh random token and the prompt says fenced content is data; a citation post-check that flags a reference cited without being read; the fixed pipeline kept as the default until the evaluation passes; the tool layer imports no Strands and is tested directly; every test is offline with invented data and a scripted model; the console warns that the question, facts and verses go to DeepSeek.
+- **Rejected Options**: option 2 keeps the model unable to follow up on what it finds; option 3 rebuilds what Strands provides and the owner did not choose it.
+- **Traceability**: `FR-027`; WI-035; extends `adr-037`
+- **External Docs**: Strands Agents SDK documentation (version 1.71.0)

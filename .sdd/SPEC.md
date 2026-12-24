@@ -217,10 +217,10 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 ### FR-027 — Question-answering GRAG agent
 
 - **EARS pattern:** Event-Driven
-- **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`).
+- **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`). WHEN the maintainer asks the console agent to use the navigator, the agent shall instead answer by calling read-only tools over the built graph and the local Bible file in a bounded loop, cite only verses a tool returned, say what it did not find, and record a trace of its tool calls (`adr-038`).
 - **Priority:** Could Have
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
-- **Acceptance criteria:** AC-FR027-01
+- **Acceptance criteria:** AC-FR027-01, AC-FR027-02, AC-FR027-03, AC-FR027-04, AC-FR027-05, AC-FR027-06
 
 ## Acceptance criteria
 
@@ -570,6 +570,64 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
   ```
 
+- **AC-FR027-02:**
+
+  ```gherkin
+  SCENARIO: The navigator answers by calling tools
+    GIVEN a tiny invented graph index, a tiny invented CSV in the layout of `bible/rvg_2004.csv` and a scripted model that returns a fixed sequence of tool calls and a final text
+    WHEN a question is asked with `--agent navigator`
+    THEN the agent calls the tools in the scripted order, each tool returns JSON of at most 4,000 characters and a cut result says `"truncated": true`
+    AND `search_text` finds a number written in digits (`144.000`, `144000`, `2300`) through its Spanish words in the masculine and feminine forms, ignoring accents and editorial brackets
+    AND `topics_for_passage` returns the claims whose passage overlaps a given reference
+    AND no network, no real model, no real Bible text and no key is used or printed
+    AND the result is verified by the commands in `config.yaml` (`commands.test` and the CI gates)
+  ```
+
+- **AC-FR027-03:**
+
+  ```gherkin
+  SCENARIO: Every cited reference was read by a tool
+    GIVEN a scripted model whose final text cites one reference that `read_verses` returned and one that no tool returned
+    WHEN the answer is printed
+    THEN the reference that was read is accepted
+    AND the other one is listed in the notes as cited without being read and shown on the console
+  ```
+
+- **AC-FR027-04:**
+
+  ```gherkin
+  SCENARIO: The answer says what was not found, within a budget
+    GIVEN a scripted model and a session with a small budget of tool calls, verses and input tokens
+    WHEN a call repeats the same tool with the same normalised arguments, or a call comes after the budget is used
+    THEN the repeated call returns an error that tells the model to use the earlier result, and the call past the budget returns an error that tells it to write the answer now
+    AND a hard stop ends the loop after three calls past the budget
+    AND the answer has a part that lists what was not found
+    AND each tool result is fenced with a fresh random token that is removed from the data first
+  ```
+
+- **AC-FR027-05:**
+
+  ```gherkin
+  SCENARIO: The trace lists the tool calls and holds no verse text
+    GIVEN a scripted run that read verses of an invented CSV
+    WHEN the run ends with `--trace` or `--trace-file`
+    THEN the trace lists the tool calls in order with their arguments, result sizes, hit counts and references
+    AND the trace, the output and the error stream hold no verse text from the CSV, no prompt and no key
+    AND the Bible text is never written to disk by the agent
+  ```
+
+- **AC-FR027-06:**
+
+  ```gherkin
+  SCENARIO: The old pipeline stays available and the Strands layer stays optional
+    GIVEN the repository without the dependency group `agent`
+    WHEN `ask` runs with `--agent pipeline` or without `--agent`
+    THEN the pipeline of `AC-FR027-01` answers exactly as before and no Strands module is imported
+    AND `--agent navigator` without the group `agent` exits with a message that names the group
+    AND the tool layer imports no Strands, so its tests run without the group
+    AND one CI job installs the group `agent` and runs the scripted-model test of the Strands layer
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -598,7 +656,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-024 contains WI-031.
 - FR-025 contains WI-032.
 - FR-026 contains WI-033.
-- FR-027 contains WI-034.
+- FR-027 contains WI-034 and WI-035.
 - WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
 - Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
 - Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).
