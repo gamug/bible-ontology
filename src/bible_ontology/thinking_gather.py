@@ -8,6 +8,7 @@ TASK-143 adds stage 2 and 3: `gather` runs the graph and text steps of section 3
 model and no Strands import: the only outside object is the retriever the caller hands over.
 """
 
+import copy
 import re
 import unicodedata
 from collections.abc import Mapping
@@ -342,6 +343,8 @@ class _Gather:
             return None
         used[tool] = used.get(tool, 0) + 1
         result = self.tools[tool](**arguments)
+        if "error" in result and round_two:
+            self.note(f"round 2 {tool}: call failed")
         return None if "error" in result else result
 
     def add(self, span: tuple[int, int], route: str, weight: int, pivots: set[str], hit: bool = False) -> None:
@@ -793,6 +796,8 @@ class _Gather:
         for window in windows:
             result = self.call("semantic_search", "GATHER_ROUND2_SEMANTIC_CALLS", round_two=True, query=window, top=5)
             if result is None:
+                if window != windows[-1]:
+                    self.note("round 2 semantic_search: the windows after the failed one were not searched")
                 break
             lists += [(window, rows[:GATHER_SEMANTIC_SEEDS]) for rows in result.values()]
         for rank in range(GATHER_SEMANTIC_SEEDS):  # round robin: the best row of every window and class first
@@ -898,6 +903,18 @@ class _Gather:
         hits = self.round_two_neighbours()
         return self.select_two(chosen, room), len(self.seeds2), hits
 
+    def guarded_round_two(self, chosen: dict[int, None]) -> tuple[dict[int, None], int, int]:
+        """Round 2, or round 1 alone when round 2 fails: its facts, candidates and seeds are undone, nothing is read."""
+        saved = copy.deepcopy(self.facts)
+        try:
+            return self.round_two(chosen)
+        except Exception as error:  # noqa: BLE001 - any store or bible failure; round 1 must survive it
+            self.facts = saved
+            self.cands2.clear()
+            self.seeds2.clear()
+            self.note(f"round 2 cut short by {type(error).__name__}; only the round 1 evidence is kept")
+            return {}, 0, 0
+
     def run(self) -> GatherResult:
         self.references()
         self.text()
@@ -910,7 +927,7 @@ class _Gather:
         chosen, context = self.select()
         texts = self.read_texts(chosen)
         reads_before = self.used.get("read_verses", 0)
-        chosen2, new_seeds, precise = self.round_two(chosen)
+        chosen2, new_seeds, precise = self.guarded_round_two(chosen)
         texts2 = self.read_texts(chosen2)
         verses = self.build(texts, texts2, context)
         facts = tuple(

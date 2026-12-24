@@ -883,3 +883,58 @@ def test_round_two_asks_the_store_for_enclosing_passages_once_per_precise_hit(st
     count.clear()
     run(store2, bible2, pivots(words=("relampago", "granizo")), retriever=None)
     assert len(count) == 2
+
+
+# --- round 2 review: a failure in round 2 never loses round 1
+
+
+def test_a_store_failure_inside_round_two_keeps_the_round_one_result(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    found = pivots(quotes=("lluvia de ceniza",), numbers=("144.000",))
+    base = two(store2, bible2, found, monkeypatch, round_two=False)
+    original = thinking_gather._Gather.round_two
+    armed = []
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    def start(self, chosen):
+        armed.append(1)
+        monkeypatch.setattr(store2, "passage_range", broken)  # from here on, round 2 only
+        return original(self, chosen)
+
+    monkeypatch.setattr(thinking_gather._Gather, "round_two", start)
+    result = run(store2, bible2, found, retriever=None)
+    assert armed
+    assert result.verses == base.verses and result.facts == base.facts
+    assert set(base.notes) <= set(result.notes)
+    assert any("round 2 cut short" in note and "RuntimeError" in note for note in result.notes)
+    assert "boom" not in repr(result.notes) and dict(result.round_two)["verses_added"] == 0
+
+
+def test_a_failed_cross_reference_call_in_round_two_adds_a_note(store2, bible2, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(store2, "passages_in", broken)
+    result = run(store2, bible2, pivots(words=("relampago",)), retriever=None)
+    assert any("round 2 cross_references: call failed" in note for note in result.notes)
+
+
+def test_a_failed_node_passages_call_in_round_two_adds_a_note(store2, bible2, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(store2, "claims_from", broken)
+    result = run(store2, bible2, pivots(windows=("alma eterna",)), retriever=WindowRetriever())
+    assert any("round 2 node_passages: call failed" in note for note in result.notes)
+
+
+def test_a_failed_semantic_search_in_round_two_says_it_ended_the_loop(store2, bible2):
+    broken = FakeRetriever(error=RuntimeError("boom"))
+    result = run(store2, bible2, pivots(windows=("alma eterna", "otra eterna")), retriever=broken)
+    assert "round 2 semantic_search: call failed" in result.notes
+    assert any("after the failed one were not searched" in note for note in result.notes)
+    assert len(broken.calls) == 1
