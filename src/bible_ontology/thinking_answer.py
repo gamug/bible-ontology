@@ -146,7 +146,7 @@ def build_evidence(result: GatherResult, token: str) -> Evidence:
     """The fenced evidence: facts first, then the verses in Bible order with consecutive verses together.
 
     Caps (design sections 3.4 and 5): `MAX_FACTS` chunks, `MAX_FACT_CHARS` characters each, `MAX_EVIDENCE_CHARS` in
-    all. Over the total, the lowest priority goes first: context verses (last in Bible order first), then facts from the
+    all. Over the total, the lowest priority goes first: round 2 verses (fewest routes, last in Bible order), context verses (last in Bible order first), then facts from the
     end, then the verses with the fewest routes. Every drop and cut is counted in the notes.
     """
     notes: list[str] = []
@@ -163,8 +163,11 @@ def build_evidence(result: GatherResult, token: str) -> Evidence:
     total = len(verses)
     dropped_over_total = 0
     while len(_body(lines, verses, token)) > MAX_EVIDENCE_CHARS and (lines or verses):
+        second = [v for v in verses if v.round_two]
         context = [v for v in verses if v.context]
-        if context:
+        if second:  # round 2 goes first: the fewest routes, then the last in Bible order
+            verses.remove(min(reversed(second), key=lambda v: len(v.routes)))
+        elif context:
             verses.remove(context[-1])
         elif lines:
             lines.pop()

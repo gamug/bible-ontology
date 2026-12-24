@@ -40,14 +40,23 @@ TOKEN = "REPLAY"  # the fence token of the evidence text; only the size of the t
 
 
 def question_row(number: int, gathered, evidence, books, table) -> dict:
-    """One report row: counts, size and, per read or any_read item, whether it is in the evidence. No text."""
+    """One report row: counts, size and, per read or any_read item, whether it is in the evidence. No text.
+
+    `in_evidence` is the evidence with round 2; `in_round_one` is the same check on the round 1 verses alone.
+    """
     verdict = check_must_reach(number, "", evidence.verse_refs, (), stop_reason="answer", books=books, table=table)
+    first = tuple(v.reference for v in gathered.verses if not v.round_two)
+    before = check_must_reach(number, "", first, (), stop_reason="answer", books=books, table=table)
+    reached = {row["item"]: row["in_evidence"] for row in before["items"] if "in_evidence" in row}
     items = [
-        {"item": row["item"], "in_evidence": row["in_evidence"]} for row in verdict["items"] if "in_evidence" in row
+        {"item": row["item"], "in_evidence": row["in_evidence"], "in_round_one": reached.get(row["item"], False)}
+        for row in verdict["items"]
+        if "in_evidence" in row
     ]
     return {
         "question_number": number,
         "verses": evidence.verse_count,
+        "round_two_verses": sum(v.round_two for v in gathered.verses),
         "facts": evidence.fact_count,
         "evidence_chars": len(evidence.text),
         "read_calls": dict(gathered.counts).get("read_verses", 0),
@@ -57,13 +66,14 @@ def question_row(number: int, gathered, evidence, books, table) -> dict:
 
 
 def format_table(rows: list[dict]) -> str:
-    lines = ["Q    verses  facts   chars  reach  missing"]
+    lines = ["Q    verses  facts   chars  reach  round1  missing"]
     for row in rows:
         met = sum(item["in_evidence"] for item in row["items"])
         missing = "; ".join(item["item"].removeprefix("read ") for item in row["items"] if not item["in_evidence"])
+        first = sum(item["in_round_one"] for item in row["items"])
         lines.append(
             f"Q{row['question_number']:02d}  {row['verses']:6d}  {row['facts']:5d}  {row['evidence_chars']:6d}  "
-            f"reach {met}/{len(row['items'])}  {missing or '-'}"
+            f"reach {met}/{len(row['items'])}  r1 {first}/{len(row['items'])}  {missing or '-'}"
         )
     return "\n".join(lines)
 
@@ -76,6 +86,7 @@ def build_report(rows: list[dict]) -> dict:
             "questions": len(rows),
             "items": len(items),
             "items_in_evidence": sum(item["in_evidence"] for item in items),
+            "items_in_round_one": sum(item["in_round_one"] for item in items),
             "largest_evidence_chars": max((row["evidence_chars"] for row in rows), default=0),
         },
     }
@@ -185,7 +196,8 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         totals = report["totals"]
         print(format_table(rows), file=out)
         print(
-            f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence; "
+            f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence "
+            f"({totals['items_in_round_one']} after round 1); "
             f"largest evidence {totals['largest_evidence_chars']} characters; report in {out_dir / 'replay.json'}",
             file=out,
         )

@@ -13,6 +13,7 @@ from bible_ontology import graph_store, thinking_gather
 from bible_ontology.bible_text import load_bible
 from bible_ontology.grag_agent import BO_NS
 from bible_ontology.graph_store import GraphStore
+from bible_ontology.retrieval_search import Hit
 from bible_ontology.thinking_gather import GatherResult, Pivots, gather, gather_session
 
 FORM_PRE = f"@prefix form: <{ID}form/> .\n"
@@ -298,6 +299,7 @@ def test_lookup_name_finds_a_graph_name(store, bible):
     ],
 )
 def test_every_tool_budget_stops_at_its_cap(store, bible, monkeypatch, constant, tool, found):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_CROSS_CALLS", 0)  # these caps are the caps of round 1
     unlimited = run(store, bible, found, question="alma inmortal")
     assert calls(unlimited, tool) > 1, f"the fixture does not exercise {tool}"
     monkeypatch.setattr(thinking_gather, constant, 1)
@@ -307,6 +309,7 @@ def test_every_tool_budget_stops_at_its_cap(store, bible, monkeypatch, constant,
 
 
 def test_the_bridge_stops_at_its_store_query_cap(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)  # round 2 asks the store too
     monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 3)
     monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
     count = []
@@ -318,6 +321,7 @@ def test_the_bridge_stops_at_its_store_query_cap(store, bible, monkeypatch):
 
 
 def test_the_reverse_topics_stop_at_their_verse_cap(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
     monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 1)
     monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 0)
     count = []
@@ -351,7 +355,7 @@ def test_the_session_has_the_gather_budget_and_the_navigator_does_not_change(sto
     from bible_ontology import navigator_tools
 
     session = gather_session(store, bible, None)
-    assert session.max_calls == 169 and session.max_verses == 120
+    assert session.max_calls == 250 and session.max_verses == 180
     assert navigator_tools.Session(store, bible, None).max_calls == navigator_tools.MAX_CALLS == 14
 
 
@@ -460,7 +464,8 @@ def test_names_cannot_starve_the_semantic_and_reverse_seeds(store, bible, monkey
     assert len([f for f in result.facts if any("name lookup" in r for r in f.routes)]) <= 2
 
 
-def test_the_strong_pivots_get_the_cross_reference_calls(store, bible):
+def test_the_strong_pivots_get_the_cross_reference_calls(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_CROSS_CALLS", 0)
     names = ("Zorro", "Luna", "Rio", "Subio", "Bajo", "Miro", "Descanso", "Fuego", "Cruz", "Moises", "Otro")
     result = run(store, bible, pivots(names=names, numbers=("144.000",)))
     asked = [row["arguments"]["reference"] for row in result.trace if row["tool"] == "cross_references"]
@@ -468,6 +473,7 @@ def test_the_strong_pivots_get_the_cross_reference_calls(store, bible):
 
 
 def test_the_bridge_budget_is_split_per_pivot(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
     monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 8)
     monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
     count = []
@@ -526,7 +532,7 @@ def test_more_chosen_runs_than_the_old_read_budget_keep_every_chosen_verse(store
 
 
 def test_the_read_budget_equals_the_verse_cap_and_the_session_holds_every_read():
-    assert thinking_gather.GATHER_READ_BUDGET == thinking_gather.GATHER_MAX_VERSES
+    assert thinking_gather.GATHER_READ_BUDGET == thinking_gather.GATHER_TOTAL_VERSES == 180
     assert not hasattr(thinking_gather, "GATHER_READ_CALLS")
     other = (
         thinking_gather.GATHER_SEARCH_CALLS
@@ -536,7 +542,14 @@ def test_the_read_budget_equals_the_verse_cap_and_the_session_holds_every_read()
         + thinking_gather.GATHER_PASSAGE_CALLS
         + thinking_gather.GATHER_CROSS_CALLS
     )
-    assert thinking_gather.GATHER_MAX_CALLS == other + thinking_gather.GATHER_READ_BUDGET
+    assert other == 49
+    round_two = (
+        thinking_gather.GATHER_ROUND2_SEMANTIC_CALLS
+        + thinking_gather.GATHER_ROUND2_SEEDS
+        + thinking_gather.GATHER_ROUND2_CROSS_CALLS
+    )
+    assert round_two == 21
+    assert thinking_gather.GATHER_MAX_CALLS == other + round_two + thinking_gather.GATHER_READ_BUDGET == 250
 
 
 def test_the_runs_are_read_in_selection_order_and_the_evidence_stays_in_bible_order(store, bible):
@@ -554,3 +567,374 @@ def test_a_lost_read_does_not_stop_the_later_reads(store, bible, monkeypatch):
     result = run(store, bible, pivots(references=many_runs(4)))
     assert calls(result, "read_verses") == 2
     assert any("read" in note for note in result.notes)
+
+
+# --- TASK-150: round 2 of the gather (design section 14.3 to 14.4a); each route reaches a verse only it can reach
+
+R2_TTL = """
+topic:ETERNAL a bo:Topic ; rdfs:label "Eternal soul" .
+topic:ETERNAL2 a bo:Topic ; rdfs:label "Second eternal" .
+topic:FIVE a bo:Topic ; rdfs:label "Five verse topic" .
+topic:WIDE a bo:Topic ; rdfs:label "Wide topic" .
+topic:CONFIRM a bo:Topic ; rdfs:label "Confirming topic" .
+{lines}
+"""
+
+
+def r2_ttl() -> str:
+    lines = [
+        passage_line("GEN.10.3", 1010003),
+        passage_line("GEN.10.4", 1010004),
+        passage_line("GEN.10.10", 1010010),
+        passage_line("GEN.12.5", 1012005),
+        passage_line("GEN.12.8", 1012008),
+        'passage:GEN.11.1-5 a bo:Passage ; bo:fromOrdinal "1011001"^^xsd:integer ; bo:toOrdinal "1011005"^^xsd:integer .',
+        'passage:GEN.11.1-12 a bo:Passage ; bo:fromOrdinal "1011001"^^xsd:integer ; bo:toOrdinal "1011012"^^xsd:integer .',
+        claim("e1", "topic:ETERNAL", "topicPassage", "passage:GEN.10.3", " ; bo:source source:nave ; bo:votes 4"),
+        claim("e2", "topic:ETERNAL2", "topicPassage", "passage:GEN.10.4", " ; bo:source source:nave ; bo:votes 4"),
+        claim("r1", "passage:GEN.10.10", "crossReference", "passage:GEN.12.5", " ; bo:votes 25"),
+        claim("r2", "passage:GEN.12.8", "crossReference", "passage:GEN.12.5", " ; bo:votes 25"),
+        claim("f1", "topic:FIVE", "topicPassage", "passage:GEN.11.1-5", " ; bo:source source:nave ; bo:votes 2"),
+        claim("f2", "topic:WIDE", "topicPassage", "passage:GEN.11.1-12", " ; bo:source source:nave ; bo:votes 9"),
+        claim("c1", "topic:CONFIRM", "topicPassage", "passage:GEN.12.8", " ; bo:source source:nave ; bo:votes 3"),
+    ]
+    return R2_TTL.format(lines="\n".join(lines))
+
+
+def r2_csv() -> str:
+    rows = [
+        (1010001, "Aurora callada"),
+        (1010002, "Marea tranquila"),
+        (1010003, "Zafiro del olvido"),
+        (1010004, "Ceniza fria"),
+        (1010010, "Un relampago cruzo"),
+        (1010020, "Otro relampago brilla"),
+        (1010030, "Tercer relampago cae"),
+        *[(1011000 + n, f"Llanura {n} sin nombre") for n in range(1, 15)],
+        (1012002, "Cae granizo"),
+        (1012005, "Piedra quieta"),
+        (1012008, "Otro granizo cae"),
+    ]
+    rows = [(o, t) if o != 1011003 else (o, "Cae lluvia de ceniza sobre el campo") for o, t in rows]
+    lines = [f'{o},"Génesis",1,{o // 1000 % 1000},{o % 1000},"{t}"' for o, t in rows]
+    return csv_text() + "\n".join(lines) + "\n"
+
+
+@pytest.fixture
+def store2(tmp_path: Path):
+    build = tmp_path / "build2"
+    (build / "alpha").mkdir(parents=True)
+    shard = build / "alpha" / "all-0001.ttl"
+    shard.write_text(full_ttl() + r2_ttl(), encoding="utf-8", newline="\n")
+    digest = hashlib.sha256(shard.read_bytes()).hexdigest()
+    entry = {"rdflib": rdflib.__version__, "sha256": digest, "triples": 1}
+    (build / "alpha.triples.json").write_text(json.dumps({shard.name: entry}), encoding="utf-8")
+    (build / "alpha.done").write_text("done", encoding="utf-8")
+    ontology = tmp_path / "ontology2"
+    ontology.mkdir()
+    (ontology / "edges.ttl").write_text(ONTOLOGY, encoding="utf-8")
+    db = tmp_path / "index2.sqlite"
+    graph_store.build_index(build, db, ontology, progress=False)
+    opened = GraphStore(db)
+    yield opened
+    opened.close()
+
+
+@pytest.fixture
+def bible2(tmp_path: Path):
+    path = tmp_path / "bible2.csv"
+    path.write_text(r2_csv(), encoding="utf-8")
+    return load_bible(path)
+
+
+class WindowRetriever:
+    """Rows only for the zero-hit window texts, so only round 2 can use them."""
+
+    def __init__(self, rows: dict[str, dict] | None = None) -> None:
+        self.rows = rows if rows is not None else {"alma eterna": {"topic": [Hit(0.9, "e", ID + "topic/ETERNAL", "x")]}}
+        self.calls: list[str] = []
+
+    def search(self, question, top=3):
+        self.calls.append(question)
+        return self.rows.get(question, {})
+
+
+def round_one_only(monkeypatch) -> None:
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 0)
+
+
+def two(store, bible, found, monkeypatch, *, round_two: bool = True, retriever=None, **kwargs):
+    """The gather with round 2 as it is, or with its verse slots at zero (round 1 alone)."""
+    if not round_two:
+        with monkeypatch.context() as inner:
+            inner.setattr(thinking_gather, "GATHER_ROUND2_VERSES", 0)
+            return run(store, bible, found, retriever=retriever, **kwargs)
+    return run(store, bible, found, retriever=retriever, **kwargs)
+
+
+def the_verse(result: GatherResult, reference: str):
+    return next(v for v in result.verses if v.reference == reference)
+
+
+def test_a_zero_hit_window_reaches_a_topic_only_through_the_semantic_search(store2, bible2, monkeypatch):
+    found = pivots(windows=("alma eterna",))
+    retriever = WindowRetriever()
+    assert "GEN 10:3" not in refs(two(store2, bible2, found, monkeypatch, round_two=False, retriever=retriever))
+    result = two(store2, bible2, found, monkeypatch, retriever=WindowRetriever())
+    added = the_verse(result, "GEN 10:3")
+    assert added.round_two and added.routes[0].startswith("round 2")
+    assert any(f.label == "Eternal soul" and f.routes[0].startswith("round 2") for f in result.facts)
+
+
+def test_a_window_that_has_a_hit_is_not_searched_semantically(store2, bible2, monkeypatch):
+    retriever = WindowRetriever({})
+    two(store2, bible2, pivots(windows=("Aurora callada",)), monkeypatch, retriever=retriever)
+    assert retriever.calls == []  # it has a hit (GEN 11:4); only zero-hit windows go to round 2
+
+
+def test_a_cross_reference_of_a_precise_hit_reaches_its_target(store2, bible2, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)  # round 1 follows none
+    found = pivots(words=("relampago",))
+    assert "GEN 12:5" not in refs(two(store2, bible2, found, monkeypatch, round_two=False))
+    result = two(store2, bible2, found, monkeypatch)
+    target = the_verse(result, "GEN 12:5")
+    assert target.round_two and target.routes[0] == "round 2 cross-reference of GEN 10:10 (25 votes)"
+
+
+def test_a_cross_reference_followed_in_round_one_is_not_asked_again(store2, bible2, monkeypatch):
+    result = two(store2, bible2, pivots(words=("relampago",)), monkeypatch)
+    asked = [row["arguments"]["reference"] for row in result.trace if row["tool"] == "cross_references"]
+    assert len(asked) == len(set(asked)) == 3  # round 1 followed the three hits; round 2 asked none of them again
+    assert "GEN 12:5" in refs(result)  # round 1 reached it with half the votes
+
+
+def test_a_five_verse_passage_that_encloses_a_one_verse_hit_is_read_whole(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    found = pivots(quotes=("lluvia de ceniza",))
+    base = refs(two(store2, bible2, found, monkeypatch, round_two=False))
+    assert "GEN 11:1" not in base and "GEN 11:5" not in base
+    result = two(store2, bible2, found, monkeypatch)
+    assert refs(result) == [f"GEN 11:{n}" for n in range(1, 6)]  # Bible order, though round 2 read 1 and 5 last
+    assert the_verse(result, "GEN 11:1").round_two and not the_verse(result, "GEN 11:3").round_two
+    assert the_verse(result, "GEN 11:5").routes[0].startswith("round 2 passage of Five verse topic")
+
+
+def test_a_passage_of_more_than_ten_verses_is_not_taken(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    result = two(store2, bible2, pivots(quotes=("lluvia de ceniza",)), monkeypatch)
+    assert "GEN 11:8" not in refs(result) and "GEN 11:12" not in refs(result)
+    assert "Wide topic" not in {f.label for f in result.facts}
+    monkeypatch.setattr(thinking_gather, "GATHER_ENCLOSING_MAX", 4)
+    narrow = run(store2, bible2, pivots(quotes=("lluvia de ceniza",)), retriever=None)
+    assert "GEN 11:1" not in refs(narrow)
+
+
+def promoted(monkeypatch):
+    round_one_only(monkeypatch)
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_VERSES", 2)
+    monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
+    return pivots(references=((1012005, 1012005),), words=("granizo",))
+
+
+def test_a_weak_round_one_hit_that_lost_its_slot_is_promoted_by_a_topic(store2, bible2, monkeypatch):
+    found = promoted(monkeypatch)
+    base = two(store2, bible2, found, monkeypatch, round_two=False)
+    assert refs(base) == ["GEN 12:2", "GEN 12:5"]  # the word's best verse and the reference; GEN 12:8 lost
+    result = two(store2, bible2, found, monkeypatch)
+    verse = the_verse(result, "GEN 12:8")
+    assert verse.round_two and verse.routes[0].startswith("round 2 passage of Confirming topic")
+    assert "text search of word granizo" in verse.routes  # the round 1 route counts too
+
+
+def test_round_two_keeps_every_round_one_verse_and_fact(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    found = pivots(quotes=("lluvia de ceniza",), numbers=("144.000",), names=("Moises",))
+    base = two(store2, bible2, found, monkeypatch, round_two=False)
+    full = two(store2, bible2, found, monkeypatch)
+    assert set(base.verses) <= set(full.verses) and len(full.verses) > len(base.verses)
+    assert [f.label for f in base.facts] == [f.label for f in full.facts][: len(base.facts)]
+    assert all(not v.round_two for v in base.verses)
+
+
+def test_the_evidence_is_in_bible_order_whatever_the_read_order(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    result = two(store2, bible2, pivots(quotes=("lluvia de ceniza",), words=("relampago",)), monkeypatch)
+    ordinals = [v.ordinal for v in result.verses]
+    assert ordinals == sorted(ordinals)
+    read = [row["arguments"]["reference"] for row in result.trace if row["tool"] == "read_verses"]
+    assert read[-1] in {v.reference for v in result.verses if v.round_two}  # read last, yet placed by Bible order
+
+
+def test_two_runs_give_the_same_evidence_with_round_two(store2, bible2, monkeypatch):
+    found = pivots(windows=("alma eterna",), words=("relampago",), quotes=("lluvia de ceniza",))
+    first = run(store2, bible2, found, retriever=WindowRetriever())
+    second = run(store2, bible2, found, retriever=WindowRetriever())
+    assert first == second and first.round_two == second.round_two
+
+
+def row_two(result: GatherResult) -> dict:
+    return dict(result.round_two)
+
+
+def test_the_stage_row_of_round_two_counts_calls_seeds_hits_and_verses(store2, bible2, monkeypatch):
+    found = pivots(windows=("alma eterna",), words=("relampago",))
+    result = run(store2, bible2, found, retriever=WindowRetriever())
+    counts = row_two(result)
+    assert counts["semantic_search"] == 1 and counts["node_passages"] == 1
+    assert counts["new_seeds"] == 1 and counts["precise_hits"] == 3 and counts["verses_added"] >= 1
+    assert "text" not in repr(result.round_two)
+
+
+@pytest.mark.parametrize(
+    ("constant", "found", "tool", "rows"),
+    [
+        ("GATHER_ROUND2_SEMANTIC_CALLS", pivots(windows=("alma eterna", "otra eterna")), "semantic_search", "two"),
+        ("GATHER_ROUND2_SEEDS", pivots(windows=("alma eterna",)), "node_passages", "two"),
+        ("GATHER_ROUND2_CROSS_CALLS", pivots(words=("relampago",)), "cross_references", "none"),
+        ("GATHER_ROUND2_PRECISE", pivots(words=("relampago",)), "cross_references", "none"),
+    ],
+)
+def test_every_cap_of_round_two_stops_it(store2, bible2, monkeypatch, constant, found, tool, rows):
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
+    topics = {"topic": [Hit(0.9, "e", ID + "topic/ETERNAL", "x"), Hit(0.8, "f", ID + "topic/ETERNAL2", "y")]}
+    table = {"alma eterna": topics, "otra eterna": {"topic": [Hit(0.5, "g", ID + "topic/FIVE", "z")]}}
+    unlimited = run(store2, bible2, found, retriever=WindowRetriever(table))
+    assert calls(unlimited, tool) > 1, f"the fixture does not exercise {constant}"
+    monkeypatch.setattr(thinking_gather, constant, 1)
+    limited = run(store2, bible2, found, retriever=WindowRetriever(table))
+    assert calls(limited, tool) == 1
+
+
+def test_the_verse_slots_of_round_two_stop_it(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_VERSES", 1)
+    result = run(store2, bible2, pivots(quotes=("lluvia de ceniza",)), retriever=None)
+    assert [v.reference for v in result.verses if v.round_two] == ["GEN 11:1"]  # Bible order breaks the tie
+    assert any("round 2" in note and "verse" in note for note in result.notes)
+
+
+def test_round_two_never_passes_the_session_verse_cap(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    fake = WindowRetriever()
+    session = gather_session(store2, bible2, fake, max_verses=3)
+    result = gather(pivots(quotes=("lluvia de ceniza",)), session, fake)
+    assert len(result.verses) <= 3 and not any(v.round_two for v in result.verses)
+
+
+def test_each_round_two_pivot_gets_an_equal_share_before_the_score(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_VERSES", 2)
+    # the first pivot (the hit GEN 11:3) has two verses to add, GEN 11:1 and GEN 11:5, both of weight 20 and both
+    # first in Bible order; the second pivot (the hit GEN 12:8) has only GEN 12:5 (weight 20). With 2 slots and
+    # 2 pivots each gets one; a share as large as the slots would give both to the first pivot.
+    found = pivots(quotes=("lluvia de ceniza",), words=("granizo",))
+    result = run(store2, bible2, found, retriever=None)
+    assert {v.reference for v in result.verses if v.round_two} == {"GEN 11:1", "GEN 12:5"}
+
+
+def test_a_promoted_candidate_beats_a_tie_only_through_its_round_one_route(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_VERSES", 1)
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_VERSES", 1)
+    # round 1 keeps GEN 12:2. One round 2 pivot (the hit GEN 12:8) has two verses of weight 20 and one slot: GEN 12:5
+    # (a cross-reference, first in Bible order) and GEN 12:8 itself (an enclosing topic passage, which round 1
+    # reached by its word hit but did not choose). Without the 5 points of the extra route, GEN 12:5 would win the tie.
+    result = run(store2, bible2, pivots(words=("granizo",)), retriever=None, question="")
+    assert [v.reference for v in result.verses] == ["GEN 12:2", "GEN 12:8"]
+    assert the_verse(result, "GEN 12:8").round_two
+
+
+def test_round_two_counts_its_own_verses_against_the_session_cap_without_the_session_guard(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    session = gather_session(store2, bible2, None, max_verses=4)
+    worker = thinking_gather._Gather(pivots(quotes=("lluvia de ceniza",)), session, None, "")
+    worker.text()
+    chosen, _ = worker.select()  # GEN 11:3 and its two neighbours
+    assert len(chosen) == 3
+    chosen2, _, _ = worker.round_two(chosen)  # the read guard of the Session is not involved: nothing is read here
+    assert len(chosen) + len(chosen2) == 4  # room for one: GEN 11:1 or GEN 11:5, not both
+
+
+def test_the_cap_of_new_seeds_also_caps_the_seed_facts(store2, bible2, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_SEEDS", 1)
+    both = {
+        "alma eterna": {"topic": [Hit(0.9, "e", ID + "topic/ETERNAL", "x"), Hit(0.8, "f", ID + "topic/ETERNAL2", "y")]}
+    }
+    result = run(store2, bible2, pivots(windows=("alma eterna",)), retriever=WindowRetriever(both))
+    labels = {f.label for f in result.facts}
+    assert "Eternal soul" in labels and "Second eternal" not in labels
+    assert dict(result.round_two)["new_seeds"] == 1
+
+
+def test_round_two_asks_the_store_for_enclosing_passages_once_per_precise_hit(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    count = []
+    original = store2.claims_to_range
+    monkeypatch.setattr(store2, "claims_to_range", lambda *a, **k: count.append(a[:2]) or original(*a, **k))
+    run(store2, bible2, pivots(words=("relampago", "granizo")), retriever=None)  # 3 + 2 precise hits
+    assert len(count) == 5  # one query for both sources, so at most GATHER_ROUND2_PRECISE (12) in all
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 2)
+    count.clear()
+    run(store2, bible2, pivots(words=("relampago", "granizo")), retriever=None)
+    assert len(count) == 2
+
+
+# --- round 2 review: a failure in round 2 never loses round 1
+
+
+def test_a_store_failure_inside_round_two_keeps_the_round_one_result(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    found = pivots(quotes=("lluvia de ceniza",), numbers=("144.000",))
+    base = two(store2, bible2, found, monkeypatch, round_two=False)
+    original = thinking_gather._Gather.round_two
+    armed = []
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    def start(self, chosen):
+        armed.append(1)
+        monkeypatch.setattr(store2, "passage_range", broken)  # from here on, round 2 only
+        return original(self, chosen)
+
+    monkeypatch.setattr(thinking_gather._Gather, "round_two", start)
+    result = run(store2, bible2, found, retriever=None)
+    assert armed
+    assert result.verses == base.verses and result.facts == base.facts
+    assert set(base.notes) <= set(result.notes)
+    assert any("round 2 cut short" in note and "RuntimeError" in note for note in result.notes)
+    assert "boom" not in repr(result.notes) and dict(result.round_two)["verses_added"] == 0
+
+
+def test_a_failed_cross_reference_call_in_round_two_adds_a_note(store2, bible2, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_CROSS_CALLS", 0)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(store2, "passages_in", broken)
+    result = run(store2, bible2, pivots(words=("relampago",)), retriever=None)
+    assert any("round 2 cross_references: call failed" in note for note in result.notes)
+
+
+def test_a_failed_node_passages_call_in_round_two_adds_a_note(store2, bible2, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(store2, "claims_from", broken)
+    result = run(store2, bible2, pivots(windows=("alma eterna",)), retriever=WindowRetriever())
+    assert any("round 2 node_passages: call failed" in note for note in result.notes)
+
+
+def test_a_failed_semantic_search_in_round_two_says_it_ended_the_loop(store2, bible2):
+    broken = FakeRetriever(error=RuntimeError("boom"))
+    result = run(store2, bible2, pivots(windows=("alma eterna", "otra eterna")), retriever=broken)
+    assert "round 2 semantic_search: call failed" in result.notes
+    assert any("after the failed one were not searched" in note for note in result.notes)
+    assert len(broken.calls) == 1

@@ -414,6 +414,7 @@ def thinking_record(number: int, question: str, pivots, gathered, outcome, books
         "finish_reason": outcome.finish_reason,
         "pivots": {key: value for key, value in pivot_row.items() if key != "tool"},
         "tool_calls": _calls(gathered.trace),
+        "round_two": dict(gathered.round_two),
         "evidence": {
             "facts": evidence.fact_count,
             "verses": evidence.verse_count,
