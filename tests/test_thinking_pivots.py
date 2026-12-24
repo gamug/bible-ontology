@@ -167,3 +167,9 @@ def test_reference_inside_a_quote_is_kept_in_quotes_and_parsed():
     pivots = question_pivots("Dice “Zeta 3:4 es claro” aquí", BOOKS)
     assert pivots.quotes == ("Zeta 3:4 es claro",)
     assert pivots.references == ((7_003_004, 7_003_004),)
+
+
+def test_question_words_of_five_letters_or_more_are_not_single_word_pivots():
+    found = question_pivots("Cuales son los pecados imperdonables? Quienes entran? Cuantos estan?", BOOKS)
+    assert not {"cuales", "quienes", "cuantos"} & {w.lower() for w in found.words}
+    assert "pecados" in found.words

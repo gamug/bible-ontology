@@ -148,7 +148,7 @@ def question_pivots(question: str, books: Mapping[str, int]) -> Pivots:
     masked = _mask(text, spans)
     numbers = [m.group() for m in _NUMBER.finditer(text) if not _inside(m.start(), spans)]
     quotes = [next(g for g in m.groups() if g).strip() for m in _QUOTE.finditer(text)]
-    words = [w for w in _WORD.findall(masked) if len(w) >= MIN_WORD and fold(w) not in STOPWORDS]
+    words = [w for w in _WORD.findall(masked) if len(w) >= MIN_WORD and fold(w) not in STOPWORDS | QUESTION_WORDS]
     return Pivots(
         references=_unique(parse_references(text, books)),
         numbers=_unique(numbers),
@@ -167,7 +167,8 @@ GATHER_SEMANTIC_CALLS = 3  # semantic_search calls: the question and up to two q
 GATHER_DESCRIBE_CALLS = 6  # describe_node calls
 GATHER_PASSAGE_CALLS = 12  # node_passages calls
 GATHER_CROSS_CALLS = 8  # cross_references calls
-GATHER_READ_CALLS = 40  # read_verses calls
+GATHER_MAX_VERSES = 120  # verses in the evidence
+GATHER_READ_BUDGET = GATHER_MAX_VERSES  # read_verses calls: one per run, at most one per chosen verse (local reads)
 GATHER_MAX_CALLS = (
     GATHER_SEARCH_CALLS
     + GATHER_LOOKUP_CALLS
@@ -175,9 +176,8 @@ GATHER_MAX_CALLS = (
     + GATHER_DESCRIBE_CALLS
     + GATHER_PASSAGE_CALLS
     + GATHER_CROSS_CALLS
-    + GATHER_READ_CALLS
-)  # 89, the Session budget; the navigator keeps its own 14
-GATHER_MAX_VERSES = 120  # verses in the evidence
+    + GATHER_READ_BUDGET
+)  # 169, the Session budget: 49 for the search stages and 120 for the reads, which run last; the navigator keeps 14
 GATHER_MAX_FACTS = 80  # fact chunks
 GATHER_MAX_SEEDS = 12  # nodes kept as seeds
 GATHER_SEMANTIC_SEEDS = 5  # seeds taken from each class of a semantic result
@@ -210,7 +210,7 @@ _TOPIC_PREDICATES = {"topicPassage": "Nave's topic", "relevantTo": "OpenBible se
 
 
 def gather_session(store: GraphStore, bible: Bible, retriever, *, max_verses: int = GATHER_MAX_VERSES) -> Session:
-    """A `Session` with the gather budget (89 tool calls, 120 verses); the navigator's constants are untouched."""
+    """A `Session` with the gather budget (169 tool calls, 120 verses); the navigator's constants are untouched."""
     return Session(store, bible, retriever, max_calls=GATHER_MAX_CALLS, max_verses=max_verses)
 
 
@@ -634,7 +634,8 @@ class _Gather:
     def _ordinals(self, span: tuple[int, int]) -> list[int]:
         return [o for o, _ in self.bible.range(*span, limit=GATHER_MAX_RANGE)]
 
-    def select(self) -> tuple[set[int], dict[int, bool]]:
+    def select(self) -> tuple[dict[int, None], dict[int, bool]]:
+        """The chosen ordinals in the order of the selection (a dict used as an ordered set), and the context ones."""
         cap = self.session.max_verses
         chosen: dict[int, None] = {}
         order = sorted(self.cands.items(), key=lambda item: (-item[1].score, item[0]))
@@ -668,7 +669,7 @@ class _Gather:
             take(span)
         if any(not set(units[s]) <= set(chosen) for s, _ in order):
             self.note(f"verses: evidence cap of {cap} verses reached")
-        return set(chosen), context
+        return chosen, context
 
     def _neighbours(self, ordinal: int) -> list[int]:
         found = []
@@ -695,12 +696,16 @@ class _Gather:
                 runs.append([ordinal])
         return [(run[0], run[-1]) for run in runs]
 
-    def read(self, chosen: set[int], context: dict[int, bool]) -> tuple[Verse, ...]:
+    def read(self, chosen: dict[int, None], context: dict[int, bool]) -> tuple[Verse, ...]:
+        """Read the chosen runs, the run of the best-selected verse first; the evidence is still in Bible order."""
+        rank = {ordinal: index for index, ordinal in enumerate(chosen)}
+        runs = self.runs(sorted(chosen))  # runs join consecutive verses whatever the read order
+        runs.sort(key=lambda run: min(rank[o] for o in chosen if run[0] <= o <= run[1]))
         verses: dict[int, str] = {}
-        for first, last in self.runs(sorted(chosen)):
-            result = self.call("read_verses", "GATHER_READ_CALLS", reference=span_ref(first, last))
+        for first, last in runs:
+            result = self.call("read_verses", "GATHER_READ_BUDGET", reference=span_ref(first, last))
             if result is None:
-                if self.used.get("read_verses", 0) >= GATHER_READ_CALLS:
+                if self.used.get("read_verses", 0) >= GATHER_READ_BUDGET:
                     break
                 continue
             for row in result["verses"]:

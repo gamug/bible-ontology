@@ -93,7 +93,7 @@ Gate for the whole Work Item: the owner's answers of 2026-12-24 (section 14.8 of
 
 - [x] **TASK-148** (WI-037; documentation) `docs/design/grag-thinking.md` section 14, WI-037 in `.sdd/PLAN.md` and `.sdd/TASKS.md`, and the amendment line of `adr-039`. No dependency. Ticked in its own pull request, which closes the task when merged.
 
-- [ ] **TASK-149** (WI-037; `AC-FR027-07`) The read fix and the offline replay. Depends on TASK-148.
+- [x] **TASK-149** (WI-037; `AC-FR027-07`) The read fix and the offline replay. Depends on TASK-148.
   - Files: `src/bible_ontology/thinking_gather.py`, `tests/test_thinking_gather.py`, the replay command beside `src/bible_ontology/evaluate_navigator.py` with its tests and README row.
   - `read` reads the chosen runs in the order of the selection and the read budget equals the verse cap; the single-word pivots are filtered by `QUESTION_WORDS` like the names; the replay command runs the gather alone for the 13 questions on the local data and reports per question whether each must-reach verse is in the evidence, with verse and fact counts and the evidence size, writes its report outside the repository and never prints question or verse text.
   - Done when: a test with more chosen runs than the old read budget keeps every chosen verse and a test shows the evidence order is Bible order whatever the read order; question words take no search call; the replay over the invented data reports the expected coverage; the local replay is reported (no DeepSeek call).

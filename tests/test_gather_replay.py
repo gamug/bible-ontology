@@ -1,0 +1,112 @@
+# ruff: noqa: F811 - the fixture `world` is imported from test_ask
+"""TASK-149: the offline replay of the gather over invented data: no model, no key, no network, no text in a report."""
+
+import contextlib
+import io
+import json
+
+import pytest
+from test_ask import FakeRetriever, world  # noqa: F401
+from test_ask_thinking import VERSE
+
+from bible_ontology import evaluate_navigator as ev
+from bible_ontology import gather_replay as replay
+
+QUESTIONS = ["¿Qué dice Alfa 1:1 de Abraham?", "¿Y otra vez Alfa 1:1 de Abraham?", "zzzzqqq"]
+TABLE = {
+    1: (ev.read("GEN 1:1"), ev.judge("a judged item")),
+    2: (ev.any_read("GEN 1:1", "JHN 3:16"), ev.read("GEN 1:2")),
+    3: (ev.read("GEN 1:1"),),
+}
+
+
+@pytest.fixture
+def queries(tmp_path):
+    path = tmp_path / "queries.txt"
+    path.write_text("\n".join(QUESTIONS), encoding="utf-8")
+    return path
+
+
+def replayed(world, queries, *extra, table=None, out_dir=None):
+    argv = [
+        "--build", str(world / "build"), "--ontology", str(world / "ontology"),
+        "--index", str(world / "index.sqlite"), "--bible", str(world / "bible.csv"), "--no-progress",
+        "--queries", str(queries), "--out", str(out_dir or world / "replay"), *extra,
+    ]  # fmt: skip
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stderr(err):
+        code = replay.main(argv, retriever=FakeRetriever(), table=table or TABLE, out=out)
+    return code, out.getvalue(), err.getvalue()
+
+
+def report(world):
+    return json.loads((world / "replay" / "replay.json").read_text(encoding="utf-8"))
+
+
+def test_the_replay_reports_per_question_whether_each_must_reach_verse_is_in_the_evidence(world, queries):
+    code, out, err = replayed(world, queries)
+    assert code == 0, err
+    rows = {row["question_number"]: row for row in report(world)["questions"]}
+    assert rows[1]["verses"] >= 1 and rows[1]["facts"] >= 0 and rows[1]["evidence_chars"] > 0
+    assert [(i["item"], i["in_evidence"]) for i in rows[1]["items"]] == [("read GEN 1:1", True)]  # judge items skipped
+    assert [i["in_evidence"] for i in rows[2]["items"]] == [True, False]  # any_read met by GEN 1:1; GEN 1:2 absent
+    assert rows[3]["verses"] == 0 and rows[3]["items"][0]["in_evidence"] is False
+    assert "Q01" in out and "Q03" in out and "GEN 1:2" in out  # the table names the missing verse
+    assert "reach 1/1" in out and "reach 1/2" in out and "reach 0/1" in out
+
+
+def test_the_report_and_the_table_hold_no_question_or_verse_text_and_the_summary_has_totals(world, queries):
+    code, out, err = replayed(world, queries)
+    assert code == 0, err
+    raw = (world / "replay" / "replay.json").read_text(encoding="utf-8")
+    for text in (*QUESTIONS, VERSE):
+        assert text not in raw and text not in out and text not in err
+    totals = report(world)["totals"]
+    assert totals["questions"] == 3 and totals["largest_evidence_chars"] >= max(
+        row["evidence_chars"] for row in report(world)["questions"]
+    )
+    assert "largest evidence" in out
+
+
+def test_it_needs_no_key_no_transport_and_no_model(world, queries, monkeypatch):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    from bible_ontology import disambiguate, thinking_answer
+
+    monkeypatch.setattr(disambiguate, "load_key", lambda *a, **k: pytest.fail("the key was loaded"))
+    monkeypatch.setattr(thinking_answer, "urllib_transport", lambda *a, **k: pytest.fail("a call was sent"))
+    assert replayed(world, queries)[0] == 0
+
+
+def test_only_picks_questions_and_a_bad_number_exits_2(world, queries):
+    assert replayed(world, queries, "--only", "2")[0] == 0
+    assert [r["question_number"] for r in report(world)["questions"]] == [2]
+    code, _, err = replayed(world, queries, "--only", "9")
+    assert code == 2 and "numbered 1 to 3" in err
+
+
+def test_a_report_folder_inside_the_repository_is_refused(world, queries):
+    code, _, err = replayed(world, queries, out_dir=replay.ROOT / "tests" / "replay-out")
+    assert code == 2 and "outside the repository" in err
+    assert not (replay.ROOT / "tests" / "replay-out").exists()
+
+
+def test_a_question_count_that_differs_from_the_table_is_refused(world, queries):
+    code, _, err = replayed(world, queries, table={1: (ev.read("GEN 1:1"),)})
+    assert code == 2 and "must-reach table" in err
+
+
+def test_a_missing_queries_file_exits_2(world, tmp_path):
+    code, _, err = replayed(world, tmp_path / "none.txt")
+    assert code == 2 and "cannot be read" in err
+
+
+def test_a_rerun_gives_the_same_report(world, queries):
+    replayed(world, queries)
+    first = report(world)
+    replayed(world, queries)
+    assert report(world) == first
+    assert not list((world / "replay").glob("*.tmp"))
+
+
+def test_the_default_must_reach_table_is_the_evaluators():
+    assert replay.MUST_REACH is ev.MUST_REACH

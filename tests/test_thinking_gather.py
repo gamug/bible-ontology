@@ -294,7 +294,7 @@ def test_lookup_name_finds_a_graph_name(store, bible):
         ("GATHER_DESCRIBE_CALLS", "describe_node", pivots(names=("Moises", "Zipporah"))),
         ("GATHER_PASSAGE_CALLS", "node_passages", pivots(names=("Moises", "Zipporah"), numbers=("144.000",))),
         ("GATHER_CROSS_CALLS", "cross_references", pivots(numbers=("144.000",), names=("Moises",))),
-        ("GATHER_READ_CALLS", "read_verses", pivots(numbers=("144.000",), names=("Moises",), words=("prueba",))),
+        ("GATHER_READ_BUDGET", "read_verses", pivots(numbers=("144.000",), names=("Moises",), words=("prueba",))),
     ],
 )
 def test_every_tool_budget_stops_at_its_cap(store, bible, monkeypatch, constant, tool, found):
@@ -351,7 +351,7 @@ def test_the_session_has_the_gather_budget_and_the_navigator_does_not_change(sto
     from bible_ontology import navigator_tools
 
     session = gather_session(store, bible, None)
-    assert session.max_calls == 89 and session.max_verses == 120
+    assert session.max_calls == 169 and session.max_verses == 120
     assert navigator_tools.Session(store, bible, None).max_calls == navigator_tools.MAX_CALLS == 14
 
 
@@ -505,3 +505,52 @@ def test_a_failing_store_gives_a_note_and_no_crash(store, bible, monkeypatch):
     result = run(store, bible, pivots(names=("Moises",), numbers=("144.000",)))
     assert any("claims_to_range" in note for note in result.notes)
     assert "GEN 1:3" in refs(result)
+
+
+# --- TASK-149: the read budget equals the verse cap and the reads follow the selection
+
+
+def many_runs(count: int) -> tuple[tuple[int, int], ...]:
+    """Single-verse references four verses apart in GEN 3 to 8, so no two of them join into one run."""
+    found = [(1_000_000 + chapter * 1000 + verse,) * 2 for chapter in range(3, 9) for verse in range(2, 40, 4)]
+    return tuple(found[:count])
+
+
+def test_more_chosen_runs_than_the_old_read_budget_keep_every_chosen_verse(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
+    references = many_runs(50)
+    result = run(store, bible, pivots(references=references))
+    assert calls(result, "read_verses") == 50  # the old budget stopped at 40
+    assert {v.ordinal for v in result.verses} == {first for first, _ in references}
+    assert not any("read_verses" in note for note in result.notes)
+
+
+def test_the_read_budget_equals_the_verse_cap_and_the_session_holds_every_read():
+    assert thinking_gather.GATHER_READ_BUDGET == thinking_gather.GATHER_MAX_VERSES
+    assert not hasattr(thinking_gather, "GATHER_READ_CALLS")
+    other = (
+        thinking_gather.GATHER_SEARCH_CALLS
+        + thinking_gather.GATHER_LOOKUP_CALLS
+        + thinking_gather.GATHER_SEMANTIC_CALLS
+        + thinking_gather.GATHER_DESCRIBE_CALLS
+        + thinking_gather.GATHER_PASSAGE_CALLS
+        + thinking_gather.GATHER_CROSS_CALLS
+    )
+    assert thinking_gather.GATHER_MAX_CALLS == other + thinking_gather.GATHER_READ_BUDGET
+
+
+def test_the_runs_are_read_in_selection_order_and_the_evidence_stays_in_bible_order(store, bible):
+    # the quote pivot sorts before the reference pivot, so its verse (MAT, later in the Bible) is selected first
+    result = run(store, bible, pivots(quotes=("fuego eterno",), references=((1009001, 1009001),)), retriever=None)
+    read = [row["arguments"]["reference"] for row in result.trace if row["tool"] == "read_verses"]
+    assert read[0].startswith("MAT") and read[-1].startswith("GEN 9:1")
+    assert [v.ordinal for v in result.verses] == sorted(v.ordinal for v in result.verses)
+    assert refs(result)[-3:] == ["MAT 1:2", "MAT 1:3", "MAT 1:4"]  # consecutive verses stay together
+
+
+def test_a_lost_read_does_not_stop_the_later_reads(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_CONTEXT", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_READ_BUDGET", 2)
+    result = run(store, bible, pivots(references=many_runs(4)))
+    assert calls(result, "read_verses") == 2
+    assert any("read" in note for note in result.notes)
