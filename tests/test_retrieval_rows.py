@@ -29,6 +29,7 @@ SHARD_B = (
     + """
 ex:t1 a bo:Topic ; bo:labelEn "First topic" .
 ex:t3 a bo:Topic ; bo:labelEn "Third topic" .
+ex:t4 a bo:Topic ; bo:labelEn "" .
 """
 )
 ONTOLOGY = (
@@ -124,16 +125,32 @@ class BuildTest(Base):
         self.assertEqual(report["counts"]["Topic"], 3)
         self.assertEqual(report["empty"], ["AiDescription"])
 
-    def test_a_rerun_is_byte_identical_and_uses_the_cache(self):
+    def test_a_rerun_is_byte_identical(self):
         self.run_build()
         before = {p.name: p.read_bytes() for p in self.out().glob("*.jsonl")}
         self.assertTrue((self.build / retrieval_rows.CACHE_NAME).is_file())
-        # Break the shards: a rerun with the cache must not parse them again.
-        for shard in self.build.glob("*/*.ttl"):
-            shard.write_bytes(shard.read_bytes())
         self.run_build()
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.out().glob("*.jsonl")})
         self.assertEqual(list(self.out().glob("*.tmp")) + list(self.out().glob(".*.tmp")), [])
+
+    def test_a_current_cache_entry_is_used_and_the_shard_is_not_parsed_again(self):
+        self.run_build()
+        side = self.build / retrieval_rows.CACHE_NAME
+        data = json.loads(side.read_text(encoding="utf-8"))
+        topics = data["shards"]["beta/b-0001.ttl"]["classes"]["bo:Topic"]
+        iri = next(i for i in topics if i.endswith("t3"))
+        topics[iri] = "TAMPERED"
+        side.write_text(json.dumps(data), encoding="utf-8")
+        self.run_build()
+        self.assertIn("TAMPERED", (self.out() / "Topic.jsonl").read_text(encoding="utf-8"))
+
+    def test_the_row_id_is_sixteen_hex_characters_and_a_subject_with_an_empty_text_has_no_row(self):
+        self.run_build()
+        rows = [json.loads(x) for x in (self.out() / "Topic.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), 3)
+        for row in rows:
+            self.assertRegex(row["id"], r"^[0-9a-f]{16}$")
+            self.assertTrue(row["text"])
 
     def test_a_stale_file_of_a_now_empty_class_is_removed(self):
         self.out().mkdir()

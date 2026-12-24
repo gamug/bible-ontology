@@ -137,7 +137,7 @@ def parse_shard_texts(path: Path) -> dict[str, dict[str, str]]:
         rows = {}
         for subject in graph.subjects(RDF.type, rdf_class):
             texts = sorted(str(o) for o in graph.objects(subject, text_property))
-            if texts:
+            if texts and texts[0]:
                 rows[str(subject)] = texts[0]
         found[name] = rows
     return found

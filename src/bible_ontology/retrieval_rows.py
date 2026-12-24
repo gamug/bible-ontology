@@ -22,7 +22,7 @@ from bible_ontology.pins import load_pins
 CACHE_NAME = "retrieval-rows.json"
 SHARD_NAMES = [name for name, _, _ in SHARD_CLASSES]  # "bo:Topic" ...
 CLASSES = [name.removeprefix("bo:") for name in SHARD_NAMES] + [TBOX_CLASS]
-DEFAULT_OUT = Path("build") / "retrieval"
+DEFAULT_OUT = Path(".cache") / "retrieval"  # outside build/: manifest.shard_records refuses unknown folders there
 
 
 def row_id(rows_class: str, iri: str) -> str:
