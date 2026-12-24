@@ -234,12 +234,12 @@ Stay but unused by the new path: `navigator_strands.py` and the dependency group
 1. **One extra gather round** (settled on 2026-12-24 as a round done in code, see section 14; the text that follows is the first wording, out of WI-036: no task builds it until the owner accepts it; accepting it means a new task and a change to the one-call warning). The model may start its reply with `NEED-EVIDENCE` and at most 3 JSON lines, each one `search_text`, `lookup_name`, `semantic_search` or `read_verses` with one argument; code runs them (at most 6 calls and 30 more verses), appends the new chunks, and makes a second and last thinking call that is told to answer now (a request in that second reply is not run, and the reply is then judged as an answer by the rules of section 8). Cost: up to twice the input and output of one question (flash worst case about 0.044 instead of 0.022 US dollars off-peak); latency about twice. It is the planned fix for rows 7 and 8. Recommendation: evaluate without it first, then enable it if the misses of rows 7, 8 or 12 are gather misses.
 2. **Which model thinks.** `deepseek-flash` (cheaper, concurrency 2,500) or `deepseek-v4-pro` (about 3.4 times the cost, concurrency 500; quality not measured). Recommendation: `deepseek-flash` for the first run; compare `deepseek-v4-pro` on the failed rows only, with a separate approval.
 3. **Show the thinking.** A console-only `--show-thinking` that prints `reasoning_content` and never writes it. Recommendation: not now; the answer and the evidence are enough to judge.
-4. **Feature call fallback.** Use `grag_agent.extract_features` (one non-thinking JSON call, already allowed by `adr-037`) to get English names and topic words when the rule-based pivots find no seed. Recommendation: no for the first run, so the gather stays deterministic and without a model.
+4. **Feature call fallback** (replaced by section 15 on 2026-12-24: the owner chose a model call before the gather, which section 15 designs; the text that follows is the first wording). Use `grag_agent.extract_features` (one non-thinking JSON call, already allowed by `adr-037`) to get English names and topic words when the rule-based pivots find no seed. Recommendation: no for the first run, so the gather stays deterministic and without a model.
 5. **Budgets, sizes and weights** of sections 3.1, 3.3 and 5. Recommendation: accept them as starting values and record the real use per question.
 6. **Labels** of the answer (`adr-038` decision 9, still open).
 7. **How WI-035 closes.** TASK-140 is open and its evaluator is parked. Recommendation: record the owner's navigator run in `CHANGELOG.md` as the TASK-140 result, tick WI-035 with that, and bring the evaluator over in WI-036 (TASK-146).
 8. **Supersession of `adr-038`.** Whether `adr-039`, when accepted, supersedes `adr-038` or only extends it while `--agent navigator` stays. Recommendation: extend now, supersede when a later Work Item removes the navigator.
-9. **`CLAUDE.md` sentence** on what goes to DeepSeek: add `adr-039` (one call, no tool schemas). The owner edits it or approves the edit.
+9. **`CLAUDE.md` sentence** on what goes to DeepSeek: add `adr-039` as amended on 2026-12-24 (at most two calls per question: the understanding call with the question alone, then the one thinking call; no tool schemas). The owner edits it or approves the edit.
 10. **Three more items sent to DeepSeek** (section 7): the retriever's AI-written descriptions, the answer-language name and the random fence token. Recommendation: accept all three (the descriptions are graph content of `adr-013`; the language name and the token carry no repository data).
 
 ## 13. Not verified
@@ -361,7 +361,7 @@ with exactly these keys, each a list of strings (an empty list when there is not
 At most 6 items in each list, each item at most 60 characters. No other keys and no other text.
 ```
 
-The invented example inside the prompt is a name that the graph holds and that is not one of the 13 questions; the final wording is fixed in the first code task and its tests check that the prompt holds no question of the evaluation.
+The invented example inside the prompt is a name that the graph holds and that is not one of the 13 questions; the final wording is fixed in the first code task; its tests check that the prompt holds no verse text and no question of the invented fixtures, and the owner checks by hand that it holds no question of the evaluation (the evaluation questions are not in the repository, section 15.11).
 
 Validation is strict, and any failure gives the fallback (section 15.4), never an exception and never a block of the gather:
 
@@ -373,11 +373,11 @@ The result is a small immutable `Understanding` (the four tuples, the status `ok
 
 ### 15.4 Fallback
 
-On any fallback the gather runs on the code pivots of section 3.1 alone, exactly as today: the evidence of a question whose call fails is identical to the evidence without the call (a test). There is no retry: one failure costs one note, and the question is still answered. An empty question makes no call.
+On any fallback the gather runs on the code pivots of section 3.1 alone, exactly as today: the evidence of a question whose call fails is identical to the evidence without the call (a test). There is no retry: one failure costs one note, and the question is still answered. The transport has a timeout (proposal: 30 seconds), and an HTTP 429, a timeout or any other transport error gives the `transport` reason and the fallback to today's pivots. An empty question makes no call.
 
 ### 15.5 How the output becomes pivots and seeds
 
-The model items are added to the `Pivots` as their own kinds, never mixed into the code pivots, so their routes say "suggested by the model" and their calls have their own budgets (the lesson of row 3 in section 14.1, where the windows spent every `search_text` call):
+A question written to steer the model (for example one that says to ignore the rules) can only change the items: the item rules of section 15.3 (four keys, at most 6 items of 60 characters, reference-like items dropped) and the budgets below bound what it can cause, and the items only feed local searches over the graph and the local Bible, never a verse the model names. The model items are added to the `Pivots` as their own kinds, never mixed into the code pivots, so their routes say "suggested by the model" and their calls have their own budgets (the lesson of row 3 in section 14.1, where the windows spent every `search_text` call):
 
 | Model item | Gather step | Route (weight) |
 | --- | --- | --- |
@@ -415,7 +415,7 @@ The trace adds one stage row `understand`: model, status (`ok` or `fallback:<rea
 
 ### 15.8 Determinism and caching
 
-Temperature 0 does not promise the same reply twice, so the gather is deterministic given the `Understanding`, not given the question. Decision proposed here: no cache in `ask`. The call costs at most about a tenth of a cent, a cache would be a file on disk holding text derived from the user's question, and a stale cache would hide a change of the prompt. For measurement only, the evaluator saves each question's validated `Understanding` (the five lists and the status, no reply text) to `understanding/<number>.json` in its `--out` folder, which must be outside the repository like the run files, so the replay can reproduce the evidence of a real run without a model. This is a file of model output derived from the owner's private questions; the owner accepted it on 2026-12-24 (section 15.12), outside the repository only and never committed.
+Temperature 0 does not promise the same reply twice, so the gather is deterministic given the `Understanding`, not given the question. Decision proposed here: no cache in `ask`. The call costs at most about a tenth of a cent, a cache would be a file on disk holding text derived from the user's question, and a stale cache would hide a change of the prompt. For measurement only, the evaluator saves each question's validated `Understanding` (the four lists `about`, `names`, `topics` and `phrases` and the status, no reply text) to `understanding/<number>.json` in its `--out` folder, which must be outside the repository like the run files, so the replay can reproduce the evidence of a real run without a model. This is a file of model output derived from the owner's private questions; the owner accepted it on 2026-12-24 (section 15.12), outside the repository only and never committed.
 
 ### 15.9 Tests and the offline replay
 
@@ -428,7 +428,7 @@ Test-first, invented data, a fake chat transport, no network, no real model, no 
 - each model budget stops at its cap, the code pivots keep every call of their own budgets, exactly one understanding request is made per question and none for an empty question;
 - a scripted transport error whose message holds the key shows only the type name in the notes and the trace.
 
-The gather replay cannot make the call (it never loads the key). Proposal: `gather_replay --understanding <folder>` reads `<number>.json` per question in the format of section 15.8 and runs the gather with those items; without the option, or for a question with no file, it replays the code pivots alone, as today. The report adds per question whether an understanding file was used and the coverage with and without it. Two sources of files: the evaluator's saved files after a real run (section 15.8), and, before any real run, files written by hand outside the repository by the owner or the Manager, to check whether the routes of section 15.5 would bring the must-reach verses if the model gave the expected items. A hand-written file measures the routes, not the model, and the replay cannot tell the two kinds apart, so its report always says "routes measured with the supplied items".
+The gather replay cannot make the call (it never loads the key). Proposal: `gather_replay --understanding <folder>` reads `<number>.json` per question in the format of section 15.8 and runs the gather with those items; each file goes through the same item validation as a model reply (section 15.3: four keys, at most 6 items of 60 characters, reference-like, over-long or fence-marked items dropped, a bad file gives the fallback); without the option, or for a question with no file, it replays the code pivots alone, as today. The report adds per question whether an understanding file was used and the coverage with and without it. Two sources of files: the evaluator's saved files after a real run (section 15.8), and, before any real run, files written by hand outside the repository by the owner or the Manager, to check whether the routes of section 15.5 would bring the must-reach verses if the model gave the expected items. A hand-written file measures the routes, not the model, and the replay cannot tell the two kinds apart, so its report always says "routes measured with the supplied items".
 
 ### 15.10 The `adr-039` amendment and the `CLAUDE.md` sentence
 
