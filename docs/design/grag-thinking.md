@@ -322,3 +322,144 @@ The owner answered on 2026-12-24 by accepting the four recommendations below (60
 ### 14.9 Not verified
 
 The gather time with round 2; the prompt tokens with round 2 (estimated from the real run's ratio); the prototype weighted cross-references by their votes up to 20 instead of half the votes, which row 9 needed; reading an enclosing passage whole as one unit (the prototype ranked its verses one by one, which is why 30 slots lost two verses of row 11); round-2 facts were not added to the prototype's evidence (at most 10 more facts of 300 characters, 3,000 characters, still under the cap); answer quality of any row.
+
+## 15. Understanding the question before the gather
+
+The owner decided on 2026-12-24 that the gather must know whether a question is about a person, a topic or another node of the graph, and chose to let the model identify it: one small DeepSeek call before the gather that sees only the question text and returns what the question is about. The owner answered the open decisions of this section on 2026-12-24 (section 15.12). This section designs that call (stage 0). It replaces open decision 4 of section 12, which recommended no feature call for the first run. Every number below is a proposal.
+
+### 15.1 Why (verified in the second real run and the offline re-score)
+
+The code pivots of section 3.1 only find what the question writes. Row 7 names nobody: its pivots hold no name (names 0), its windows find no verse (section 14.1), so GEN 5:24, HEB 11:5 and 2KI 2:11 never reach the evidence; row 2 names the same person and reaches all three, because the name is a pivot. Row 4 holds HEB 8:2 and HEB 9:24 but not the Nave's topic `TYPES#3` among its facts. Row 8 has no deterministic route (section 14.1). After WI-037 the offline re-score passes 8 of 13, and rows 4, 7 and 8 are the gather misses that remain. A reader of the question knows that it is about persons who did not die, about a type and its fulfilment, or about a betrayer; the code does not. The call supplies that reading as pivots, and the gather still checks each one against the graph and the text.
+
+### 15.2 What the call sends
+
+One request to the chat endpoint, over `urllib`, through the injected transport of `thinking_answer` (`urllib_transport` with a request built by the new function, so tests use a scripted fake). What leaves the machine, and nothing else:
+
+- the fixed system prompt of section 15.3 (English, a constant of the code, in the style of `grag_agent.FEATURE_PROMPT` and `thinking_answer.build_system_prompt`);
+- the question text as typed, as the only user message, with no fence (it is the user's own text, not data from the repository);
+- the request fields `model`, `messages`, `thinking: {"type": "disabled"}`, `temperature` 0, `max_tokens`, `response_format: {"type": "json_object"}`;
+- the key, only in the `Authorization` header, as for every DeepSeek call.
+
+Not sent: verse text, graph facts, labels or IRIs, the answer language, the fence token, tool schemas, the evidence, the pivots of the code, or anything else from the repository. The question is already in the `adr-037` list (section 7), so the call sends nothing new in kind; what changes is the number of calls per question, two instead of the one of `adr-039` (section 15.10).
+
+### 15.3 The prompt and what it returns
+
+Draft of the fixed system prompt:
+
+```text
+You read one question about the Bible, in Spanish or another language, and say what it is about so that a search
+can find the passages and the knowledge-graph nodes it needs. You do not answer it and you name no Bible reference. Reply with one JSON object only,
+with exactly these keys, each a list of strings (an empty list when there is nothing):
+"about": what the question is mainly about, from this set only: "person", "place", "group", "topic", "event",
+  "number", "passage";
+"names": people, places or groups the question names or clearly refers to without naming them, each once in the
+  form a Spanish Bible uses and once in English (for example "Pedro" and "Peter");
+"topics": short topic phrases in English, as a topical index of the Bible would head them, including the doctrine
+  or theme the question is about;
+"phrases": words or short phrases of at most four words that the verses about it are likely to contain in a Spanish
+  Bible: other verb forms, synonyms and set phrases of the question's key words;
+At most 6 items in each list, each item at most 60 characters. No other keys and no other text.
+```
+
+The invented example inside the prompt is a name that the graph holds and that is not one of the 13 questions; the final wording is fixed in the first code task and its tests check that the prompt holds no question of the evaluation.
+
+Validation is strict, and any failure gives the fallback (section 15.4), never an exception and never a block of the gather:
+
+- the reply must have `finish_reason` `stop` and parse with `grag_agent._json_object` (reused) to an object with exactly the four keys; a missing key, an extra key, or a value that is not a list of strings rejects the whole reply;
+- inside a valid reply, an item is dropped (not the reply) when it is empty, longer than 60 characters, holds a line break, a control character or the fence marks `<<<` or `>>>`; a list longer than 6 keeps its first 6 items; an `about` value outside the set is dropped; a phrase of more than 4 words is dropped; an item that `grag_agent.parse_references` reads as a book-chapter-verse reference is dropped (the reply carries no reference, section 15.12);
+- items are folded with `text_search.fold` and deduplicated against each other and against the code pivots of the same kind.
+
+The result is a small immutable `Understanding` (the four tuples, the status `ok` or `fallback:<reason>`, the reported token counts, `finish_reason`, the elapsed time). The fallback reasons are named, never the reply text: `transport` (any exception of the transport, by type name only), `length`, `filtered`, `json`, `keys`, `types`, `empty` (a valid reply with no item left).
+
+### 15.4 Fallback
+
+On any fallback the gather runs on the code pivots of section 3.1 alone, exactly as today: the evidence of a question whose call fails is identical to the evidence without the call (a test). There is no retry: one failure costs one note, and the question is still answered. An empty question makes no call.
+
+### 15.5 How the output becomes pivots and seeds
+
+The model items are added to the `Pivots` as their own kinds, never mixed into the code pivots, so their routes say "suggested by the model" and their calls have their own budgets (the lesson of row 3 in section 14.1, where the windows spent every `search_text` call):
+
+| Model item | Gather step | Route (weight) |
+| --- | --- | --- |
+| `names` | step 2 `search_text` (testament split as for a code name), step 3 the bridge through the text, step 4 `lookup_name` (an English form finds the English label directly) | "name suggested by the model" (10, the weight of a name hit), the bridge marks the person "likely" as today |
+| `phrases` | step 2 `search_text`, like a window | "phrase suggested by the model" (30, the weight of a window hit) |
+| `topics` | step 5 `semantic_search`, one call per topic phrase, 5 rows per class, over the topic, search-topic and person classes of the retriever | "semantic search of a model topic" (seed, then `node_passages` at 15) |
+| `about` | orders the model pivots: `person`, `place` or `group` put the model names first; `topic`, `event` or `number` put the model topics first | recorded in the trace |
+
+`grag_agent.resolve_seeds` is not called as a whole, because it would bypass the `Session` (budgets, duplicate guard, trace rows and the routes of every chunk) and repeat the semantic search of the whole question that step 5 already makes; what it does is reused in the gather's own steps: its semantic part is `semantic_search` (the same `Retriever.search`), its reference part has no counterpart (the model gives no reference; the references the question writes are read as today), and its names part is covered by `lookup_name` and the bridge. The `grag_agent.Features` type is not reused either, because its keys (`entities`, `relations`, `language`) are not what the gather needs; `_json_object` and the never-raise pattern of `extract_features` are.
+
+The model pivots run in round 1, right after the code pivots of each step, with these budgets on top of today's:
+
+| Item | Proposal |
+| --- | --- |
+| `search_text` calls for model names and phrases | 6 (the testament split counts) |
+| `lookup_name` calls for model names | 4 |
+| `semantic_search` calls for model topics | 3 |
+| seeds from model items | 6, on top of the 12 seeds |
+| `node_passages` calls for those seeds | 6 |
+| verses | no new slots: the model pivots share the 120 verses of round 1 (each model pivot is a pivot of the equal-share allocation of section 3.3) and their precise hits feed round 2 and its 60 slots (section 14.3) |
+
+So `GATHER_MAX_CALLS` rises from 250 by 6 + 4 + 3 + 6 = 19 to 269, all local. Round 2 needs no change: a precise hit of a model phrase or name is a precise hit, and a zero-hit model phrase is not a zero-hit window (the semantic search of round 2 stays on the code windows, so a bad model phrase cannot spend round-2 calls). The 60,000-character cap and the drop order of section 14.4 are unchanged; the model routes are round-1 routes.
+
+Expected effect, not verified: row 7 gets the Spanish and English forms of Enoch and Elijah as names (text hits and `lookup_name`, as in row 2) and the phrase of HEB 11:5 as a phrase; row 4 gets a topic phrase whose semantic search may reach `TYPES#3`; row 8 gets Judas Iscariot as a name and the phrase of the price of the betrayal.
+
+### 15.6 Model, thinking and cost
+
+`deepseek-flash` (a new constant `UNDERSTAND_MODEL`, separate from `THINKING_MODEL`), thinking disabled, temperature 0, `max_tokens` 800, `response_format` JSON. Reasons: the task is a short extraction, not reasoning, and thinking would add reasoning tokens, latency and cost for no use (section 4: thinking is on by default, so the field must be sent as `disabled`; note that `disambiguate.deepseek`, which `grag_agent.make_chats` uses, sends no thinking field, so the pipeline's feature call very likely thinks today, not verified and out of scope here); temperature is honoured only with thinking off (section 4). 800 tokens: the largest valid reply is 4 lists of 6 items of 60 characters, about 1,600 characters with the keys, about 550 tokens at the 3 characters a token of section 14.4; a reply cut at 800 is `length`, so a fallback.
+
+Upper bound per question, from the flash prices of section 4 and `evaluate_navigator.PRICE` (2026-12-24, read again before a run): input at most about 600 tokens (a prompt of about 350 tokens and a question of up to 1,000 characters), all a cache miss; output at most 800 tokens. Off-peak 600 x 0.15 + 800 x 0.60 per million = 0.00057 US dollars; peak 0.0011. Against the thinking call's 0.022 off-peak (section 5) that is at most 3 per cent more per question; 13 questions add at most 0.015 US dollars at peak. Latency of a short non-thinking call: not measured.
+
+### 15.7 Trace and privacy
+
+The trace adds one stage row `understand`: model, status (`ok` or `fallback:<reason>`), `finish_reason`, `prompt_cache_hit_tokens`, `prompt_cache_miss_tokens`, `completion_tokens`, elapsed seconds, and the number of items per key with the `about` values. The item texts appear only in the console trace, cut to 80 characters as the question words are today (section 7), because they repeat or paraphrase the question; `--trace-file`, the run file of the evaluator and the replay report hold only the counts, the `about` values and the routes. Never the key, the prompt or the raw reply. A transport error is reported by its type name only, as section 8 does. `--show-evidence` also prints the exact understanding request before it is sent. The call is on by default; `--no-understanding` turns it off for `ask --agent thinking` and for the evaluator, and the gather then runs on the code pivots alone. The console warning (`ask.THINKING_WARNING`) changes from one call to two: first the question alone, then the question, graph facts and verse text.
+
+### 15.8 Determinism and caching
+
+Temperature 0 does not promise the same reply twice, so the gather is deterministic given the `Understanding`, not given the question. Decision proposed here: no cache in `ask`. The call costs at most about a tenth of a cent, a cache would be a file on disk holding text derived from the user's question, and a stale cache would hide a change of the prompt. For measurement only, the evaluator saves each question's validated `Understanding` (the five lists and the status, no reply text) to `understanding/<number>.json` in its `--out` folder, which must be outside the repository like the run files, so the replay can reproduce the evidence of a real run without a model. This is a file of model output derived from the owner's private questions; the owner accepted it on 2026-12-24 (section 15.12), outside the repository only and never committed.
+
+### 15.9 Tests and the offline replay
+
+Test-first, invented data, a fake chat transport, no network, no real model, no key:
+
+- the request holds exactly the fixed system prompt and the question, with `thinking` disabled, `temperature` 0, `max_tokens` 800, JSON format, no `tools`, no fence token, no verse text and no graph fact;
+- each fallback reason (transport raising each of `URLError`, `TimeoutError`, `OSError`, `KeyError`, `ValueError`; `length`; `content_filter`; not JSON; a missing and an extra key; a value of the wrong type; nothing left after the item rules) gives the fallback, and the evidence equals the evidence without the call;
+- the item rules: a too long item, a line break, the fence marks, a seventh item, a five-word phrase, an unknown `about` value and an item that reads as a Bible reference are dropped while the rest is kept;
+- on an invented index and CSV where the question names nobody and the must-reach verse is reachable only from a name the fake reply suggests (the shape of row 7 with invented names), the verse is in the evidence with the route "name suggested by the model"; the same for a model phrase, and a model topic through the fake retriever; a reply that holds a reference reaches no verse through it;
+- each model budget stops at its cap, the code pivots keep every call of their own budgets, exactly one understanding request is made per question and none for an empty question;
+- a scripted transport error whose message holds the key shows only the type name in the notes and the trace.
+
+The gather replay cannot make the call (it never loads the key). Proposal: `gather_replay --understanding <folder>` reads `<number>.json` per question in the format of section 15.8 and runs the gather with those items; without the option, or for a question with no file, it replays the code pivots alone, as today. The report adds per question whether an understanding file was used and the coverage with and without it. Two sources of files: the evaluator's saved files after a real run (section 15.8), and, before any real run, files written by hand outside the repository by the owner or the Manager, to check whether the routes of section 15.5 would bring the must-reach verses if the model gave the expected items. A hand-written file measures the routes, not the model, and the replay cannot tell the two kinds apart, so its report always says "routes measured with the supplied items".
+
+### 15.10 The `adr-039` amendment and the `CLAUDE.md` sentence
+
+`adr-039` decides one DeepSeek call per question and lists "a fixed number of model calls per question" as a driver; this design adds a second, smaller call before the gather, so it needs an amendment of `adr-039`. The owner accepted it on 2026-12-24; the line, as written in `adr.md` under `adr-039`:
+
+> Amendment (Accepted 2026-12-24, owner): before the gather, one more DeepSeek call per question with thinking disabled may send only the fixed understanding prompt and the question text, and returns what the question is about (names, topic phrases, likely word forms); the gather adds these as its own pivots with their own budgets and routes, and on any failure or invalid reply it runs on the code pivots alone. A question then costs at most two DeepSeek calls, the second being the one thinking call of this ADR (`docs/design/grag-thinking.md` section 15, WI-038).
+
+The `CLAUDE.md` sentence on what goes to DeepSeek names `adr-037` and `adr-038`; it does not name `adr-039` or this call. The question alone is within the `adr-037` list, but the sentence would need the owner's own edit to name `adr-039` and its amendment (open decision 9 of section 12 already asks for `adr-039`). The Designer does not edit `CLAUDE.md`.
+
+`AC-FR027-08` says "exactly one request is sent" for `--agent thinking`, which this design breaks. No acceptance criterion is invented here: the owner either amends `AC-FR027-08` (proposed wording: "exactly one thinking request is sent, with thinking enabled, no tools, no temperature, the fixed system prompt, the question and the fenced evidence, and before it at most one understanding request with thinking disabled that holds only the fixed understanding prompt and the question") or adds a new criterion to `FR-027` in `.sdd/SPEC.md`. `AC-FR027-07` (the gather uses no model) still holds: the gather takes the `Understanding` as input and makes no call.
+
+### 15.11 Evaluation
+
+A new real run of the 13 questions sends them to DeepSeek twice each and needs the owner's explicit approval for that run. The 13 questions are the owner's private data: no question text, item suggested for it or must-reach mapping beyond the references already in section 9 is copied into the repository, its tests or its fixtures. The first measure is offline (section 15.9, with supplied items); the real run reports per question the understanding status, the counts per key and `about`, the coverage, pass or fail, and the cost of both calls against the estimate.
+
+### 15.12 The owner's answers and the open decisions
+
+The owner answered on 2026-12-24:
+
+1. **The `adr-039` amendment** of section 15.10: Accepted, with the wording proposed.
+2. **Saved understanding files**: yes, the evaluator saves the validated items (no verse text, no reply text) in its `--out` folder, outside the repository and never committed (section 15.8).
+3. **On by default**: yes, with `--no-understanding` to turn the call off (section 15.7).
+4. **Model references**: the owner said the model may suggest "but not as part of its own thinking: all should be based in the knowledge graph". The Manager's reading, applied here: the model returns names, topic phrases and word forms only, never a Bible reference from its memory, and every verse comes from the graph or the text search. So the reply has no `references` key, an item that reads as a reference is dropped, and there is no route for a model reference. The owner may correct this reading.
+5. **The language**: not sent (recommended no; the owner did not object).
+
+Still open for the owner:
+
+1. **`AC-FR027-08`**: amend it as worded in section 15.10, or add a new criterion.
+2. **`CLAUDE.md`** sentence (section 15.10): the owner's own edit, before the real run.
+3. **Budgets** of section 15.5 and `max_tokens` 800: proposals.
+
+### 15.13 Not verified
+
+That the model returns the expected names, topics and phrases for rows 4, 7 and 8; that a model topic phrase reaches `TYPES#3` through the semantic search; that the phrase of the price of the betrayal is a text hit of MAT 26:15 in the local Bible; the latency of the call; the real token counts (the 600 and 800 of section 15.6 are estimates); whether temperature 0 gives the same reply across calls; whether the pipeline's feature call thinks today. The answer-quality point the owner raised on row 2 (the answer should say that the person did not die) is a thinking matter, not a gather one, and this section does not address it.
