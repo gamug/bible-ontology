@@ -161,6 +161,75 @@ class GraphStoreTest(unittest.TestCase):
         self.assertEqual(self.build_index(), 2)
         self.assertEqual(self.open().label(EX + "abraham"), "Abraham")
 
+    def test_a_triple_in_two_shards_survives_the_change_of_the_first(self):
+        twin = (
+            HEAD
+            + "ex:abraham bo:parentOf ex:isaac .\nex:c1 a bo:Claim ; bo:claimSubject ex:abraham ;\n"
+            + ("    bo:claimPredicate bo:parentOf ; bo:claimObject ex:isaac ; bo:backedBy ex:p1 .\n")
+        )
+        write_shard(self.build, "alpha", "family-0002.ttl", twin)
+        self.build_index()
+        write_shard(self.build, "alpha", "family-0001.ttl", HEAD + "ex:isaac a bo:Person ; bo:labelEn 'Isaac' .\n")
+        self.assertEqual(self.build_index(), 1)
+        store = self.open()
+        self.assertEqual(
+            store.neighbours(EX + "abraham", [BO + "parentOf"]), [Edge(EX + "abraham", BO + "parentOf", EX + "isaac")]
+        )
+        self.assertEqual(store.claim_backing(EX + "c1"), [EX + "p1"])
+        self.assertEqual(len(store.claims_for(EX + "abraham", BO + "parentOf", EX + "isaac")), 1)
+
+    def test_passages_labels_and_sources_are_forgotten_with_their_shard(self):
+        self.build_index()
+        write_shard(
+            self.build,
+            "beta",
+            "passage-0001.ttl",
+            HEAD + "ex:p2 a bo:Passage ; bo:fromOrdinal 1002001 ;\n    bo:toOrdinal 1002001 .\n",
+        )
+        (self.build / "alpha.done").unlink()
+        self.assertEqual(self.build_index(), 1)
+        store = self.open()
+        self.assertIsNone(store.passage_range(EX + "p3"))
+        self.assertIsNone(store.label(EX + "topicAbraham"))
+        self.assertIsNone(store.label(EX + "abraham"))
+        self.assertIsNone(store.source(EX + "src1"))
+        self.assertEqual(store.passage_range(EX + "p2"), (1002001, 1002001))
+
+    def test_a_changed_ontology_forgets_the_shards_that_are_gone(self):
+        self.build_index()
+        (self.build / "beta.done").unlink()
+        (self.ontology / "edges.ttl").write_text(ONTOLOGY + "bo:siblingOf bo:chainable true .\n", encoding="utf-8")
+        self.assertEqual(self.build_index(), 2)
+        store = self.open()
+        self.assertIsNone(store.passage_range(EX + "p1"))
+        self.assertEqual(
+            store.neighbours(EX + "isaac", [BO + "siblingOf"]), [Edge(EX + "isaac", BO + "siblingOf", EX + "ishmael")]
+        )
+
+    def test_a_corrupt_shard_or_ontology_raises_naming_the_file(self):
+        write_shard(self.build, "beta", "passage-0001.ttl", "this is ( not turtle")
+        with self.assertRaises(GraphStoreError) as caught:
+            self.build_index()
+        self.assertIn("passage-0001.ttl", str(caught.exception))
+        (self.ontology / "edges.ttl").write_text("not turtle {", encoding="utf-8")
+        with self.assertRaises(GraphStoreError) as caught:
+            graph_store.read_chainable(self.ontology)
+        self.assertIn("edges.ttl", str(caught.exception))
+
+    def test_a_refused_index_leaves_the_file_free(self):
+        self.build_index()
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("UPDATE meta SET value = '0' WHERE key = 'complete'")
+            db.commit()
+        with self.assertRaises(GraphStoreError):
+            GraphStore(self.db)
+        self.db.unlink()  # fails on Windows while a connection is left open
+
+    def test_a_write_through_the_store_fails(self):
+        store = self.store()
+        with self.assertRaises(sqlite3.OperationalError):
+            store._db.execute("INSERT INTO label VALUES ('x', 'y', 'z')")
+
     def test_neighbours_follow_only_the_given_properties_and_are_sorted(self):
         store = self.store()
         self.assertEqual(

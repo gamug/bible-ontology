@@ -1,8 +1,8 @@
-"""Read-only graph loader over the built shards: a SQLite index of shortcut edges, claims and passages (WI-034, adr-037).
+"""Read-only graph loader over the built shards: a SQLite index of edges, claims and passages (WI-034, adr-037).
 
 The index is built from `build/<source>/<kind>-NNNN.ttl`, one shard at a time so memory stays bounded, and it is rebuilt
-only for the shards whose SHA-256 or `rdflib` version changed. `GraphStore` opens it read-only; nothing under `build/` is
-written and nothing is uploaded.
+only for the shards whose SHA-256 or `rdflib` version changed. `GraphStore` opens it read-only; nothing under
+`build/` is written and nothing is uploaded.
 """
 
 import argparse
@@ -23,7 +23,7 @@ from bible_ontology.passage import BO
 
 DEFAULT_DB = Path(".cache") / "graph" / "index.sqlite"
 DEFAULT_ONTOLOGY = Path("ontology")
-VERSION = 1  # bump when the layout or the extraction changes, so an old index is rebuilt
+VERSION = 2  # bump when the layout or the extraction changes, so an old index is rebuilt
 KINDS = ("NameMatch", "PlaceMatch", "AlignmentClaim", "Claim")  # the most specific type wins
 CLAIM_TYPES = {BO[kind]: kind for kind in KINDS}
 SCHEMA = """
@@ -31,29 +31,36 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shard (path TEXT PRIMARY KEY, sha256 TEXT NOT NULL, rdflib TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS edge (
     subject TEXT NOT NULL, predicate TEXT NOT NULL, object TEXT NOT NULL, shard TEXT NOT NULL,
-    PRIMARY KEY (subject, predicate, object)
+    PRIMARY KEY (subject, predicate, object, shard)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS edge_shard ON edge (shard);
 CREATE TABLE IF NOT EXISTS claim (
-    iri TEXT PRIMARY KEY, predicate TEXT, subject TEXT NOT NULL, object TEXT, kind TEXT NOT NULL, ambiguous INTEGER,
+    iri TEXT NOT NULL, predicate TEXT, subject TEXT NOT NULL, object TEXT, kind TEXT NOT NULL, ambiguous INTEGER,
     method TEXT, marker TEXT, descent_kind TEXT, votes INTEGER, score REAL, source TEXT, candidate_count INTEGER,
-    shard TEXT NOT NULL
+    shard TEXT NOT NULL, PRIMARY KEY (iri, shard)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS claim_subject ON claim (subject, predicate, object);
 CREATE INDEX IF NOT EXISTS claim_object ON claim (object);
 CREATE INDEX IF NOT EXISTS claim_shard ON claim (shard);
 CREATE TABLE IF NOT EXISTS backed (
-    claim TEXT NOT NULL, passage TEXT NOT NULL, shard TEXT NOT NULL, PRIMARY KEY (claim, passage)
+    claim TEXT NOT NULL, passage TEXT NOT NULL, shard TEXT NOT NULL, PRIMARY KEY (claim, passage, shard)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS backed_shard ON backed (shard);
 CREATE TABLE IF NOT EXISTS passage (
-    iri TEXT PRIMARY KEY, book_order INTEGER NOT NULL, from_ordinal INTEGER NOT NULL, to_ordinal INTEGER NOT NULL
+    iri TEXT NOT NULL, book_order INTEGER NOT NULL, from_ordinal INTEGER NOT NULL, to_ordinal INTEGER NOT NULL,
+    shard TEXT NOT NULL, PRIMARY KEY (iri, shard)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS passage_ordinals ON passage (from_ordinal, to_ordinal);
-CREATE TABLE IF NOT EXISTS label (iri TEXT PRIMARY KEY, text TEXT NOT NULL) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS source (
-    iri TEXT PRIMARY KEY, label TEXT NOT NULL, licence TEXT NOT NULL, attribution TEXT NOT NULL, url TEXT
+CREATE INDEX IF NOT EXISTS passage_shard ON passage (shard);
+CREATE TABLE IF NOT EXISTS label (
+    iri TEXT NOT NULL, text TEXT NOT NULL, shard TEXT NOT NULL, PRIMARY KEY (iri, shard)
 ) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS label_shard ON label (shard);
+CREATE TABLE IF NOT EXISTS source (
+    iri TEXT NOT NULL, label TEXT NOT NULL, licence TEXT NOT NULL, attribution TEXT NOT NULL, url TEXT,
+    shard TEXT NOT NULL, PRIMARY KEY (iri, shard)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS source_shard ON source (shard);
 """
 
 
@@ -112,7 +119,10 @@ def read_chainable(ontology: Path) -> frozenset[str]:
         raise GraphStoreError(f"{ontology}: no Turtle file of the ontology is there")
     graph = rdflib.Graph()
     for path in files:
-        graph.parse(path, format="turtle")
+        try:
+            graph.parse(path, format="turtle")
+        except (SyntaxError, ValueError, OSError) as error:
+            raise GraphStoreError(f"{path}: cannot be read as Turtle ({error})") from None
     return frozenset(
         str(subject) for subject, value in graph.subject_objects(BO.chainable) if str(value).lower() == "true"
     )
@@ -173,7 +183,12 @@ _LABELS = {BO.labelEn, RDFS.label}
 def parse_shard(path: Path, chainable: Iterable[str]) -> dict[str, list]:
     """The rows of one shard: shortcut edges, claims with their backing, passages, labels and sources."""
     graph = rdflib.Graph()
-    graph.parse(path, format="turtle")
+    try:
+        graph.parse(path, format="turtle")
+    except (SyntaxError, ValueError, OSError) as error:
+        raise GraphStoreError(
+            f"{path}: cannot be read as Turtle ({error}); rebuild it with `uv run python -m bible_ontology.convert`"
+        ) from None
     wanted = {URIRef(p) for p in chainable}
     types: dict = {}
     props: dict = {}
@@ -260,18 +275,14 @@ def _finished_shards(build: Path) -> list[tuple[str, Path]]:
 
 
 def _insert(db: sqlite3.Connection, path: str, rows: dict[str, list]) -> None:
-    db.executemany("INSERT OR IGNORE INTO edge VALUES (?,?,?,?)", [(*row, path) for row in rows["edge"]])
-    db.executemany(
-        "INSERT OR REPLACE INTO claim VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [(*r, path) for r in rows["claim"]]
-    )
-    db.executemany("INSERT OR IGNORE INTO backed VALUES (?,?,?)", [(*row, path) for row in rows["backed"]])
-    db.executemany("INSERT OR REPLACE INTO passage VALUES (?,?,?,?)", rows["passage"])
-    db.executemany("INSERT OR REPLACE INTO label VALUES (?,?)", rows["label"])
-    db.executemany("INSERT OR REPLACE INTO source VALUES (?,?,?,?,?)", rows["source"])
+    for table, marks in (("edge", 4), ("claim", 14), ("backed", 3), ("passage", 5), ("label", 3), ("source", 6)):
+        db.executemany(
+            f"INSERT OR REPLACE INTO {table} VALUES ({','.join('?' * marks)})", [(*row, path) for row in rows[table]]
+        )
 
 
 def _forget(db: sqlite3.Connection, path: str) -> None:
-    for table in ("edge", "claim", "backed"):
+    for table in ("edge", "claim", "backed", "passage", "label", "source"):
         db.execute(f"DELETE FROM {table} WHERE shard = ?", (path,))
     db.execute("DELETE FROM shard WHERE path = ?", (path,))
 
@@ -347,17 +358,21 @@ class GraphStore:
             raise GraphStoreError(
                 f"{db}: no graph index there; build it with `uv run python -m bible_ontology.graph_store`"
             )
+        self._db = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True, check_same_thread=False)
         try:
-            self._db = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True, check_same_thread=False)
             complete = self._db.execute("SELECT value FROM meta WHERE key = 'complete'").fetchone()
             stamp = self._db.execute("SELECT value FROM meta WHERE key = 'stamp'").fetchone()
+            if not complete or complete[0] != "1" or not stamp:
+                raise GraphStoreError(
+                    f"{db}: the graph index is not finished; run `uv run python -m bible_ontology.graph_store`"
+                )
+            self._chainable = frozenset(json.loads(stamp[0])["chainable"])
         except sqlite3.Error as error:
+            self._db.close()
             raise GraphStoreError(f"{db}: cannot be read as the graph index ({error}); rebuild it") from None
-        if not complete or complete[0] != "1" or not stamp:
-            raise GraphStoreError(
-                f"{db}: the graph index is not finished; run `uv run python -m bible_ontology.graph_store`"
-            )
-        self._chainable = frozenset(json.loads(stamp[0])["chainable"])
+        except BaseException:
+            self._db.close()
+            raise
 
     def close(self) -> None:
         self._db.close()
@@ -370,63 +385,51 @@ class GraphStore:
         if not props:
             return []
         marks = ",".join("?" * len(props))
-        query = f"SELECT subject, predicate, object FROM edge WHERE subject = ? AND predicate IN ({marks}) ORDER BY predicate, object"
+        query = (
+            f"SELECT DISTINCT subject, predicate, object FROM edge WHERE subject = ? AND predicate IN ({marks}) "
+            "ORDER BY predicate, object"
+        )
         return [Edge(*row) for row in self._db.execute(query, (iri, *props))]
 
-    def _claims(self, where: str, args: tuple) -> list[Claim]:
-        query = (
-            "SELECT iri, kind, predicate, subject, object, marker, descent_kind, votes, score, source, ambiguous, method, "
-            f"candidate_count FROM claim WHERE {where} ORDER BY iri"
-        )
-        claims = []
-        for (
-            iri,
-            kind,
-            predicate,
-            subject,
-            obj,
-            marker,
-            descent,
-            votes,
-            score,
-            source,
-            ambiguous,
-            method,
-            count,
-        ) in self._db.execute(query, args).fetchall():
-            claims.append(
-                Claim(
-                    iri,
-                    kind,
-                    predicate,
-                    subject,
-                    obj,
-                    tuple(self.claim_backing(iri)),
-                    marker,
-                    descent,
-                    votes,
-                    score,
-                    source,
-                    None if ambiguous is None else bool(ambiguous),
-                    method,
-                    count,
-                )
-            )
-        return claims
-
     def claims_for(self, subject: str, predicate: str | None, obj: str) -> list[Claim]:
-        """The claims with this subject, predicate (None matches a claim with no predicate, such as a name match) and object."""
-        return self._claims("subject = ? AND predicate IS ? AND object = ?", (subject, predicate, obj))
+        """The claims of this subject, predicate and object; None matches a claim with no predicate (a name match)."""
+        query = (
+            "SELECT DISTINCT iri, kind, predicate, subject, object, marker, descent_kind, votes, score, source, "
+            "ambiguous, method, candidate_count FROM claim WHERE subject = ? AND predicate IS ? AND object = ? "
+            "ORDER BY iri"
+        )
+        found = {}
+        for row in self._db.execute(query, (subject, predicate, obj)):
+            found.setdefault(row[0], row)
+        backing = self._backing(list(found))
+        return [
+            Claim(
+                row[0], row[1], row[2], row[3], row[4], backing.get(iri, ()), row[5], row[6], row[7], row[8], row[9],
+                None if row[10] is None else bool(row[10]), row[11], row[12],
+            )
+            for iri, row in found.items()
+        ]  # fmt: skip
+
+    def _backing(self, claims: list[str]) -> dict[str, tuple[str, ...]]:
+        """The backing passages of many claims, in few queries."""
+        found: dict[str, list[str]] = {}
+        for start in range(0, len(claims), 500):
+            chunk = claims[start : start + 500]
+            query = (
+                f"SELECT DISTINCT claim, passage FROM backed WHERE claim IN ({','.join('?' * len(chunk))}) "
+                "ORDER BY claim, passage"
+            )
+            for claim, passage in self._db.execute(query, chunk):
+                found.setdefault(claim, []).append(passage)
+        return {claim: tuple(passages) for claim, passages in found.items()}
 
     def claim_backing(self, claim_iri: str) -> list[str]:
-        return [
-            r[0] for r in self._db.execute("SELECT passage FROM backed WHERE claim = ? ORDER BY passage", (claim_iri,))
-        ]
+        return list(self._backing([claim_iri]).get(claim_iri, ()))
 
     def name_matches(self, iri: str) -> list[NameMatch]:
         query = (
-            "SELECT subject, object, ambiguous, method, candidate_count, source FROM claim "
-            "WHERE kind = 'NameMatch' AND (subject = ? OR object = ?) ORDER BY subject, object, iri"
+            "SELECT DISTINCT subject, object, ambiguous, method, candidate_count, source FROM claim "
+            "WHERE kind = 'NameMatch' AND (subject = ? OR object = ?) ORDER BY subject, object, method"
         )
         return [
             NameMatch(subject, target, bool(ambiguous), method or "", count or 0, source)
@@ -434,21 +437,25 @@ class GraphStore:
         ]
 
     def passage_range(self, iri: str) -> tuple[int, int] | None:
-        row = self._db.execute("SELECT from_ordinal, to_ordinal FROM passage WHERE iri = ?", (iri,)).fetchone()
+        query = "SELECT from_ordinal, to_ordinal FROM passage WHERE iri = ? ORDER BY shard LIMIT 1"
+        row = self._db.execute(query, (iri,)).fetchone()
         return (row[0], row[1]) if row else None
 
     def passages_in(self, from_ordinal: int, to_ordinal: int, limit: int) -> list[str]:
-        query = "SELECT iri FROM passage WHERE from_ordinal <= ? AND to_ordinal >= ? ORDER BY from_ordinal, to_ordinal, iri LIMIT ?"
+        query = (
+            "SELECT iri FROM passage WHERE from_ordinal <= ? AND to_ordinal >= ? "
+            "GROUP BY iri ORDER BY min(from_ordinal), min(to_ordinal), iri LIMIT ?"
+        )
         return [r[0] for r in self._db.execute(query, (to_ordinal, from_ordinal, limit))]
 
     def source(self, iri: str) -> Source | None:
         row = self._db.execute(
-            "SELECT iri, label, licence, attribution, url FROM source WHERE iri = ?", (iri,)
+            "SELECT iri, label, licence, attribution, url FROM source WHERE iri = ? ORDER BY shard LIMIT 1", (iri,)
         ).fetchone()
         return Source(*row) if row else None
 
     def label(self, iri: str) -> str | None:
-        row = self._db.execute("SELECT text FROM label WHERE iri = ?", (iri,)).fetchone()
+        row = self._db.execute("SELECT text FROM label WHERE iri = ? ORDER BY shard LIMIT 1", (iri,)).fetchone()
         return row[0] if row else None
 
 
