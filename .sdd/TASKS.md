@@ -18,7 +18,7 @@ This Work Item implements `FR-026`: a console chat that finds, for a typed quest
 
 ### TASK-128 - Search the retrieval dataset
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-033
 - **Depends on:** TASK-124 (complete, see `CHANGELOG.md`)
 - **Acceptance criteria:** AC-FR026-01
