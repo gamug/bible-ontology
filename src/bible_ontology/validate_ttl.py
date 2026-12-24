@@ -95,14 +95,37 @@ def changed(root: Path, base: str) -> list[Path]:
     return [root / line for line in out.splitlines() if line]
 
 
+def check_whole_graph(folder: Path, root: Path, jobs: int = 1) -> int:
+    """Check every Turtle file under `folder`, merged with the ontology, against all the shapes (release step, adr-036).
+
+    The shape check is `checking.check_graph`, the one the conversion uses. Returns the number of violations."""
+    from bible_ontology.checking import check_graph
+
+    files = sorted(folder.rglob("*.ttl"))
+    if not files:
+        print(f"FAIL {folder}: no Turtle file to check")
+        return 1
+    data = _load((root / "ontology").glob("*.ttl"))
+    data += _load(files)
+    found = check_graph(data, _shapes(root), jobs=jobs)
+    violations = [f for f in found if f.severity != "Warning"]
+    for finding in violations[:10]:
+        print(f"FAIL {finding.node}: {finding.message or 'shape violation'}")
+    print(f"{len(files)} files, {len(found) - len(violations)} warnings, {len(violations)} violations")
+    return len(violations)
+
+
 def main(argv=None, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(prog="bible_ontology.validate_ttl", description="Validate changed Turtle files.")
     parser.add_argument("files", nargs="*", type=Path, help="files to check instead of the diff")
     parser.add_argument("--base", default="origin/master", help="the pull request base to diff against")
     parser.add_argument("--all", action="store_true", help="check every Turtle file")
+    parser.add_argument("--graph", type=Path, help="check the whole graph of the Turtle files in this folder")
     args = parser.parse_args(argv)
     root = root or Path(__file__).resolve().parents[2]
 
+    if args.graph:
+        return 1 if check_whole_graph(args.graph, root) else 0
     if args.files:
         files = [path if path.is_absolute() else root / path for path in args.files]
     elif args.all:
