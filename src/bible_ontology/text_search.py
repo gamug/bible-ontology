@@ -55,6 +55,12 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d{3})*")
 _folded: "WeakKeyDictionary[Bible, tuple[list[int], list[str]]]" = WeakKeyDictionary()
 
 
+def _show(value: object, width: int = 40) -> str:
+    """A user value for an error message, cut to `width` characters with an ellipsis."""
+    text = repr(value)
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
 def _one(feminine: bool, apocope: bool) -> str:
     return "una" if feminine else "un" if apocope else "uno"
 
@@ -90,7 +96,7 @@ def _group(n: int, feminine: bool, apocope: bool) -> str:
 def number_words(n: int) -> list[str]:
     """The Spanish word forms of 0 to 999,999, masculine and feminine, accented as in the text (no folding)."""
     if not 0 <= n <= MAX_NUMBER:
-        raise ValueError(f"number must be 0 to {MAX_NUMBER}, got {n}")
+        raise ValueError(f"number must be 0 to {MAX_NUMBER}, got {_show(n)}")
     if n == 0:
         return ["cero"]
     thousands, rest = divmod(n, 1000)
@@ -191,7 +197,7 @@ def _index(bible: Bible) -> tuple[list[int], list[str]]:
 
 def _book(value: int | str, name: str) -> int:
     if isinstance(value, bool):
-        raise TypeError(f"{name} must be a USFM code such as GEN or a book order 1 to 66, got {value!r}")
+        raise TypeError(f"{name} must be a USFM code such as GEN or a book order 1 to 66, got {_show(value)}")
     if isinstance(value, int) and value in USFM:
         return value
     if isinstance(value, str):
@@ -201,7 +207,7 @@ def _book(value: int | str, name: str) -> int:
                 return order
         if text.isdigit() and int(text) in USFM:
             return int(text)
-    raise ValueError(f"{name} must be a USFM code such as GEN or a book order 1 to 66, got {value!r}")
+    raise ValueError(f"{name} must be a USFM code such as GEN or a book order 1 to 66, got {_show(value)}")
 
 
 def _limit(limit: int | None) -> int:
@@ -209,7 +215,7 @@ def _limit(limit: int | None) -> int:
     if limit is None:
         return MAX_LIMIT
     if isinstance(limit, bool) or not isinstance(limit, int):
-        raise TypeError(f"limit must be a whole number 1 to {MAX_LIMIT}, got {limit!r}")
+        raise TypeError(f"limit must be a whole number 1 to {MAX_LIMIT}, got {_show(limit)}")
     return max(1, min(limit, MAX_LIMIT))
 
 
@@ -241,8 +247,9 @@ def search_text(
 
     `book_from` and `book_to` are a USFM code ("GEN") or a book order (1 to 66), both ends included; with only
     `book_from` the search runs to the end of the Bible, with only `book_to` from the start. Hits come in Bible
-    order, at most `limit` (None is 20, clamped to 1 to 20, a non-integer is an error), with `"truncated": true` when more exist. Errors are returned as
-    `{"error": ...}`, never raised.
+    order, at most `limit` (None is 20, clamped to 1 to 20, a non-integer is an error), with
+    `"truncated": true` when more exist and `"queries_truncated": true` when the query expansion was cut at 16.
+    Errors are returned as `{"error": ...}`, never raised.
     """
     if not isinstance(query, str) or not query.strip():
         return {"error": "the query is empty; give a word, a phrase or a number"}

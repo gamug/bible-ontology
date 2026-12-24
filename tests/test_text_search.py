@@ -231,3 +231,29 @@ def test_book_range_includes_both_ends(tmp_path):
     bible = make_bible(tmp_path, [(b, 1, 1, "palabra") for b in (1, 2, 3, 4)])
     refs = [h["reference"] for h in search_text(bible, "palabra", book_from="EXO", book_to=3)["hits"]]
     assert refs == ["EXO 1:1", "LEV 1:1"]
+
+
+def test_exactly_sixteen_queries_is_not_truncated(bible):
+    assert len(expand_query("500 y 500 y 500 y 500")) == 16
+    assert "queries_truncated" not in search_text(bible, "500 y 500 y 500 y 500")
+
+
+def test_more_than_sixteen_queries_is_truncated(bible):
+    assert len(expand_query("500 y 500 y 500 y 500 y 500")) == 16
+    assert search_text(bible, "500 y 500 y 500 y 500 y 500")["queries_truncated"] is True
+
+
+def test_none_books_mean_first_and_last(bible):
+    refs = [h["reference"] for h in search_text(bible, "mil", book_from=None, book_to=None)["hits"]]
+    assert refs[0] == "GEN 1:1"
+    assert refs[-1] == "REV 7:4"
+
+
+def test_error_messages_cap_echoed_values(bible):
+    junk = "x" * 500
+    for kwargs in ({"book_from": junk}, {"book_to": junk}, {"limit": junk}):
+        message = search_text(bible, "zorro", **kwargs)["error"]
+        assert junk not in message
+        assert len(message) < 200
+        assert "…" in message
+    assert len(str(search_text(bible, str(10**300))["error"])) < 200
