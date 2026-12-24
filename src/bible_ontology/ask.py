@@ -112,12 +112,18 @@ def main(
     except (GraphStoreError, OSError) as error:
         print(f"ask: {error}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("ask: interrupted; run it again to resume", file=sys.stderr)
+        return 130
     try:
         try:
             bible = load_bible(Path(args.bible))
         except BibleTextError as error:
             print(f"ask: {error}; put the Bible CSV there or pass --bible", file=sys.stderr)
             return 2
+        except KeyboardInterrupt:
+            print("ask: interrupted", file=sys.stderr)
+            return 130
         if load_model:
             try:
                 retriever.encoder = make_encoder(args.model_dir, not args.gpu)

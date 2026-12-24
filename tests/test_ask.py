@@ -46,7 +46,11 @@ ANSWER = "Abraham was the father of Isaac [GEN 1:1]."
 
 
 class FakeRetriever:
+    def __init__(self):
+        self.tops = []
+
     def search(self, question, top=3):
+        self.tops.append(top)
         return {"AiDescription": [Hit(0.9, "a", EX + "abraham", "d")]}
 
     def names(self, question, limit=5):
@@ -226,6 +230,7 @@ def test_the_key_never_reaches_the_output_or_the_error_stream(world, monkeypatch
 def test_a_failing_question_prints_one_line_and_the_loop_continues(world):
     class Broken(FakeRetriever):
         def __init__(self, errors):
+            super().__init__()
             self.errors = list(errors)
 
         def search(self, question, top=3):
@@ -281,7 +286,7 @@ def test_the_depth_and_top_must_be_positive(world):
         ask.main([*args(world), "--depth", "0"], retriever=FakeRetriever(), chat=FakeChat())
 
 
-def test_a_changed_shard_is_the_only_one_parsed_again(world, monkeypatch):
+def test_a_rerun_over_unchanged_shards_calls_parse_shard_zero_times(world, monkeypatch):
     run(world, [])
     calls = []
     real = graph_store.parse_shard
@@ -335,3 +340,19 @@ def test_an_unexpected_network_or_parse_error_prints_one_line_and_the_loop_conti
     code, out, err, _ = run(world, ["a", "b"], chat=FakeChat(FEATURES, FEATURES, ANSWER), retriever=Failing())
     assert code == 0 and ANSWER in out
     assert err.count("\n") == 1 and "Traceback" not in err and "secret" not in err
+
+
+def test_top_reaches_the_retriever_end_to_end(world):
+    retriever = FakeRetriever()
+    run(world, ["q"], "--top", "5", retriever=retriever)
+    assert retriever.tops == [5]
+
+
+@pytest.mark.parametrize("target", ["build_index", "load_bible"])
+def test_ctrl_c_while_the_index_or_the_bible_loads_exits_130(world, monkeypatch, target):
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(ask, target, interrupted)
+    code, _, err, _ = run(world, ["q"])
+    assert code == 130 and err.count("\n") == 1 and "Traceback" not in err
