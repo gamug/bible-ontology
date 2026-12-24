@@ -116,3 +116,37 @@ class ValidateTtlTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WholeGraphTest(unittest.TestCase):
+    """`--graph <folder>` checks all the Turtle files of a folder together with the ontology (adr-036)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        shutil.copytree(ONTOLOGY, self.root / "ontology")
+        shutil.copytree(FIXTURES, self.root / "tests" / "fixtures" / "shapes")
+
+    def graph_folder(self, name: str) -> Path:
+        folder = self.root / "staged"
+        folder.mkdir()
+        shutil.copy(self.root / "tests" / "fixtures" / "shapes" / "all" / name, folder / "part.ttl")
+        return folder
+
+    def test_a_conforming_graph_passes(self):
+        code, out = run(self.root, "--graph", str(self.graph_folder("conforming.ttl")))
+        self.assertEqual((code, out.splitlines()[-1].endswith("0 violations")), (0, True))
+
+    def test_a_violation_fails(self):
+        folder = self.graph_folder("conforming.ttl")
+        (folder / "bad.ttl").write_text(
+            "<urn:x:claim> a <https://gamug.github.io/bible-ontology/ns#Claim> .\n", encoding="utf-8"
+        )
+        code, out = run(self.root, "--graph", str(folder))
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL", out)
+
+    def test_an_empty_folder_fails(self):
+        (self.root / "empty").mkdir()
+        self.assertEqual(run(self.root, "--graph", str(self.root / "empty"))[0], 1)

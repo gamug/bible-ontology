@@ -5,9 +5,12 @@ argument of `HuggingFaceClient`; it is never printed, logged or put in a message
 its type only, because its text may echo a request).
 """
 
+import argparse
 import contextlib
 import copy
 import json
+import os
+import sys
 import tempfile
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
@@ -314,3 +317,89 @@ class HuggingFaceClient:
             if commit.title == wanted:
                 return commit.commit_id
         return ""
+
+
+TOKEN_VARIABLE = "HF_TOKEN"
+
+
+def _line(text: str) -> None:
+    print(text, flush=True)
+
+
+def main(argv=None, *, make_client=None, pins=None) -> int:
+    """The publish command (adr-036): verify both staging branches; with `--promote`, promote them too.
+
+    Without `--promote` nothing on the Hub changes (the dry run). The token comes only from the environment variable
+    `HF_TOKEN`, never from an argument, and is never printed. `make_client(repository, token)` and `pins` are for tests.
+    Returns 0 only when everything asked for succeeded.
+    """
+    parser = argparse.ArgumentParser(
+        prog="bible_ontology.publish",
+        description="Verify the staged files of the Hugging Face repositories against the release manifest "
+        f"(dry run); with --promote, promote them to main. The token is read from ${TOKEN_VARIABLE}.",
+    )
+    parser.add_argument("--tag", required=True, help="the release tag; the manifest must record the same tag")
+    parser.add_argument("--manifest", required=True, type=Path, help="the committed manifest, releases/<tag>.json")
+    parser.add_argument("--promote", action="store_true", help="promote staging to main (without it: dry run)")
+    parser.add_argument("--download", type=Path, help="keep the verified files in this folder (graph/, retrieval/)")
+    parser.add_argument("--out", type=Path, help="with --promote, where the filled manifest copy is written")
+    args = parser.parse_args(argv)
+
+    token = os.environ.get(TOKEN_VARIABLE, "").strip()
+    if not token:
+        print(f"publish: the environment variable {TOKEN_VARIABLE} is not set", file=sys.stderr)
+        return 2
+    try:
+        data = json.loads(args.manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"publish: the manifest cannot be read ({type(error).__name__})", file=sys.stderr)
+        return 2
+    if not isinstance(data, dict):
+        print("publish: the manifest is not a JSON object", file=sys.stderr)
+        return 2
+    if data.get("tag") != args.tag:
+        print(f"publish: the manifest records the tag {data.get('tag')!r}, not {args.tag!r}", file=sys.stderr)
+        return 2
+
+    make = make_client or (lambda repository, secret: HuggingFaceClient(repository, secret))
+    graph_client = make(GRAPH_REPOSITORY, token)
+    retrieval_client = make(RETRIEVAL_REPOSITORY, token) if data.get("retrieval") else None
+    notes: list[str] = []
+    _line(f"[publish] verifying the staging branches for {args.tag} (downloads every file, this takes a while)")
+    try:
+        if args.promote:
+            _line("[publish] promoting: verify both repositories, then merge each staging branch into main")
+            result = promote(data, graph_client, retrieval_client, pins=pins, notes=notes)
+        else:
+            lines = verify_staging(data, graph_client, retrieval_client, args.download, pins=pins, notes=notes)
+            if lines:
+                raise PublishError("staging is not verified:\n" + "\n".join(lines))
+            result = None
+    except PublishError as error:
+        for note in notes:
+            _line(f"note: {note}")
+        print(f"publish: {error}", file=sys.stderr)
+        return 1
+    except ManifestError as error:
+        print(f"publish: {' '.join(str(error).split())}", file=sys.stderr)
+        return 1
+    except Exception as error:  # noqa: BLE001 - a Hub or network error: its type only, the text may echo a token
+        print(f"publish: a client call failed ({type(error).__name__})", file=sys.stderr)
+        return 1
+    for note in notes:
+        _line(f"note: {note}")
+    if result is None:
+        _line("[publish] verified: dry run, nothing was changed")
+        return 0
+    out = args.out or Path("build") / f"release-{args.tag}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(_serialise(result["manifest"]))
+    _line(f"[publish] promoted; graph revision {result['graph_revision']}")
+    if result["retrieval_revision"]:
+        _line(f"[publish] retrieval revision {result['retrieval_revision']}")
+    _line(f"[publish] wrote the filled manifest to {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

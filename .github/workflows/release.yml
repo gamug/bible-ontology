@@ -1,0 +1,43 @@
+name: release
+
+# adr-036: pushing a release tag is the owner's approval. CI verifies the files staged on the Hugging Face repositories
+# against the committed manifest, validates the graph, then promotes staging to main. Never runs on a pull request.
+on:
+  push:
+    tags: ["v*"]
+
+# Only the release upload needs write access; the Hugging Face token is a secret, not a permission.
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120  # the SHACL step loads about three million triples
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install locked dependencies
+        run: uv sync --locked --group publish
+      - name: Dry run, keeping the verified files
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: >-
+          uv run python -m bible_ontology.publish
+          --tag "$GITHUB_REF_NAME" --manifest "releases/$GITHUB_REF_NAME.json" --download staged
+      - name: SHACL validation of the whole graph
+        run: uv run python -m bible_ontology.validate_ttl --graph staged/graph
+      # The second verification is deliberate: the promotion never trusts an earlier step.
+      - name: Promote
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: >-
+          uv run python -m bible_ontology.publish
+          --tag "$GITHUB_REF_NAME" --manifest "releases/$GITHUB_REF_NAME.json"
+          --promote --out "build/release-$GITHUB_REF_NAME.json"
+      - name: Attach the filled manifest to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Release $GITHUB_REF_NAME";
+          gh release upload "$GITHUB_REF_NAME" "build/release-$GITHUB_REF_NAME.json" --clobber
