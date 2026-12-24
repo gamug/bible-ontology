@@ -145,3 +145,92 @@ def test_a_different_import_error_is_not_reported_as_a_missing_group(world, monk
     assert code == 2
     assert "ImportError" in err and "uv sync --group agent" not in err
     assert "Traceback" not in err and out == ""
+
+
+# --- round 2: the trace file keeps references and numbers only; the path is checked first
+
+
+def file_row(arguments):
+    (row,) = ask._trace_lines(FakeSession(arguments), for_file=True)
+    return row["arguments"]
+
+
+def test_the_file_trace_replaces_free_text_with_its_length():
+    kept = file_row({"query": LONG, "limit": 5, "flag": True, "reference": "LUK 23:43", "kind": "Person"})
+    assert kept["query"] == f"<{len(LONG)} chars>"
+    assert kept["limit"] == 5 and kept["flag"] is True
+    assert kept["reference"] == "LUK 23:43" and kept["kind"] == "Person"
+    assert LONG[:20] not in json.dumps(kept, ensure_ascii=False)
+
+
+def test_the_file_trace_treats_list_items_the_same_way():
+    assert file_row({"refs": ["GEN 1:1", LONG], "n": [1, 2]}) == {
+        "refs": ["GEN 1:1", f"<{len(LONG)} chars>"],
+        "n": [1, 2],
+    }
+
+
+def test_a_short_verse_like_phrase_over_12_characters_is_replaced():
+    assert file_row({"query": "la tierra estaba"}) == {"query": "<16 chars>"}
+
+
+def test_the_console_trace_keeps_the_80_character_cap():
+    (row,) = ask._trace_lines(FakeSession({"query": LONG}))
+    assert row["arguments"]["query"] == LONG[:80] + "…"
+
+
+def run_with_trace_file(world, path):
+    return console(world, ["Who?"], "--agent", "navigator", "--trace-file", str(path))
+
+
+def test_a_directory_is_rejected_before_anything_else(world):
+    code, out, err = run_with_trace_file(world, world)
+    assert code == 2 and "trace-file" in err and "Traceback" not in err and out == ""
+
+
+def test_a_missing_parent_folder_is_rejected(world):
+    code, _, err = run_with_trace_file(world, world / "nope" / "t.jsonl")
+    assert code == 2 and "trace-file" in err and "Traceback" not in err
+
+
+def test_an_existing_source_like_file_is_rejected_and_left_untouched(world):
+    path = world / "module.py"
+    data = b"import os\nprint('hello')\n"
+    path.write_bytes(data)
+    code, _, err = run_with_trace_file(world, path)
+    assert code == 2 and "trace-file" in err and "Traceback" not in err
+    assert path.read_bytes() == data
+
+
+@pytest.mark.parametrize("first", ["[1, 2]\n", '{"name": "x"}\n', "\xff\xfe\n"])
+def test_a_first_line_that_is_not_a_trace_row_is_rejected(world, first):
+    path = world / "other.txt"
+    path.write_bytes(first.encode("latin-1"))
+    code, _, _ = run_with_trace_file(world, path)
+    assert code == 2
+    assert path.read_bytes() == first.encode("latin-1")
+
+
+def test_an_unwritable_path_is_rejected(world, monkeypatch):
+    real = Path.open
+
+    def deny(self, mode="r", *a, **k):
+        if "a" in mode or "w" in mode:
+            raise PermissionError("no")
+        return real(self, mode, *a, **k)
+
+    monkeypatch.setattr(Path, "open", deny)
+    code, _, err = run_with_trace_file(world, world / "t.jsonl")
+    assert code == 2 and "trace-file" in err and "Traceback" not in err
+
+
+def test_the_path_is_checked_before_the_key_and_the_index(world):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stderr(err):
+        code = ask.main(args(world, "--agent", "navigator", "--trace-file", str(world)), out=out)
+    assert code == 2 and "LLM_API_KEY" not in err.getvalue()
+    assert not (world / "index.sqlite").exists()
+
+
+def test_check_citations_works_without_the_books_table():
+    assert ask.check_citations("ver gen 1:1 y Jhn 3:16", ["GEN 1:1"]) == ["JHN 3:16"]

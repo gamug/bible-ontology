@@ -99,5 +99,26 @@ def test_a_verse_like_query_stays_out_of_the_trace_file_and_the_console_trace(wo
         world, [tool_call("search_text", query=LONG), text("Fin")], "--trace", "--trace-file", str(path)
     )
     raw = path.read_text(encoding="utf-8")
-    assert "search_text" in raw and LONG[:80] in raw
-    assert LONG[:81] not in raw and LONG[:81] not in out
+    assert "search_text" in raw and f"<{len(LONG)} chars>" in raw
+    assert LONG[:20] not in raw
+    assert LONG[:80] in out and LONG[:81] not in out
+
+
+def test_the_trace_file_has_no_free_text_but_keeps_references_and_numbers(world):
+    from test_ask_navigator import LONG
+
+    path = world / "trace.jsonl"
+    script = [tool_call("search_text", query=LONG, limit=5), tool_call("read_verses", reference="GEN 1:1"), text("Fin")]
+    navigate(world, script, "--trace-file", str(path))
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert rows[0]["arguments"]["query"] == f"<{len(LONG)} chars>" and rows[0]["arguments"]["limit"] == 5
+    assert rows[1]["arguments"]["reference"] == "GEN 1:1"
+    assert LONG[:20] not in path.read_text(encoding="utf-8")
+
+
+def test_a_previous_trace_file_is_emptied_at_the_start(world):
+    path = world / "trace.jsonl"
+    old = json.dumps({"tool": "old_tool", "arguments": {}, "references": [], "hits": 0, "result_chars": 0})
+    path.write_text(old + "\n" + old + "\n", encoding="utf-8")
+    navigate(world, [text("Fin")], "--trace-file", str(path), lines=())
+    assert path.read_text(encoding="utf-8") == ""

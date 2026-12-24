@@ -6,6 +6,7 @@ never printed. The only file written is the SQLite graph index, built on the fir
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -47,7 +48,7 @@ def check_citations(answer_text: str, read: Iterable[str], books: dict[str, int]
 
     A range counts only if every verse in it was read; a whole chapter counts if one verse of it was read.
     """
-    table = books if books is not None else {code: order for order, code in USFM.items()}
+    table = books if books is not None else _TABLE
     read_set = {o for span in parse_references(" ".join(read), table) for o in range(span[0], span[1] + 1)}
     flagged: list[str] = []
     for first, last in parse_references(answer_text, table):
@@ -62,6 +63,31 @@ def check_citations(answer_text: str, read: Iterable[str], books: dict[str, int]
             if text not in flagged:
                 flagged.append(text)
     return flagged
+
+
+def check_trace_path(path: Path) -> str | None:
+    """Why the path cannot take a trace file, or None. An existing non-empty file must already be a trace file."""
+    if path.is_dir():
+        return "it is a folder"
+    if not path.parent.is_dir():
+        return "its parent folder does not exist"
+    try:
+        if path.exists() and path.stat().st_size:
+            with path.open("rb") as handle:
+                first = handle.readline()
+            row = json.loads(first.decode("utf-8"))
+            if not isinstance(row, dict) or "tool" not in row:
+                raise ValueError
+        existed = path.exists()
+        with path.open("a", encoding="utf-8"):
+            pass
+        if not existed:
+            path.unlink()
+    except (ValueError, UnicodeDecodeError):
+        return "the file exists and is not a trace file (its first line is not a JSON row with a tool)"
+    except OSError:
+        return "it cannot be written"
+    return None
 
 
 def _positive(value: str) -> int:
@@ -84,6 +110,7 @@ def _show(chat: ChatFn, out) -> ChatFn:
     return shown
 
 
+_TABLE = {code.lower(): order for order, code in USFM.items()}  # the USFM codes, the default book table
 TRACE_TEXT_CAP = 80  # characters of a string argument kept in the trace
 TRACE_LIST_CAP = 10  # items of a list argument kept in the trace
 
@@ -110,19 +137,48 @@ def _trace_arguments(arguments: dict) -> dict:
     return kept
 
 
-def _trace_lines(session) -> list[dict]:
+_REFERENCE_ARGUMENT = re.compile(
+    r"(?:[1-3]\s?)?[^\W\d_]+\.?(?:\s[^\W\d_]+\.?){0,2}\s\d{1,3}(?:\s*:\s*\d{1,3})?"
+    r"(?:\s*[-\u2013]\s*(?:\d{1,3}\s*:\s*)?\d{1,3})?"
+)
+FILE_TOKEN_CAP = 12  # characters of a plain token (a name, a kind) kept in the trace file
+
+
+def _file_scalar(value):
+    """A value for the trace file: numbers, booleans, references and short tokens; other text becomes its length."""
+    if isinstance(value, str):
+        reference = len(value) <= 40 and _REFERENCE_ARGUMENT.fullmatch(value) and parse_references(value, _TABLE)
+        if reference or len(value) <= FILE_TOKEN_CAP:
+            return value
+        return f"<{len(value)} chars>"
+    return _scalar(value)
+
+
+def _file_arguments(arguments: dict) -> dict:
+    kept = {}
+    for name, value in arguments.items():
+        if isinstance(value, (list, tuple)):
+            items = [_file_scalar(v) for v in value]
+            if len(items) <= TRACE_LIST_CAP and _DROP not in items:
+                kept[name] = items
+        elif (item := _file_scalar(value)) is not _DROP:
+            kept[name] = item
+    return kept
+
+
+def _trace_lines(session, *, for_file: bool = False) -> list[dict]:
     """The tool calls of a session as rows: tool, arguments, references, hits and result size; never verse text."""
     return [
         {
             "tool": row["tool"],
-            "arguments": _trace_arguments(row["arguments"]),
+            "arguments": (_file_arguments if for_file else _trace_arguments)(row["arguments"]),
             **{key: row[key] for key in ("references", "hits", "result_chars")},
         }
         for row in session.trace
     ]
 
 
-def _print_navigator(result, bible_books, out, trace: bool) -> list[dict]:
+def _print_navigator(result, bible_books, out, trace: bool) -> None:
     session = result.session
     print(f"\n{result.answer}", file=out)
     notes = []
@@ -147,7 +203,6 @@ def _print_navigator(result, bible_books, out, trace: bool) -> list[dict]:
                 f"result_chars={row['result_chars']}",
                 file=out,
             )
-    return rows
 
 
 def _print(result, out) -> None:
@@ -196,6 +251,11 @@ def main(
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(errors="replace")
+    if args.agent == "navigator" and args.trace_file:  # checked first: a wrong path must not cost a build or a key
+        problem = check_trace_path(Path(args.trace_file))
+        if problem:
+            print(f"ask: --trace-file {args.trace_file}: {problem}", file=sys.stderr)
+            return 2
     navigator_module = None
     if args.agent == "navigator":  # imported here only: `--agent pipeline` never loads Strands
         try:
@@ -281,10 +341,10 @@ def main(
             try:
                 if navigator:
                     result = navigator.run(question)
-                    rows = _print_navigator(result, default_books(bible), out, args.trace)
+                    _print_navigator(result, default_books(bible), out, args.trace)
                     if trace_path:
                         with trace_path.open("a", encoding="utf-8", newline="\n") as handle:
-                            for row in rows:
+                            for row in _trace_lines(result.session, for_file=True):
                                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
                     continue
                 _print(
