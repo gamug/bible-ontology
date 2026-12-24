@@ -238,6 +238,9 @@ def test_a_number_with_a_thousands_separator_is_not_a_chapter(bible):
     assert parse_references("Gn 5:23.", books) == [(1_005_023, 1_005_023)]
     assert parse_references("EXO 2:1-5, EXO 2:9-10", books) == [(2_002_001, 2_002_005), (2_002_009, 2_002_010)]
     assert parse_references("véase Éx 3. Luego", books) == [(2_003_001, 2_003_999)]
+    # a comma or a dot before one or two digits is a verse or a sentence, not a thousands separator
+    assert parse_references("Gn 1,2", books) == [(1_001_001, 1_001_999)]
+    assert parse_references("Gn 5.23", books) == [(1_005_001, 1_005_999)]
 
 
 def test_spanish_abbreviations_do_not_turn_common_words_into_books(bible):
