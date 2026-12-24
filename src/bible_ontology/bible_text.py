@@ -86,8 +86,15 @@ class BibleTextError(Exception):
 def cite(ordinal: int) -> str:
     """The book-chapter-verse reference of an ordinal, such as `GEN 1:1`."""
     book, rest = divmod(ordinal, 1_000_000)
+    if book not in USFM:
+        raise BibleTextError(f"no book {book} in the ordinal {ordinal}")
     chapter, verse = divmod(rest, 1_000)
-    return f"{USFM.get(book, str(book))} {chapter}:{verse}"
+    return f"{USFM[book]} {chapter}:{verse}"
+
+
+def _check_limit(limit: int) -> None:
+    if limit < 1:
+        raise BibleTextError(f"limit must be at least 1, got {limit}")
 
 
 class Bible:
@@ -106,9 +113,11 @@ class Bible:
         return self._order[bisect_left(self._order, from_ordinal) : bisect_right(self._order, to_ordinal)]
 
     def range(self, from_ordinal: int, to_ordinal: int, limit: int = 30) -> list[tuple[int, str]]:
+        _check_limit(limit)
         return [(o, self._verses[o]) for o in self._slice(from_ordinal, to_ordinal)[:limit]]
 
     def truncated(self, from_ordinal: int, to_ordinal: int, limit: int = 30) -> bool:
+        _check_limit(limit)
         return len(self._slice(from_ordinal, to_ordinal)) > limit
 
     def book_name(self, book_order: int) -> str:
@@ -132,11 +141,16 @@ def load_bible(path: Path = DEFAULT_PATH) -> Bible:
         try:
             _, name, book, chapter, verse, text = row
             order = int(book)
-            ordinal = order * 1_000_000 + int(chapter) * 1_000 + int(verse)
+            chapter, verse = int(chapter), int(verse)
         except ValueError as error:
             raise BibleTextError(f"{path} line {number}: not a verse row") from error
         if order not in USFM:
             raise BibleTextError(f"{path} line {number}: Book Number {order} is outside 1 to 66")
+        if not (1 <= chapter <= 999 and 1 <= verse <= 999):
+            raise BibleTextError(f"{path} line {number}: chapter and verse must be 1 to 999")
+        ordinal = order * 1_000_000 + chapter * 1_000 + verse
+        if ordinal in verses:
+            raise BibleTextError(f"{path} line {number}: duplicate verse {cite(ordinal)}")
         verses[ordinal] = text
         names[order] = name
     return Bible(verses, names)

@@ -95,3 +95,44 @@ def test_bible_folder_is_git_ignored():
         pytest.skip("no git repository")
     result = subprocess.run(["git", "check-ignore", "bible/rvg_2004.csv"], cwd=root, capture_output=True, check=False)
     assert result.returncode == 0
+
+
+def _write(tmp_path: Path, body: str, name: str = "bad.csv") -> Path:
+    path = tmp_path / name
+    path.write_text(f"{HEADER}\n{body}\n", encoding="utf-8")
+    return path
+
+
+def test_bom_file_loads(tmp_path):
+    path = tmp_path / "bom.csv"
+    path.write_text(CSV, encoding="utf-8-sig")
+    assert load_bible(path).verse(1_001_001) == "one, with a comma"
+
+
+@pytest.mark.parametrize("row", ["1,A,1,1,1", "1,A,1,1,1,x,y", "1,A,one,1,1,x", "1,A,1,1,two,x"])
+def test_malformed_rows_raise(tmp_path, row):
+    with pytest.raises(BibleTextError, match="line 2"):
+        load_bible(_write(tmp_path, row))
+
+
+@pytest.mark.parametrize("row", ["1,A,1,0,1,x", "1,A,1,1000,1,x", "1,A,1,1,0,x", "1,A,1,1,1000,x"])
+def test_chapter_or_verse_outside_1_to_999_raises(tmp_path, row):
+    with pytest.raises(BibleTextError, match="line 2"):
+        load_bible(_write(tmp_path, row))
+
+
+def test_duplicate_verse_raises_naming_the_line(tmp_path):
+    with pytest.raises(BibleTextError, match="line 3"):
+        load_bible(_write(tmp_path, "1,A,1,1,1,x\n2,A,1,1,1,y"))
+
+
+def test_limit_must_be_positive(csv_path):
+    bible = load_bible(csv_path)
+    for call in (bible.range, bible.truncated):
+        with pytest.raises(BibleTextError, match="limit"):
+            call(1_001_001, 1_002_001, 0)
+
+
+def test_cite_unknown_book_raises():
+    with pytest.raises(BibleTextError, match="67"):
+        cite(67_001_001)
