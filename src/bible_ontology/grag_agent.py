@@ -297,7 +297,7 @@ def route_passages(
     seeds: Sequence[Seed],
     bridges: Sequence[Bridge],
     *,
-    per_node: int = 10,
+    per_node: int = 20,
     max_nodes: int = 20,
 ) -> list[Fact]:
     """Facts `node --occursIn|topicPassage|relevantTo--> passage` with their backing, for the seeds and partners.
@@ -570,12 +570,13 @@ def answer(
     chat: ChatFn,
     *,
     depth: int = 2,
+    top: int = TOP,
     answer_chat: ChatFn | None = None,
     token_factory: Callable[[], str] = new_token,
 ) -> Answer:
     """Run the stages in order and make the second LLM call (`answer_chat`, else `chat`)."""
     features = extract_features(question, chat)
-    seeds = resolve_seeds(features, question, retriever, store, books=default_books(bible))
+    seeds = resolve_seeds(features, question, retriever, store, top, books=default_books(bible))
     walk = [s for s in seeds if s.kind != "term"]
     edges = traverse(store, walk, depth)
     nodes = [s.iri for s in walk] + [n for e in edges for n in (e.subject, e.object)]
