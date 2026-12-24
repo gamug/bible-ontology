@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from bible_ontology.bible_text import Bible, load_bible
-from bible_ontology.text_search import SNIPPET_CHARS, expand_query, normalise, number_words, search_text
+from bible_ontology.text_search import expand_query, normalise, number_words, search_text
 
 HEADER = '"Verse ID","Book Name","Book Number",Chapter,Verse,Text'
 
@@ -113,7 +113,7 @@ def test_snippet_is_capped_and_around_the_match(tmp_path):
     long = " ".join(["relleno"] * 60) + " tesoro " + " ".join(["relleno"] * 60)
     bible = make_bible(tmp_path, [(1, 1, 1, long)])
     snippet = search_text(bible, "tesoro")["hits"][0]["snippet"]
-    assert len(snippet) <= SNIPPET_CHARS
+    assert 100 < len(snippet) <= 160
     assert "tesoro" in snippet
 
 
@@ -163,3 +163,71 @@ def test_each_bible_object_has_its_own_fold(tmp_path):
     second = make_bible(other, [(1, 1, 1, "beta")])
     assert search_text(first, "alfa")["hits"]
     assert search_text(second, "alfa")["hits"] == []
+
+
+@pytest.mark.parametrize(
+    ("number", "expected"),
+    [
+        (16, ["dieciséis"]),
+        (21, ["veintiuno", "veintiún", "veintiuna"]),
+        (100, ["cien", "ciento"]),
+        (101, ["ciento uno", "ciento un", "ciento una"]),
+        (500, ["quinientos", "quinientas"]),
+        (1000, ["mil"]),
+        (1001, ["mil uno", "mil un", "mil una"]),
+        (21000, ["veintiún mil", "veintiuna mil"]),
+        (31000, ["treinta y un mil", "treinta y una mil"]),
+        (144000, ["ciento cuarenta y cuatro mil"]),
+        (
+            200200,
+            [
+                "doscientos mil doscientos",
+                "doscientas mil doscientos",
+                "doscientos mil doscientas",
+                "doscientas mil doscientas",
+            ],
+        ),
+    ],
+)
+def test_number_words_exact_sets(number, expected):
+    assert sorted(number_words(number)) == sorted(expected)
+
+
+def test_space_grouped_number_when_the_query_is_only_that_number():
+    assert expand_query("144 000") == ["ciento cuarenta y cuatro mil"]
+    assert expand_query(" 2 300 ") == expand_query("2300")
+    assert len(expand_query("1 21 31 101 201 301")[0].split()) >= 6
+
+
+def test_query_truncation_keeps_a_form_of_every_number_and_is_reported(bible):
+    queries = expand_query("1 21 31 101 201 301")
+    assert len(queries) == 16
+    assert queries[0] == "uno veintiuno treinta y uno ciento uno doscientos uno trescientos uno"
+    assert any(q.startswith("una ") for q in queries)
+    assert any(q.endswith("trescientos un") for q in queries)
+    result = search_text(bible, "1 21 31 101 201 301")
+    assert result["queries_truncated"] is True
+    assert "queries_truncated" not in search_text(bible, "zorro")
+
+
+@pytest.mark.parametrize(("limit", "count"), [(None, 20), (0, 1), (-5, 1), (2, 2), (500, 20)])
+def test_limit_is_clamped(tmp_path, limit, count):
+    bible = make_bible(tmp_path, [(1, 1, v, "palabra") for v in range(1, 30)])
+    assert len(search_text(bible, "palabra", limit=limit)["hits"]) == count
+
+
+@pytest.mark.parametrize("limit", ["abc", "5", True, False, 2.5, [3]])
+def test_bad_limit_is_an_error_not_an_exception(bible, limit):
+    assert "error" in search_text(bible, "zorro", limit=limit)
+
+
+@pytest.mark.parametrize("book", [True, False])
+def test_bool_is_not_a_book(bible, book):
+    assert "error" in search_text(bible, "zorro", book_from=book)
+    assert "error" in search_text(bible, "zorro", book_to=book)
+
+
+def test_book_range_includes_both_ends(tmp_path):
+    bible = make_bible(tmp_path, [(b, 1, 1, "palabra") for b in (1, 2, 3, 4)])
+    refs = [h["reference"] for h in search_text(bible, "palabra", book_from="EXO", book_to=3)["hits"]]
+    assert refs == ["EXO 1:1", "LEV 1:1"]
