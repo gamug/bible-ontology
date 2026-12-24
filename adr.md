@@ -1083,3 +1083,34 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Option 2 and option 3 make the consumer do work or read less easily; option 4 breaks the constitution's no-server rule.
 - **Traceability**: `FR-025`, `FR-024`, `FR-020`, `FR-018`; WI-031, WI-032, WI-025
 - **External Docs**: N/A
+
+### `adr-036`: Release publishing: the owner stages the built files on a branch, a tag makes CI verify and promote them
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-23
+- **Approved by**: gamug
+- **Approved on**: 2026-12-23
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-020` asks for CI to upload the graph content and the retrieval dataset when a release is tagged, with a token held only in the CI secret store. CI cannot build the graph (hours of conversion and DeepSeek calls) or run the GPU, and the repository never holds graph content (`FR-005`), so CI needs another way to get the real built files.
+- **Decision Drivers**:
+  - **Business goal**: a tagged release publishes both datasets without the owner's laptop being part of CI
+  - **Technical constraint**: the token is only in the CI secret store and the local `.env`; any upload needs the owner's explicit approval (`CLAUDE.md`)
+  - **Quality attribute**: what is published is exactly what the committed manifest describes; nothing is guessed
+- **Considered Options**:
+  1. A `staging` branch in each Hugging Face dataset repository: the owner pushes the built files there, a tag makes CI verify them against the committed manifest and promote them to `main`
+  2. A `staging/` folder on `main` that CI checks and moves
+  3. Two extra staging repositories that CI copies from
+- **Decision**: Adopt option 1, as the owner decided on 2026-12-23 in an interactive session. The owner pushes the built files to the `staging` branch of `gamug/bible-ontology-graph` and of `gamug/bible-ontology-retrieval` (a manual upload, each one with the owner's approval and their own token). The manifest `releases/<tag>.json` is committed to this repository by a pull request before the tag. CI runs only when the owner pushes a release tag (the tag is the approval), never on a pull request. It downloads the staging branches, refuses any file whose bytes or SHA-256 differ from the manifest or that the manifest does not list, runs the manifest `check` (including the retrieval record), validates the whole graph against the SHACL shapes, and only then merges `staging` into `main` of each repository. The commit id of each `main` is the real dataset revision: CI writes a copy of the manifest with `datasetRevision` filled in (the graph repository's commit id; the retrieval repository's commit id is recorded in its `retrieval` record) next to the data in each dataset repository and attaches it to the GitHub release; the committed manifest keeps `null` as the record before the upload. The release check refuses a `null` revision in the copy that CI publishes. Tests use a small invented sample dataset and a fake Hub client, never the real service. The Manager's choices, for the owner to change: the Hub client is one small module over `huggingface_hub` behind an interface so tests can inject a fake; CI installs `huggingface_hub` from a new small optional dependency group `publish` (the package is already approved in the group `retrieval`; the GPU packages are never installed in CI); the tag pattern is `v*`.
+- **Consequences (Positive)**: The data never passes through GitHub; the token is used only by the tag workflow; the verification is the same code the owner can run locally; the owner approves each upload by pushing the files and then the tag.
+- **Consequences (Trade-offs)**: The owner stages by hand before every release; an unverified staging branch can sit on the Hub (private repositories); a failed promotion of the first repository must not leave the second one promoted alone, so the task orders verify-all before promote-any.
+- **Mitigation**: Verify both repositories before promoting either; a rerun after a failure promotes only what is not yet promoted (idempotent and resumable); the workflow has a dry-run mode that verifies and promotes nothing.
+- **Rejected Options**: Option 2 leaves unreleased content on `main` for a time; option 3 adds two repositories to keep.
+- **Traceability**: `FR-020`, `FR-021`, `FR-025`; WI-025
+- **External Docs**: N/A
