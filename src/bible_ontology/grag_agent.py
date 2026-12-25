@@ -265,6 +265,17 @@ def _book_order(book: str, table: Mapping[str, int]) -> int | None:
     return next((o for start in range(len(tokens)) if (o := _lookup(tokens[start:], table)) is not None), None)
 
 
+def _numbered_order(book: str, table: Mapping[str, int]) -> int | None:
+    """The book of a name that starts with its number ("1 Juan"), read from that number and not from a later word."""
+    tokens = [_normal(t) for t in re.findall(r"\d|[^\W\d_]+", book)]
+    return _lookup(tokens, table) if tokens and tokens[0].isdigit() else None
+
+
+def _exact_book(book: str, table: Mapping[str, int]) -> bool:
+    tokens = [_normal(t) for t in re.findall(r"\d|[^\W\d_]+", book)]
+    return any(" ".join(tokens[start:]) in table for start in range(len(tokens)))
+
+
 def parse_references(text: str, books: Mapping[str, int]) -> list[tuple[int, int]]:
     """Ordinal ranges of the references in the text; a whole chapter ends at verse 999; unknown books are ignored."""
     table = {_normal(name): order for name, order in books.items()}
@@ -273,18 +284,17 @@ def parse_references(text: str, books: Mapping[str, int]) -> list[tuple[int, int
     while match := _REFERENCE.search(text, position):
         position = match.end()
         order = _book_order(match["book"], table)
-        if match["c1"] in {"1", "2", "3"} and not (match["v1"] or match["v2"]):
+        if (
+            match["c1"] in {"1", "2", "3"}
+            and not (match["v1"] or match["v2"])
+            and not _exact_book(match["book"], table)
+        ):
             # "ver 1 Juan 5:16": the digit is the book number of the next word, not a chapter of the word before it
-            # (an unknown word, or a word that is only a prefix of a book name; a known book keeps "Mt 3 Juan bautizaba").
+            # (an unknown word or only a prefix of a book name). A book written in full keeps its chapter: "Mt 3 Juan 5:16".
             again = _REFERENCE.search(text, match.start("c1"))
-            if (
-                again
-                and again.start() == match.start("c1")
-                and _book_order(again["book"], table) is not None
-                and (order is None or again["v1"])
-            ):
+            if again and again["v1"] and _numbered_order(again["book"], table) is not None:
                 match, position = again, again.end()
-                order = _book_order(match["book"], table)
+                order = _numbered_order(match["book"], table)
         if order is None:
             continue
         base = order * 1_000_000
