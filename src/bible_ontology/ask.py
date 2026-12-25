@@ -13,12 +13,17 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import SimpleNamespace
 
-from bible_ontology import disambiguate, thinking_answer, thinking_gather  # no Strands on this path (adr-039)
+from bible_ontology import (  # no Strands on this path (adr-039)
+    disambiguate,
+    thinking_answer,
+    thinking_gather,
+    thinking_understand,
+)
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import USFM, BibleTextError, load_bible
 from bible_ontology.grag_agent import ChatFn, GragError, answer, default_books, make_chats, parse_references
-from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore, GraphStoreError, build_index
+from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore, GraphStoreError, build_index, fold
 from bible_ontology.navigator_tools import Session, span_ref
 from bible_ontology.retrieval_rows import DEFAULT_OUT
 from bible_ontology.retrieval_search import Retriever, SearchError
@@ -38,8 +43,14 @@ NAVIGATOR_WARNING = (
     "DeepSeek over several model turns (adr-038). Do not type anything private."
 )
 THINKING_WARNING = (
+    "Warning: with --agent thinking every question goes to DeepSeek in two calls (adr-039): first the question alone "
+    "(--no-understanding skips it), then the question with the graph facts and the verse text found for it. "
+    "Do not type anything private."
+)
+THINKING_WARNING_OFF = (
     "Warning: with --agent thinking the question, the graph facts and the verse text found for it are sent to "
-    "DeepSeek in one call per question, with no second call (adr-039). Do not type anything private."
+    "DeepSeek in one call per question, with no understanding call (--no-understanding, adr-039). "
+    "Do not type anything private."
 )
 LANGUAGES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German", "it": "Italian"}
 
@@ -172,12 +183,53 @@ def _file_arguments(arguments: dict) -> dict:
     return kept
 
 
-def _trace_lines(session, *, for_file: bool = False) -> list[dict]:
-    """The tool calls of a session as rows: tool, arguments, references, hits and result size; never verse text."""
+def item_redactor(understanding) -> Callable[[str], str]:
+    """A function that replaces the text of every model item (names, topics, phrases) in a string with `<item>`.
+
+    The items repeat the owner's private questions, so the file forms (trace file, run file) never hold them: not in
+    the arguments of the gather's calls, not in routes such as "bridge of the name X". It matches ignoring case and
+    accents, like the gather; with no understanding it changes nothing. The console trace keeps them.
+    """
+    items = {
+        form
+        for key in ("names", "topics", "phrases")
+        for item in getattr(understanding, key, ())
+        if item.strip()
+        for form in (item.strip(), fold(item.strip()))
+    }
+    if not items:
+        return lambda text: text
+
+    def loose(item: str) -> str:
+        """The item with every run of spaces and hyphens matching any such run; short items need word boundaries."""
+        body = r"[\s\-]+".join(re.escape(part) for part in re.split(r"[\s\-]+", item) if part)
+        return rf"(?<!\w){body}(?!\w)" if len(item) <= 3 else body
+
+    pattern = re.compile("|".join(loose(item) for item in sorted(items, key=len, reverse=True)), re.IGNORECASE)
+    return lambda text: pattern.sub("<item>", text)
+
+
+def _redact_value(value, redact):
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, (list, tuple)):
+        return [_redact_value(item, redact) for item in value]
+    return value
+
+
+def _trace_lines(session, *, for_file: bool = False, redact: Callable[[str], str] | None = None) -> list[dict]:
+    """The tool calls of a session as rows: tool, arguments, references, hits and result size; never verse text.
+
+    `redact` (file forms only) hides the model items inside the string arguments.
+    """
     return [
         {
             "tool": row["tool"],
-            "arguments": (_file_arguments if for_file else _trace_arguments)(row["arguments"]),
+            "arguments": (_file_arguments if for_file else _trace_arguments)(
+                {k: _redact_value(v, redact) for k, v in row["arguments"].items()}
+                if for_file and redact
+                else row["arguments"]
+            ),
             **{key: row[key] for key in ("references", "hits", "result_chars")},
         }
         for row in session.trace
@@ -211,6 +263,19 @@ def _print_navigator(result, bible_books, out, trace: bool) -> None:
             )
 
 
+def _show_understand_transport(transport, out):
+    """Print the exact understanding request (the fixed prompt and the question) before it is sent."""
+
+    def shown(request: dict, key: str) -> dict:
+        print("\nUnderstanding request sent to DeepSeek:", file=out)
+        for message in request["messages"]:
+            print(f"--- {message['role']}\n{message['content']}", file=out)
+        print("--- end of the understanding request", file=out)
+        return transport(request, key)
+
+    return shown
+
+
 def _show_transport(transport, out):
     """Print the exact messages of the one thinking call before they are sent."""
 
@@ -241,7 +306,52 @@ def _pivot_row(pivots, *, for_file: bool) -> dict:
     return row
 
 
-def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict]:
+_MODEL_ROUTE = re.compile(r"^(suggested by the model: (?:name lookup of|semantic search of topic|name|phrase)) .*$")
+
+
+def file_chunk(chunk, redact: Callable[[str], str] | None = None) -> dict:
+    """An evidence chunk for a file: the routes of the model items keep their kind but not the item text (15.7).
+
+    `redact` also hides an item inside any other route, such as "bridge of the name X".
+    """
+    row = dict(chunk)
+    if "routes" in row:
+        routes = [_MODEL_ROUTE.sub(r"\1 <item>", route) for route in row["routes"]]
+        row["routes"] = [redact(route) for route in routes] if redact else routes
+    return row
+
+
+def understand_row(understanding, *, for_file: bool) -> dict:
+    """The `understand` stage row: model, status, usage, counts per key and the `about` values.
+
+    The item texts (names, topics, phrases) appear only in the console form, cut like the question words; a transport
+    failure is its type name only. Never the prompt or the reply.
+    """
+    keys = ("about", "names", "topics", "phrases")
+    row = {
+        "tool": "understand",
+        "model": thinking_understand.UNDERSTAND_MODEL,
+        "status": understanding.status,
+        "finish_reason": understanding.finish_reason,
+        "cache_hit_tokens": understanding.cache_hit_tokens,
+        "cache_miss_tokens": understanding.cache_miss_tokens,
+        "completion_tokens": understanding.completion_tokens,
+        "elapsed_seconds": round(understanding.elapsed, 1),
+        "counts": {key: len(getattr(understanding, key)) for key in keys},
+        "about": list(understanding.about),
+    }
+    if understanding.error_type:
+        row["error_type"] = understanding.error_type
+    if not for_file:
+        row["items"] = {
+            key: [_scalar(item) for item in getattr(understanding, key)]
+            for key in keys[1:]
+            if getattr(understanding, key)
+        }
+    return row
+
+
+def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool, redact=None) -> list[dict]:
     """The stage rows after the gather rows: pivots, evidence (ids, kinds, references, routes) and think; no text."""
     rows = [_pivot_row(pivots, for_file=for_file)]
     evidence = outcome.evidence
@@ -250,7 +360,7 @@ def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict
             "tool": "evidence",
             "facts": evidence.fact_count,
             "verses": evidence.verse_count,
-            "chunks": [dict(chunk) for chunk in evidence.trace],
+            "chunks": [file_chunk(chunk, redact) if for_file else dict(chunk) for chunk in evidence.trace],
         }
     )
     usage = outcome.usage
@@ -271,12 +381,15 @@ def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict
     return rows
 
 
-def _thinking_rows(gathered, pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict]:
+def _thinking_rows(gathered, pivots, outcome, elapsed: float, *, for_file: bool, understanding=None) -> list[dict]:
     second = [{"tool": "round 2", **dict(gathered.round_two)}] if gathered.round_two else []
+    first = [understand_row(understanding, for_file=for_file)] if understanding is not None else []
+    redact = item_redactor(understanding) if for_file else None
     return [
-        *_trace_lines(SimpleNamespace(trace=gathered.trace), for_file=for_file),
+        *first,
+        *_trace_lines(SimpleNamespace(trace=gathered.trace), for_file=for_file, redact=redact),
         *second,
-        *_stage_rows(pivots, outcome, elapsed, for_file=for_file),
+        *_stage_rows(pivots, outcome, elapsed, for_file=for_file, redact=redact),
     ]
 
 
@@ -294,6 +407,13 @@ def _print_thinking_trace(rows: list[dict], out) -> None:
             for chunk in row["chunks"]:
                 refs = ", ".join(chunk["references"])
                 print(f"       {chunk['id']} {chunk['kind']} {refs} routes={chunk['routes']}", file=out)
+        elif tool == "understand":
+            skip = ("tool", "counts", "about", "items")
+            fields = " ".join(f"{name}={value}" for name, value in row.items() if name not in skip)
+            counts = " ".join(f"{key}={count}" for key, count in row["counts"].items())
+            print(f"  {number}. understand: {fields} {counts} about={','.join(row['about']) or '-'}", file=out)
+            for key, items in row.get("items", {}).items():
+                print(f"       {key}: {json.dumps(items, ensure_ascii=False)}", file=out)
         elif tool == "round 2":
             fields = " ".join(f"{name}={value}" for name, value in row.items() if name != "tool")
             print(f"  {number}. round 2: {fields}", file=out)
@@ -313,7 +433,7 @@ def _count(value) -> str:
     return "?" if value is None else str(value)
 
 
-def _print_thinking(outcome, pivots, rows: list[dict], elapsed: float, out, trace: bool) -> None:
+def _print_thinking(outcome, pivots, rows: list[dict], elapsed: float, out, trace: bool, understanding=None) -> None:
     """The answer, then the notes: the stop reason, the evidence notes, the citations outside it, counts and tokens."""
     if outcome.stop_reason == "empty":
         tried = [f"{kind}={len(getattr(pivots, kind))}" for kind in PIVOT_KINDS if getattr(pivots, kind)]
@@ -325,6 +445,9 @@ def _print_thinking(outcome, pivots, rows: list[dict], elapsed: float, out, trac
             print(f"Note: stop reason: {outcome.stop_reason}", file=out)
         for note in outcome.notes:
             print(f"Note: {note}", file=out)
+        if understanding is not None and understanding.status.startswith("fallback"):
+            reason = understanding.status + (f" ({understanding.error_type})" if understanding.error_type else "")
+            print(f"Note: the understanding call gave no items ({reason}); the code pivots alone were used", file=out)
         usage = outcome.usage
         if usage is not None:
             hit, miss = usage.cache_hit_tokens, usage.cache_miss_tokens
@@ -396,6 +519,10 @@ def main(
     parser.add_argument(
         "--language", default="es", help="navigator, thinking: the ISO 639-1 code of the answer language"
     )
+    parser.add_argument(
+        "--no-understanding", action="store_true",
+        help="thinking: skip the understanding call before the gather (default: one small call per question)",
+    )  # fmt: skip
     parser.add_argument("--no-progress", action="store_true", help="no progress bar while the index is built")
     args = parser.parse_args(argv)
     out = out if out is not None else sys.stdout
@@ -472,12 +599,16 @@ def main(
                 print(f"ask: {error}", file=sys.stderr)
                 return 1
         send = transport or thinking_answer.urllib_transport  # looked up now: the tests replace it
+        understand_with = transport or thinking_understand.urllib_understand_transport
+        use_understanding = thinking and not args.no_understanding
         if args.show_evidence:
             if thinking:
                 send = _show_transport(send, out)
+                understand_with = _show_understand_transport(understand_with, out)
             else:
                 answer_chat = _show(answer_chat, out)
-        print(THINKING_WARNING if thinking else NAVIGATOR_WARNING if navigator_module else WARNING, file=out)
+        warning = THINKING_WARNING if use_understanding else THINKING_WARNING_OFF
+        print(warning if thinking else NAVIGATOR_WARNING if navigator_module else WARNING, file=out)
         navigator = None
         agent_errors = (navigator_module.NavigatorError,) if navigator_module else ()
         books = default_books(bible)
@@ -503,11 +634,15 @@ def main(
                 return 0
             try:
                 if thinking:
-                    pivots = thinking_gather.question_pivots(question, books)
                     started = time.monotonic()
+                    understanding = None
+                    if use_understanding:
+                        understanding = thinking_understand.understand(question, understand_with, key, books)
+                    pivots = thinking_gather.question_pivots(question, books)
                     gathered = thinking_gather.gather(
-                        pivots, thinking_gather.gather_session(store, bible, retriever), retriever, question=question
-                    )
+                        pivots, thinking_gather.gather_session(store, bible, retriever), retriever,
+                        question=question, understanding=understanding,
+                    )  # fmt: skip
                     outcome = thinking_answer.answer_question(
                         question, language_name(args.language), gathered, send, key,
                         citations_checker=lambda text, read: check_citations(text, read, books),
@@ -517,12 +652,15 @@ def main(
                         print(f"ask: the agent failed ({outcome.error_type}); ask it again", file=sys.stderr)
                         continue
                     _print_thinking(
-                        outcome, pivots, _thinking_rows(gathered, pivots, outcome, elapsed, for_file=False),
-                        elapsed, out, args.trace,
+                        outcome, pivots,
+                        _thinking_rows(gathered, pivots, outcome, elapsed, for_file=False, understanding=understanding),
+                        elapsed, out, args.trace, understanding,
                     )  # fmt: skip
                     if trace_path:
                         with trace_path.open("a", encoding="utf-8", newline="\n") as handle:
-                            for row in _thinking_rows(gathered, pivots, outcome, elapsed, for_file=True):
+                            for row in _thinking_rows(
+                                gathered, pivots, outcome, elapsed, for_file=True, understanding=understanding
+                            ):
                                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
                     continue
                 if navigator:
