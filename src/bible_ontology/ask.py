@@ -199,7 +199,13 @@ def item_redactor(understanding) -> Callable[[str], str]:
     }
     if not items:
         return lambda text: text
-    pattern = re.compile("|".join(re.escape(item) for item in sorted(items, key=len, reverse=True)), re.IGNORECASE)
+
+    def loose(item: str) -> str:
+        """The item with every run of spaces and hyphens matching any such run; short items need word boundaries."""
+        body = r"[\s\-]+".join(re.escape(part) for part in re.split(r"[\s\-]+", item) if part)
+        return rf"(?<!\w){body}(?!\w)" if len(item) <= 3 else body
+
+    pattern = re.compile("|".join(loose(item) for item in sorted(items, key=len, reverse=True)), re.IGNORECASE)
     return lambda text: pattern.sub("<item>", text)
 
 

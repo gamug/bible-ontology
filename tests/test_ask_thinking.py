@@ -538,3 +538,16 @@ def test_the_redactor_hides_items_in_arguments_and_in_bridge_routes():
     shown = ask._trace_lines(SimpleNamespace(trace=[row]), for_file=True, redact=hide)
     assert shown[0]["arguments"] == {"text": "<item>"} and shown[0]["tool"] == "lookup_name"
     assert ask.item_redactor(None)("anything") == "anything"
+
+
+def test_the_redactor_treats_hyphens_and_whitespace_runs_alike():
+    hide = ask.item_redactor(thinking_understand.Understanding((), ("Beer-sheba", "Jesus Christ"), (), (), "ok"))
+    for text in ("Beer Sheba", "Beer-Sheba", "beer  sheba", "Beer - sheba"):
+        assert hide(f"bridge of the name {text}: x") == "bridge of the name <item>: x", text
+    assert hide("Jesus  Christ y Jesus-Christ") == "<item> y <item>"
+
+
+def test_short_items_are_redacted_on_word_boundaries_only():
+    hide = ask.item_redactor(thinking_understand.Understanding((), ("de", "la"), (), (), "ok"))
+    assert hide("decir de la vida") == "decir <item> <item> vida"
+    assert hide("De") == "<item>"
