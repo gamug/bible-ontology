@@ -35,27 +35,82 @@ Owner requirements (decided on 2026-12-25):
 
 With an empty gather the thinking call is skipped and the clarification call runs (two calls). With a literal part marked not found all three run. Otherwise only the first two run. With `--no-understanding` (kept as the flag name, Designer's choice) the plan call is not made and the plan is the fallback of section 4.5.
 
-## 3. Subgraph audit (first task, read-only)
+## 3. Subgraph audit (TASK-159, verified read-only on 2026-12-25)
 
-The owner asked that the agent serve every subgraph. Before any design of new routes the first task (TASK-159) checks, read-only, which subgraphs and sources the eight `adr-038` tools and the thinking gather reach, and which question kinds and theme kinds each serves. The audit reads the code and runs counts on the local index (`.cache/graph/index.sqlite` opened with `mode=ro`), printing counts, predicates and references only. What the Designer read in the code on 2026-12-25 is a starting point, not the audit:
+The owner asked that the agent serve every subgraph. The audit read the code (`navigator_tools.py`, `thinking_gather.py`, `grag_agent.py`, `graph_store.py`) and ran counts on the local index `.cache/graph/index.sqlite` (opened with `mode=ro`) and on the local retriever files in `.cache/retrieval/`. It printed counts, predicates, class names and label counts only; no network, no model call. Scripts were throwaway and are not in the repository.
 
-| Subgraph or source | What the tools reach (read in code on 2026-12-25) | Status |
-| --- | --- | --- |
-| TIPNR persons, places, groups and name forms | `lookup_name` over the labels; passages through the name forms (`hasForm` then `occursIn`) in the bridge; a person node has no passage of its own in `node_passages` (verified in `grag-thinking.md` section 15.14.2) | read in code |
-| TIPNR family edges | `describe_node` lists the edges of `store.chainable()` minus `parentTopic` and `hasSubtopic`; the chainable properties of `ontology/edges.ttl` are `parentOf`, `childOf`, `ancestorOf`, `descendantOf`, `siblingOf`, `partnerOf` and `crossReference` | read in code |
-| TIPNR tribes (`memberOfTribe`) | not chainable in `ontology/edges.ttl`, so `describe_node` does not list it; no other tool was seen to return it | to verify |
-| Nave's topics (`topicPassage`, `parentTopic`, `hasSubtopic`, `seeAlso`) | `node_passages`, `topics_for_passage`, `describe_node` (parent, sub-topics, `seeAlso`), the reverse topics of the gather | read in code |
-| OpenBible search topics (`relevantTo`) | `node_passages`, `topics_for_passage`, `semantic_search` | read in code |
-| OpenBible cross-references (`crossReference`) | `cross_references` | read in code |
-| OpenBible geocoding (`hasLocation`) | no tool was seen to read the coordinates | to verify |
-| Name-match bridge (`NameMatch`) | `lookup_name` returns the name matches of a node (`store.name_matches` selects kind `NameMatch` only) | read in code |
-| Place matches (`PlaceMatch`) | `store.name_matches` does not select them, and no other tool was seen to | to verify |
-| TVTMS versification (`AlignmentClaim`) | no tool was seen to read them | to verify |
-| AI-labelled descriptions, TBox terms (retriever) | `semantic_search` over the retriever classes; whether the descriptions reach the evidence is open decision 10 of `grag-thinking.md` section 12 | to verify |
+Index totals (verified): 274,827 claims (269,990 plain `Claim`, 3,706 `NameMatch`, 1,131 `AlignmentClaim`, 0 `PlaceMatch`), 81,403 edges, 80,436 passage rows (46,148 distinct passages), 46,480 labels and 7 sources (OpenBible cross references, OpenBible Bible Geocoding Data, TIPNR to Nave's name matches, Nave's Topical Bible, TIPNR, OpenBible topical Bible, TVTMS). Label counts by node kind: topic 31,946; searchtopic 6,714; person 5,752; place 1,755; group 148; other 165.
 
-The underlying themes reach the graph mainly through topics (Nave's topics and OpenBible search topics), so the audit also reports, read-only, whether the topic subgraphs hold labels for the theme kinds of section 4 (for example sin, judgment, repentance, obedience), counting labels only.
+Reading the table: "round 1 and 2" are the code steps of `thinking_gather.py`; "tool" is one of the eight `adr-038` tools. The gather uses the same tools through `Session.call`, plus direct store queries (`claims_to_range`, `claims_to_node`, `neighbours`, `passage_range`) in the bridge, the reverse topics and round 2. Question kinds and theme kinds are inferred from what each route returns; the audit did not run the 13 questions per subgraph (see "Not verified").
 
-Done-when of the audit: one table per subgraph in this file (section 3, replaced) with the predicates, counts, the tool or gather step that reaches it (or "not reached"), the question kinds and theme kinds it serves and an example route on invented terms; a list of unreached subgraphs with a proposal for each (a new route in the plan phase, or "out of scope" for the owner to confirm); nothing guessed, and every item it could not check listed as not verified. Adding a tool or a route for an unreached subgraph is not part of the audit: it becomes a task only after the owner's answer.
+| Subgraph or source | Size (verified) | What reaches it | Question kinds served | Theme kinds served |
+| --- | --- | --- | --- | --- |
+| TIPNR persons, places, groups (nodes and labels) | 5,752 person, 1,755 place and 148 group labels | `lookup_name` (kind filter person, place, group) and the gather `names` step; the bridge for names finds persons from text hits | who, where, "which person" | the person or place of a literal part; no theme by itself |
+| TIPNR name forms (`hasForm`, `occursIn`) | 5,580 `hasForm` claims (3,754 from persons, 1,536 from places, 105 from groups, 185 other); 32,701 `occursIn` claims from 5,567 forms to passages | only the bridge (`_bridge_persons`: text hit verses, then the forms occurring there, then the owner person) and `route_passages` of the old `grag_agent.py` (not used by the thinking gather). No tool reads them: `node_passages` asks the node itself, and 0 person nodes carry a `topicPassage`, `relevantTo` or `occursIn` claim | "who is meant in this verse" through a text hit | none |
+| TIPNR family edges | `parentOf` 1,945; `siblingOf` 5,280; `partnerOf` 288; `ancestorOf` 2; no `childOf` or `descendantOf` edge | `describe_node` (edges of the node as subject, up to 30) and gather `expand` (kept as fact links) | genealogy, "who was the father or brother of" | family and lineage; no moral theme |
+| TIPNR tribes (`memberOfTribe`) | 1,345 claims, person to group (for example a person to the group of a tribe); not an edge | not reached: it is not in the edge table, so `describe_node` does not list it; `node_passages` and the gather do not read it; a group node is only found by name | tribe of a person | none |
+| Nave's topics | 31,946 topic labels; `topicPassage` 75,303 claims from 21,837 topics (10,109 topic labels have no passage); `parentTopic` 24,419 edges; `seeAlso` 4,432 claims (3,173 edges to topics, 1,259 with no node object, so no edge) | `lookup_name` (kind topic), `node_passages`, `topics_for_passage`, `describe_node` (parent and `seeAlso`), gather steps names, reverse topics, bridge topics (`topicPassage`), `expand`, semantic seeds (retriever class `Topic`, 29,738 rows, all with a label) and round 2 enclosing topics | all kinds that name a subject, doctrine or event | the main route of every theme kind (counts below) |
+| Nave's sub-topics (`hasSubtopic`) | 0 edges: the index holds `parentTopic` only; no `hasSubtopic`, `childOf` or `descendantOf` edge exists | `describe_node` asks for `hasSubtopic` and so returns an empty `children` list for every node; the gather `expand` therefore never adds a sub-topic link | none today | none today (see the contradiction noted below) |
+| OpenBible search topics | 6,714 labels; `relevantTo` 71,427 claims, all with a passage | `lookup_name` (kind searchtopic), `node_passages`, `topics_for_passage`, gather reverse topics, bridge topics, semantic seeds (class `SearchTopic`, 6,714 rows) and round 2 | topic and theme questions; user-voted labels | the second route of every theme kind (counts below) |
+| OpenBible cross-references | 46,296 `crossReference` edges (claims with votes) | `cross_references`, gather `cross` and round 2 cross-references | "where else is this said", related passages | tied to a verse, not to a theme |
+| OpenBible geocoding (`hasLocation`) | 972 claims, place to a location node; no coordinate is in the index (claims, edges and labels hold no coordinate) | not reached: `hasLocation` is not an edge, no tool or gather step reads it | "where is it" (map) | none |
+| Name-match bridge (`NameMatch`) | 3,706 claims: topic to person 2,841, to place 770, to group 30, to other 65; 2,097 flagged ambiguous; methods `exact-normalised` 3,511 and `alias` 195 | `lookup_name` (up to 5 matches per node, with the ambiguous flag); the gather `names` step reads the flag | a name that is both a person and a Nave topic | links a person to its Nave topics, so a person reaches topic passages |
+| Place matches (`PlaceMatch`) | 0 claims in the index; `store` can select the kind (`graph_store.py`), but none was imported; `.cache/sources/place-match` holds source rows (1,342 ancient, 1,596 modern, 442 source lines) | not reached because the data is not in the index | none | none |
+| TVTMS versification (`AlignmentClaim`) | 1,131 `alignsTo` claims, passage to passage, 587 distinct subjects | not reached: `store.name_matches` selects `NameMatch` only and no tool reads `alignsTo` | a verse number that differs between Bibles | none |
+| Retriever class `AiDescription` | 15,505 rows; their IRIs (`/id/description/...`) are in no graph label, claim or edge | `semantic_search` returns them, but the gather keeps a hit only if `store.label(iri)` exists (steps `semantic`, `round_two_semantic` and `model_topics`), so every description hit is dropped; the text is also not kept by decision (open decision 10 of `grag-thinking.md` section 12) | none today | none today |
+| Retriever class `TBox` | 94 rows; none has a graph label | the same filter drops every hit | none | none |
+| Retriever classes `Topic` and `SearchTopic` | 29,738 and 6,714 rows, all with a graph label | `semantic_search` then the gather seeds (steps `semantic`, `round_two_semantic`, `model_topics`) | topic and theme questions in natural language | the semantic route to a theme |
+| Verse text (the Bible file) | not a graph subgraph | `read_verses`, `search_text`, gather text steps | every kind | the only evidence text |
+
+### 3.1 Theme labels in the topic subgraphs (verified by label counts)
+
+Match: case-insensitive substring of the English label in the `label` table, per node kind; "with passages" counts the matched topics that hold at least one `topicPassage` (Nave) or `relevantTo` (search topic) claim. A substring match is loose (for example "sin" also matches "single", "judg" matches "judge"), so the counts are an upper bound on the topics of that theme; exact-label matches are listed apart. Counts are of labels, not of passages, and the quality of the passages was not read.
+
+| Theme kind (substring) | Nave labels | Nave with passages | Search-topic labels | Search-topic with passages |
+| --- | --- | --- | --- | --- |
+| sin | 358 | 304 | 196 | 196 |
+| judg (judgment) | 149 | 131 | 30 | 30 |
+| repent | 24 | 23 | 4 | 4 |
+| obey, obedien | 54 | 52 | 28 | 28 |
+| disobed | 17 | 16 | 6 | 6 |
+| consequen | 16 | 16 | 2 | 2 |
+| punish | 80 | 65 | 11 | 11 |
+| responsib | 10 | 9 | 17 | 17 |
+| murder, homicid, manslaug | 43 | 36 | 8 | 8 |
+| forgiv | 19 | 17 | 33 | 33 |
+| guilt | 19 | 17 | 5 | 5 |
+| tempt | 38 | 35 | 4 | 4 |
+| wrath | 7 | 5 | 3 | 3 |
+| curse | 32 | 29 | 9 | 9 |
+| bless | 60 | 54 | 22 | 22 |
+| covenant | 142 | 135 | 13 | 13 |
+| salvation | 26 | 24 | 11 | 11 |
+| faith | 75 | 61 | 38 | 38 |
+| prayer | 91 | 74 | 31 | 31 |
+| exile, banish | 69 | 64 | 0 | 0 |
+
+Exact labels found (case-insensitive): Nave has `sin` 4, `judgment` 2, `repentance` 2, `murder` 2, `obedience` 1, `punishment` 1, `responsibility` 1; the search topics have one each of `sin`, `judgment`, `repentance`, `obedience`, `disobedience`, `consequences`, `responsibility`, `murder` and `punishment`. So the graph holds topics for the deep themes of the owner's examples (sin, responsibility, murder, disobedience, consequences, judgment) in both topic sources; whether the topics reached through them are the right ones for a question was not measured (the evaluation of section 15 does that). Whether `semantic_search` returns these topics for a question was not run (it needs the local vector files and the embedding model; see "Not verified").
+
+### 3.2 Subgraphs no tool or gather step reaches, and a proposal for each
+
+For the owner to decide (open decision 12). None of these is built by the audit.
+
+1. **Tribes (`memberOfTribe`, 1,345 claims).** Proposal: a small code route in the plan phase for a person or group part: read the claim through a store query (`claims_from` and `claims_to_node`) and add the tribe as a fact line with its label. Serves "which tribe" and the groups of a person; no theme. Low priority for sermon evidence.
+2. **Geocoding (`hasLocation`, 972 place links).** The index holds the link only, no coordinate. Proposal: out of scope for the church pipeline unless the owner wants a map or "where is it"; if wanted, the coordinates must first be imported into the index (a data task, not a tool).
+3. **Place matches (`PlaceMatch`, 0 in the index).** Proposal: out of scope until the place-match step is imported into the index; the audit cannot judge their usefulness. Report it to the owner as a data gap.
+4. **TVTMS alignments (`AlignmentClaim`, 1,131).** Proposal: a store query used only when a cited verse has an alignment, to add "the same passage is numbered X in other Bibles" to the evidence section (code-built, no model); low priority, or out of scope.
+5. **Sub-topics (`hasSubtopic`, 0 edges).** This is a defect of a reached subgraph, not an unreached one: `describe_node` and the gather ask for `hasSubtopic`, which the index never holds. Proposal: read the children as the reverse of `parentTopic` (`claims_to_node` of the topic with `parentTopic`), in the gather and in section 9, or change the tool; the owner decides, and it needs an amendment of ADR `adr-038` if the tool changes.
+6. **Person name forms for passages.** Persons and places have no passage of their own, so `node_passages` returns nothing for them (0 person nodes carry a route claim); a person reaches passages only through a text hit that the bridge maps to the person, or through the name match to a Nave topic. Proposal: a plan-phase route that takes a person part from `hasForm` to `occursIn` (as `route_passages` of the old agent does) to list the passages where the person occurs, ranked by the tokens of the plan. Needs a change in the thinking gather and an owner decision on the share it gets.
+7. **AI descriptions (`AiDescription`, 15,505) and `TBox` (94).** Dropped by the label filter in three gather steps. Proposal: keep as is (the descriptions are not graph content of the claims and open decision 10 stays open); `TBox` terms are ontology terms, not evidence.
+8. **Inverse family edges.** No `childOf` or `descendantOf` edge is stored, so the parents and the ancestors of a person are not reachable by `describe_node` (it lists only the edges where the node is the subject: 1,030 persons with a `parentOf`; 323 persons appear only as a child). Proposal: read the reverse of `parentOf` with `claims_to_node` in the plan phase for a person part.
+
+### 3.3 Not verified
+
+- Which of the 13 questions each subgraph serves in practice: the audit did not run questions; the "question kinds" and "theme kinds" columns are read from what each route returns.
+- Whether `semantic_search` returns the theme topics of 3.1 for a question (it needs the local vectors and the embedding model, not started here); that it reaches a theme topic is the row "graph holds topics" of section 16, still open.
+- The quality and relevance of the passages behind the theme topics (counts of labels only; no passage or verse text was read).
+- Whether `PlaceMatch` or the coordinates exist in the dataset on Hugging Face (only the local index was checked); whether the 165 nodes of kind "other" in the labels matter (not looked at).
+- That the old `route_passages` route would give person passages on real questions (read in code, not run).
 
 ## 4. Question analysis: the plan call
 
@@ -191,7 +246,7 @@ The evidence section is built by code from the verse ledger and the fact lines, 
 
 Code, no model. From the seeds of the gather and the plan phase, in this order, at most 8 in all (proposal), each with its kind and English label as the graph holds it:
 
-1. the parent topic, sub-topics and `seeAlso` neighbours of the topic seeds (`describe_node`, or the store queries behind it);
+1. the parent topic, sub-topics and `seeAlso` neighbours of the topic seeds (`describe_node` for the parent and `seeAlso`; the sub-topics must be read as the reverse of `parentTopic`, because the index holds no `hasSubtopic` edge and `describe_node` returns no children, verified in section 3);
 2. the family edges of the person seeds (`parentOf`, `siblingOf`, `partnerOf`);
 3. the targets of the strongest cross-references of the cited verses that are not in the evidence (most votes first, at most 3);
 4. graph nodes that a theme's topics reached through `semantic_search` but whose passages were not kept.
@@ -291,7 +346,7 @@ Any new real run needs the owner's new explicit approval, which names the plan o
 
 ## 16. Not verified
 
-The rows "to verify" of section 3; that the plan call returns themes the owner expects, with any of the three options; that the graph holds topics for themes such as sin, responsibility, murder or disobedience and that `semantic_search` reaches them; that 40 verse and 12 fact slots fit under 60,000 characters (the WI-038 prototype's largest evidence with 20 and 6 was 55,599 characters, the measure of one row, row 10); the token counts of the plan and clarification calls (estimates); whether thinking tokens count against `max_tokens` for option B (`grag-thinking.md` section 4); the latency of three calls; that DeepSeek follows the id citation, the direct-answer-first order and the coverage line reliably; that the unrouted-fact rule frees `TYPES#3` for question 4 (worked out in section 15.14.6 from the request order, not run); the cause of the gather miss of question 8 (TASK-160); the real book names of the local Bible file in the parser cases of section 10.2.
+The items of section 3.3 (the audit's own not-verified list); that the plan call returns themes the owner expects, with any of the three options; that the graph holds topics for themes such as sin, responsibility, murder or disobedience and that `semantic_search` reaches them; that 40 verse and 12 fact slots fit under 60,000 characters (the WI-038 prototype's largest evidence with 20 and 6 was 55,599 characters, the measure of one row, row 10); the token counts of the plan and clarification calls (estimates); whether thinking tokens count against `max_tokens` for option B (`grag-thinking.md` section 4); the latency of three calls; that DeepSeek follows the id citation, the direct-answer-first order and the coverage line reliably; that the unrouted-fact rule frees `TYPES#3` for question 4 (worked out in section 15.14.6 from the request order, not run); the cause of the gather miss of question 8 (TASK-160); the real book names of the local Bible file in the parser cases of section 10.2.
 
 ## 17. Open decisions for the owner
 
