@@ -4,6 +4,7 @@
 import contextlib
 import io
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -60,12 +61,14 @@ class Transport:
         return item
 
 
-def console(world, lines, *extra, transport=None, retriever=None, setenv=None):
+def console(world, lines, *extra, transport=None, retriever=None, setenv=None, understand=False):
+    """Most tests count the thinking request alone, so the understanding call is off unless `understand` is set."""
     out, err = io.StringIO(), io.StringIO()
     transport = transport if transport is not None else Transport(reply())
+    flag = () if understand else ("--no-understanding",)
     with contextlib.redirect_stderr(err):
         code = ask.main(
-            args(world, "--agent", "thinking", *extra),
+            args(world, "--agent", "thinking", *flag, *extra),
             retriever=retriever or FakeRetriever(),
             input_fn=Typed(*lines),
             out=out,
@@ -84,7 +87,7 @@ def test_a_scripted_run_prints_the_answer_the_warning_and_the_notes(keyed):
     code, out, err, transport = console(keyed, [QUESTION])
     assert code == 0, err
     assert GOOD in out
-    assert out.count("DeepSeek") == 1 and "one call" in out and "adr-039" in out
+    assert out.count("DeepSeek") == 1 and "one call" in out and "adr-039" in out  # --no-understanding: one call
     assert out.index("DeepSeek") < out.index(GOOD)
     assert len(transport.requests) == 1  # one call per question, no second call
     assert transport.keys == [KEY]
@@ -264,7 +267,7 @@ def test_the_thinking_path_imports_no_strands(tmp_path):
         "    world = test_ask.build_world(pathlib.Path(sys.argv[1]))\n"
         "    mp.setenv('LLM_API_KEY', t.KEY)\n"
         "    out = io.StringIO()\n"
-        "    code = ask.main(test_ask.args(world, '--agent', 'thinking'), retriever=test_ask.FakeRetriever(),\n"
+        "    code = ask.main(test_ask.args(world, '--agent', 'thinking', '--no-understanding'), retriever=test_ask.FakeRetriever(),\n"
         "                    input_fn=test_ask.Typed(t.QUESTION), out=out, transport=t.Transport(t.reply()))\n"
         "assert code == 0 and t.GOOD in out.getvalue(), out.getvalue()\n"
         "assert 'strands' not in sys.modules and 'bible_ontology.navigator_strands' not in sys.modules\n"
@@ -301,7 +304,10 @@ def test_the_default_transport_is_the_module_function_looked_up_at_call_time(key
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stderr(err):
         code = ask.main(
-            args(keyed, "--agent", "thinking"), retriever=FakeRetriever(), input_fn=Typed(QUESTION), out=out
+            args(keyed, "--agent", "thinking", "--no-understanding"),
+            retriever=FakeRetriever(),
+            input_fn=Typed(QUESTION),
+            out=out,
         )
     assert code == 0 and GOOD in out.getvalue() and len(fake.requests) == 1
 
@@ -336,3 +342,172 @@ def test_an_unexpected_failure_in_the_gather_is_reported_by_type_and_the_loop_co
     code, out, err, transport = console(keyed, ["uno Abraham", "dos Abraham"], transport=Transport(reply()))
     assert code == 0 and "ask: the agent failed (RuntimeError); ask it again" in err
     assert KEY not in err and VERSE not in err and GOOD in out and len(transport.requests) == 1
+
+
+# --- TASK-156: the understanding call before the gather (design section 15)
+
+from urllib.error import URLError
+
+from bible_ontology import thinking_gather, thinking_understand
+
+ITEM_NAME = "SENTINELNAMEXYZ"
+ITEM_TOPIC = "sentineltopic " + "x" * 90  # longer than 80 characters: the console cuts it
+ITEM_PHRASE = "sentinelphrase"
+
+
+def understanding_reply(content=None, finish="stop"):
+    if content is None:
+        content = json.dumps(
+            {"about": ["person"], "names": [ITEM_NAME], "topics": [ITEM_TOPIC[:60]], "phrases": [ITEM_PHRASE]}
+        )
+    return {
+        "choices": [{"message": {"content": content}, "finish_reason": finish}],
+        "usage": {"prompt_cache_hit_tokens": 2, "prompt_cache_miss_tokens": 3, "completion_tokens": 4},
+    }
+
+
+def is_understanding(request):
+    return request["model"] == thinking_understand.UNDERSTAND_MODEL and request["thinking"] == {"type": "disabled"}
+
+
+def test_the_understanding_call_is_on_by_default_one_request_then_one_thinking_request(keyed):
+    transport = Transport(understanding_reply(), reply())
+    code, out, err, transport = console(keyed, [QUESTION], transport=transport, understand=True)
+    assert code == 0, err
+    assert len(transport.requests) == 2 and transport.keys == [KEY, KEY]
+    first, second = transport.requests
+    assert is_understanding(first) and first["messages"][1] == {"role": "user", "content": QUESTION}
+    assert "tools" not in first and VERSE not in json.dumps(first)
+    assert not is_understanding(second) and "tools" not in second
+    assert GOOD in out and VERSE not in out and KEY not in out + err
+
+
+def test_every_question_costs_two_requests_and_none_without_understanding(keyed):
+    transport = Transport(understanding_reply(), reply(), understanding_reply(), reply())
+    _, _, _, transport = console(keyed, ["uno Abraham", "dos Abraham"], transport=transport, understand=True)
+    assert [is_understanding(r) for r in transport.requests] == [True, False, True, False]
+    _, _, _, off = console(keyed, ["uno Abraham", "dos Abraham"], transport=Transport(reply(), reply()))
+    assert len(off.requests) == 2 and not any(is_understanding(r) for r in off.requests)
+
+
+def test_an_empty_question_sends_nothing(keyed):
+    code, _, _, transport = console(keyed, [""], transport=Transport(), understand=True)
+    assert code == 0 and transport.requests == []
+
+
+def test_the_warning_says_two_calls_and_what_each_sends(keyed):
+    _, out, _, _ = console(keyed, [QUESTION], transport=Transport(understanding_reply(), reply()), understand=True)
+    assert out.count("DeepSeek") == 1 and "two calls" in out and "adr-039" in out
+    assert "question alone" in out and "graph facts" in out and "verse text" in out
+    assert "--no-understanding" in out
+
+
+def test_the_gather_receives_the_validated_understanding(keyed, monkeypatch):
+    seen = []
+    real = thinking_gather.gather
+
+    def spy(*a, **k):
+        seen.append(k.get("understanding"))
+        return real(*a, **k)
+
+    monkeypatch.setattr(thinking_gather, "gather", spy)
+    console(keyed, [QUESTION], transport=Transport(understanding_reply(), reply()), understand=True)
+    assert seen[0].status == "ok" and seen[0].names == (ITEM_NAME,) and seen[0].about == ("person",)
+    seen.clear()
+    console(keyed, [QUESTION])
+    assert seen == [None]
+
+
+def test_the_book_table_of_the_bible_file_reaches_the_understanding(keyed):
+    # "Alfa 2:5" is a reference only through the book names of the CSV: the item is dropped, the rest is kept
+    content = json.dumps({"about": [], "names": ["Alfa 2:5", ITEM_NAME], "topics": [], "phrases": []})
+    code, out, _, _ = console(
+        keyed, [QUESTION], "--trace", transport=Transport(understanding_reply(content), reply()), understand=True
+    )
+    trace = out.split("Trace:")[1]
+    assert code == 0 and ITEM_NAME in trace and "Alfa 2:5" not in trace
+
+
+@pytest.mark.parametrize(
+    ("scripted", "status"),
+    [
+        (URLError(KEY), "fallback:transport"),
+        (understanding_reply("no es json"), "fallback:json"),
+        (understanding_reply(finish="length"), "fallback:length"),
+        (understanding_reply(json.dumps({"about": [], "names": [], "topics": [], "phrases": []})), "fallback:empty"),
+    ],
+)
+def test_a_failed_understanding_still_answers_and_shows_only_type_names(keyed, scripted, status):
+    path = keyed / "trace.jsonl"
+    code, out, err, transport = console(
+        keyed, [QUESTION], "--trace", "--trace-file", str(path),
+        transport=Transport(scripted, reply()), understand=True,
+    )  # fmt: skip
+    raw = path.read_text(encoding="utf-8")
+    assert code == 0 and GOOD in out and len(transport.requests) == 2
+    assert status in out and status in raw
+    if isinstance(scripted, Exception):
+        assert "URLError" in out and "URLError" in raw
+    for text in (out, err, raw):
+        assert KEY not in text and "no es json" not in text
+    understand_row = json.loads(raw.splitlines()[0])
+    assert understand_row["tool"] == "understand" and understand_row["status"] == status
+    assert understand_row["counts"] == {"about": 0, "names": 0, "topics": 0, "phrases": 0}
+
+
+def test_a_failed_understanding_gives_the_evidence_of_no_call(keyed):
+    _, _, _, failed = console(keyed, [QUESTION], transport=Transport(URLError("x"), reply()), understand=True)
+    _, _, _, plain = console(keyed, [QUESTION])
+    fence = re.compile(r"[0-9a-f]{16}")  # the fence token is random per request
+
+    def normal(request):
+        return json.loads(fence.sub("TOKEN", json.dumps(request)))
+
+    assert normal(failed.requests[1]) == normal(plain.requests[0])
+
+
+def test_show_evidence_prints_the_exact_understanding_request_first(keyed):
+    transport = Transport(understanding_reply(), reply())
+    _, out, _, transport = console(keyed, [QUESTION], "--show-evidence", transport=transport, understand=True)
+    sent = transport.requests[0]
+    assert "Understanding request sent to DeepSeek" in out
+    for message in sent["messages"]:
+        assert message["content"] in out
+    assert out.index("Understanding request sent") < out.index("Evidence sent to DeepSeek") < out.index(GOOD)
+
+
+def test_the_console_trace_has_the_understand_row_with_items_cut_to_80_characters(keyed):
+    _, out, _, _ = console(
+        keyed, [QUESTION], "--trace", transport=Transport(understanding_reply(), reply()), understand=True
+    )
+    trace = out.split("Trace:")[1]
+    row = next(line for line in trace.splitlines() if "understand:" in line)
+    assert "status=ok" in row and thinking_understand.UNDERSTAND_MODEL in row and "finish_reason=stop" in row
+    assert "names=1" in row and "topics=1" in row and "phrases=1" in row and "about=person" in row
+    assert "cache_hit_tokens=2" in row and "cache_miss_tokens=3" in row and "completion_tokens=4" in row
+    assert ITEM_NAME in trace and ITEM_PHRASE in trace and ITEM_TOPIC[:60] in trace
+
+
+def test_the_console_row_cuts_an_item_to_80_characters_and_the_file_row_has_no_items():
+    long = thinking_understand.Understanding(("topic",), ("N" * 120,), (), (), "ok")
+    console_row = ask.understand_row(long, for_file=False)
+    assert len(console_row["items"]["names"][0]) <= 81 and "…" in console_row["items"]["names"][0]
+    assert "items" not in ask.understand_row(long, for_file=True)
+
+
+def test_the_trace_file_holds_counts_and_about_but_no_item_text_prompt_or_reply(keyed):
+    path = keyed / "trace.jsonl"
+    reply_text = understanding_reply()["choices"][0]["message"]["content"]
+    _, out, err, transport = console(
+        keyed, [QUESTION], "--trace-file", str(path),
+        transport=Transport(understanding_reply(), reply()), understand=True,
+    )  # fmt: skip
+    raw = path.read_text(encoding="utf-8")
+    first = json.loads(raw.splitlines()[0])
+    assert first["tool"] == "understand" and first["status"] == "ok" and first["finish_reason"] == "stop"
+    assert first["counts"] == {"about": 1, "names": 1, "topics": 1, "phrases": 1} and first["about"] == ["person"]
+    assert first["cache_hit_tokens"] == 2 and first["completion_tokens"] == 4 and "elapsed_seconds" in first
+    prompt = transport.requests[0]["messages"][0]["content"]
+    for secret in (ITEM_NAME, ITEM_PHRASE, "sentineltopic", reply_text, prompt[:60], KEY, QUESTION):
+        assert secret not in raw, secret
+    assert KEY not in out + err and prompt[:60] not in out + err

@@ -225,7 +225,7 @@ def test_a_real_run_without_the_flag_prints_what_is_sent_and_exits_2(queries, tm
     assert code == 2
     assert "--yes-send-to-deepseek" in err
     assert err.count("DeepSeek") == 1 and "graph facts" in err and "verse text" in err
-    assert ("one call" if agent == "thinking" else "several") in err
+    assert ("two calls" if agent == "thinking" else "several") in err
     assert not (tmp_path / "runs").exists()
 
 
@@ -359,7 +359,10 @@ def keyed(world, monkeypatch, queries):
     return world
 
 
-def go(keyed, queries, transport, *extra, retriever=None, table=None):
+def go(keyed, queries, transport, *extra, retriever=None, table=None, understand=False):
+    """Most tests count the thinking request alone, so the understanding call is off unless `understand` is set."""
+    if not understand:
+        extra = ("--no-understanding", *extra)
     argv = [
         "--build", str(keyed / "build"), "--ontology", str(keyed / "ontology"),
         "--index", str(keyed / "index.sqlite"), "--bible", str(keyed / "bible.csv"), "--no-progress",
@@ -599,3 +602,131 @@ def test_a_navigator_failure_writes_no_file(keyed, queries, monkeypatch):
     code, _, err = go_navigator(keyed, queries, model, "--only", "1")
     assert code == 1 and not (keyed / "runs" / "q01.json").exists()
     assert "the agent failed (RuntimeError)" in err
+
+
+# --- TASK-156: the understanding call in the evaluator (design sections 15.7 to 15.9)
+
+from urllib.error import URLError
+
+from test_ask_thinking import ITEM_NAME, ITEM_PHRASE, is_understanding, understanding_reply
+
+from bible_ontology import gather_replay, thinking_understand
+
+
+def test_the_estimate_with_understanding_adds_the_flash_call_to_both_models():
+    plain = ev.estimate_cost(13, "thinking")
+    both = ev.estimate_cost(13, "thinking", understanding=True)
+    extra = both["understanding"]
+    assert extra["questions"] == 13 and extra["model"] == thinking_understand.UNDERSTAND_MODEL
+    assert extra["output_tokens"] == 13 * thinking_understand.UNDERSTAND_MAX_TOKENS
+    assert extra["input_tokens"] == 13 * ev.UNDERSTAND_INPUT_TOKENS
+    price = ev.PRICE[thinking_understand.UNDERSTAND_MODEL]
+    for name in plain["models"]:
+        for peak, table in (("off_peak_usd", price["off_peak"]), ("peak_usd", price["peak"])):
+            added = (extra["input_tokens"] * table["input_miss"] + extra["output_tokens"] * table["output"]) / 1e6
+            assert both["models"][name][peak] == pytest.approx(plain["models"][name][peak] + added)
+    assert "understanding" not in plain
+    assert "understanding" in ev.format_estimate(both, "thinking")
+    assert "understanding" not in ev.format_estimate(plain, "thinking")
+
+
+def test_the_dry_run_estimate_covers_both_calls_unless_it_is_off(queries, tmp_path):
+    argv = ["--queries", str(queries), "--out", str(tmp_path / "r"), "--dry-run"]
+    _, with_it, _ = evaluate(argv, model=Boom(), transport=Boom())
+    _, without, _ = evaluate([*argv, "--no-understanding"], model=Boom(), transport=Boom())
+    assert ev.format_estimate(ev.estimate_cost(3, "thinking", understanding=True), "thinking") in with_it
+    assert ev.format_estimate(ev.estimate_cost(3, "thinking"), "thinking") in without
+    assert "two calls" in with_it or "understanding" in with_it
+
+
+def test_the_evaluator_parser_has_the_switch_and_the_warning_says_two_calls():
+    assert ev._parser().parse_args(["--out", "x"]).no_understanding is False
+    assert ev._parser().parse_args(["--out", "x", "--no-understanding"]).no_understanding is True
+    text = ev.EVAL_WARNINGS["thinking"]
+    assert "two calls" in text and "question alone" in text and "graph facts" in text and "verse text" in text
+    assert "one call" in ev.EVAL_WARNINGS["thinking-off"]
+
+
+def test_one_understanding_request_then_one_thinking_request_per_question(keyed, queries):
+    transport = Transport(understanding_reply(), reply(GOOD), understanding_reply(), reply(GOOD))
+    code, out, err = go(keyed, queries, transport, "--only", "1,2", understand=True)
+    assert code == 0, err
+    assert [is_understanding(r) for r in transport.requests] == [True, False, True, False]
+    assert transport.requests[0]["messages"][1]["content"] == QUESTIONS[0]
+    assert transport.keys == [KEY] * 4 and "two calls" in out and KEY not in out + err
+    _, _, _ = go(keyed, queries, off := Transport(reply(GOOD)), "--only", "1", "--force")
+    assert len(off.requests) == 1 and not is_understanding(off.requests[0])
+
+
+def test_the_run_file_records_status_counts_and_about_but_no_item_text(keyed, queries):
+    transport = Transport(understanding_reply(), reply(GOOD))
+    code, _, err = go(keyed, queries, transport, "--only", "1", understand=True)
+    assert code == 0, err
+    data = load(keyed)
+    record = data["understanding"]
+    assert record["status"] == "ok" and record["finish_reason"] == "stop"
+    assert record["counts"] == {"about": 1, "names": 1, "topics": 1, "phrases": 1} and record["about"] == ["person"]
+    assert record["cache_hit_tokens"] == 2 and record["completion_tokens"] == 4
+    assert data["pivots"]["counts"].keys() >= {"references", "names"}
+    assert data["stop_reason"] == "answer"
+    prompt = transport.requests[0]["messages"][0]["content"]
+    raw = (keyed / "runs" / "q01.json").read_text(encoding="utf-8")
+    for secret in (ITEM_NAME, ITEM_PHRASE, "sentineltopic", prompt[:60], KEY, VERSE.upper()):
+        assert secret not in raw, secret
+    off = go(keyed, queries, Transport(reply(GOOD)), "--only", "1", "--force")
+    assert off[0] == 0 and load(keyed)["understanding"] == {"status": "off"}
+
+
+def test_the_saved_understanding_file_holds_items_only_and_the_replay_reader_accepts_it(keyed, queries):
+    transport = Transport(understanding_reply(), reply(GOOD))
+    assert go(keyed, queries, transport, "--only", "1", understand=True)[0] == 0
+    path = keyed / "runs" / "understanding" / "1.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert set(data) == {"about", "names", "topics", "phrases", "status"} and data["status"] == "ok"
+    assert data["names"] == [ITEM_NAME] and data["phrases"] == [ITEM_PHRASE]
+    raw = path.read_text(encoding="utf-8")
+    prompt = transport.requests[0]["messages"][0]["content"]
+    for secret in (VERSE, GOOD, KEY, prompt[:60], QUESTIONS[0]):
+        assert secret not in raw, secret
+    read, label = gather_replay.read_understanding(keyed / "runs" / "understanding", 1, None)
+    assert label == "used" and read.names == (ITEM_NAME,) and read.phrases == (ITEM_PHRASE,)
+    assert read.about == ("person",) and read.status == "ok"
+    assert not list((keyed / "runs" / "understanding").glob("*.tmp"))
+
+
+def test_a_failed_understanding_still_answers_saves_a_fallback_file_and_shows_only_the_type(keyed, queries):
+    transport = Transport(URLError(KEY), reply(GOOD))
+    code, out, err = go(keyed, queries, transport, "--only", "1", understand=True)
+    data = load(keyed)
+    assert code == 0 and data["answer"] == GOOD and data["stop_reason"] == "answer"
+    assert data["understanding"]["status"] == "fallback:transport"
+    assert data["understanding"]["error_type"] == "URLError" and data["understanding"]["counts"]["names"] == 0
+    saved = (keyed / "runs" / "understanding" / "1.json").read_text(encoding="utf-8")
+    assert json.loads(saved)["status"] == "fallback:transport"
+    for text in (out, err, saved, (keyed / "runs" / "q01.json").read_text(encoding="utf-8")):
+        assert KEY not in text
+    assert gather_replay.read_understanding(keyed / "runs" / "understanding", 1, None)[1] == "fallback"
+    for scripted in (understanding_reply("no es json"), understanding_reply(finish="length")):
+        go(keyed, queries, Transport(scripted, reply(GOOD)), "--only", "1", "--force", understand=True)
+        assert load(keyed)["understanding"]["status"].startswith("fallback:") and load(keyed)["answer"] == GOOD
+
+
+def test_a_finished_question_is_skipped_with_no_understanding_call(keyed, queries):
+    first = Transport(understanding_reply(), reply(GOOD))
+    assert go(keyed, queries, first, "--only", "1", understand=True)[0] == 0
+    second = Transport()
+    code, out, _ = go(keyed, queries, second, "--only", "1", understand=True)
+    assert code == 0 and second.requests == [] and "skipped" in out
+
+
+def test_an_empty_gather_still_records_the_understanding_and_sends_one_request(keyed, queries):
+    transport = Transport(understanding_reply())
+    code, _, _ = go(keyed, queries, transport, "--only", "3", retriever=EmptyRetriever(), understand=True)
+    assert code == 0 and len(transport.requests) == 1 and is_understanding(transport.requests[0])
+    assert load(keyed, "q03.json")["stop_reason"] == "empty"
+
+
+def test_the_default_book_table_is_the_one_of_the_bible_file(keyed, queries):
+    content = json.dumps({"about": [], "names": ["Alfa 2:5", ITEM_NAME], "topics": [], "phrases": []})
+    go(keyed, queries, Transport(understanding_reply(content), reply(GOOD)), "--only", "1", understand=True)
+    assert load(keyed)["understanding"]["counts"]["names"] == 1

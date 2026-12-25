@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from bible_ontology import ask, disambiguate, thinking_answer, thinking_gather
+from bible_ontology import ask, disambiguate, thinking_answer, thinking_gather, thinking_understand
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import BibleTextError, load_bible
@@ -45,14 +45,21 @@ DEFAULT_QUERIES = ROOT / "validation" / "queries.txt"
 PASS_LINE = "at least 10 of 13 pass: propose the default switch as a later Work Item (not done here)"
 EVAL_WARNINGS = {
     "thinking": (
+        "Warning: every question is sent to DeepSeek in two calls (adr-039): first the question alone, then the "
+        "question with the graph facts and the verse text found for it. The run files go to --out, outside the "
+        "repository, and may quote verses; the saved understanding items go to --out/understanding."
+    ),
+    "thinking-off": (
         "Warning: every question, the graph facts and the verse text found for it are sent to DeepSeek in one call per "
-        "question, with no second call (adr-039). The run files go to --out, outside the repository, and may quote verses."
+        "question, with no understanding call (--no-understanding, adr-039). The run files go to --out, outside the "
+        "repository, and may quote verses."
     ),
     "navigator": (
         "Warning: every question, the graph facts and the verse text the agent reads are sent to DeepSeek over several "
         "model turns (adr-038). The run files go to --out, outside the repository, and may quote verses."
     ),
 }
+UNDERSTAND_INPUT_TOKENS = 600  # the fixed prompt (about 350 tokens) and a question of up to 1,000 characters (15.6)
 PROMPT_ALLOWANCE_TOKENS = 3_000  # the fixed system prompt and the question, on top of the evidence cap (a bound)
 OUTPUT_TOKENS = 2_000  # per navigator question, for the estimate only
 NAVIGATOR_PRICE_MODEL = "deepseek-flash"  # navigator_strands.NAVIGATOR_MODEL, not imported: it would load Strands
@@ -72,12 +79,14 @@ PRICE = {
 }
 
 
-def estimate_cost(questions: int, agent: str = "thinking") -> dict:
+def estimate_cost(questions: int, agent: str = "thinking", understanding: bool = False) -> dict:
     """The upper bound of a run: every question at its budget with no cache hit, off-peak and at peak, per model.
 
     thinking: the evidence cap in characters, counted as tokens, plus `PROMPT_ALLOWANCE_TOKENS` (the cap is in characters; a token is at least one
     character in the worst case) and `THINKING_MAX_TOKENS` of output, for both candidate models. navigator: the token
-    budget and a fixed output allowance, for the navigator's model.
+    budget and a fixed output allowance, for the navigator's model. With `understanding` (thinking only) the understanding
+    call is added: `UNDERSTAND_INPUT_TOKENS` in and `UNDERSTAND_MAX_TOKENS` out per question, at the flash prices, on top
+    of the cost of each thinking model (the `understanding` entry holds its own tokens).
     """
     if agent == "thinking":
         per_input = thinking_answer.MAX_EVIDENCE_CHARS + PROMPT_ALLOWANCE_TOKENS
@@ -93,13 +102,26 @@ def estimate_cost(questions: int, agent: str = "thinking") -> dict:
         name: {"off_peak_usd": cost(PRICE[name]["off_peak"]), "peak_usd": cost(PRICE[name]["peak"])}
         for name in MODELS[agent]
     }
-    return {
+    result = {
         "questions": questions,
         "agent": agent,
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
         "models": models,
     }
+    if understanding and agent == "thinking":
+        model = thinking_understand.UNDERSTAND_MODEL
+        extra_in = questions * UNDERSTAND_INPUT_TOKENS
+        extra_out = questions * thinking_understand.UNDERSTAND_MAX_TOKENS
+        for key, period in (("off_peak_usd", "off_peak"), ("peak_usd", "peak")):
+            table = PRICE[model][period]
+            added = (extra_in * table["input_miss"] + extra_out * table["output"]) / 1_000_000
+            for entry in models.values():
+                entry[key] += added
+        result["understanding"] = {
+            "questions": questions, "model": model, "input_tokens": extra_in, "output_tokens": extra_out,
+        }  # fmt: skip
+    return result
 
 
 # --- the must-reach table (a Manager choice, docs/design/grag-navigator.md section 7), as data
@@ -319,9 +341,16 @@ def format_estimate(estimate: dict, agent: str) -> str:
         f"{name}: ${cost['off_peak_usd']:.2f} off-peak, ${cost['peak_usd']:.2f} at peak"
         for name, cost in estimate["models"].items()
     )
+    extra = estimate.get("understanding")
+    both = (
+        f" plus the understanding call ({extra['model']}, up to {extra['input_tokens'] // extra['questions']:,} input "
+        f"and {extra['output_tokens'] // extra['questions']:,} output tokens per question; both calls are in the totals)"
+        if extra
+        else ""
+    )
     return (
         f"Cost estimate (upper bound for {agent}, {estimate['questions']} questions x up to {per_input:,} {unit} and "
-        f"{per_output:,} output tokens, no cache hit): {parts} "
+        f"{per_output:,} output tokens{both}, no cache hit): {parts} "
         "(prices of 2026-12-24; read the prices again before a run)"
     )
 
@@ -400,7 +429,48 @@ def navigator_record(number: int, question: str, result, books, table=None, elap
     return record
 
 
-def thinking_record(number: int, question: str, pivots, gathered, outcome, books, table=None, elapsed: float = 0.0):
+UNDERSTAND_COUNTS = ("about", "names", "topics", "phrases")
+
+
+def understanding_record(understanding) -> dict:
+    """What the run file holds about the understanding call: status, counts per key, the `about` values, usage, time.
+
+    Never an item text (names, topics, phrases), the prompt or the reply; a transport failure is its type name only.
+    `None` is a run with the call off.
+    """
+    if understanding is None:
+        return {"status": "off"}
+    record = {
+        "status": understanding.status,
+        "model": thinking_understand.UNDERSTAND_MODEL,
+        "finish_reason": understanding.finish_reason,
+        "counts": {key: len(getattr(understanding, key)) for key in UNDERSTAND_COUNTS},
+        "about": list(understanding.about),
+        "cache_hit_tokens": understanding.cache_hit_tokens,
+        "cache_miss_tokens": understanding.cache_miss_tokens,
+        "completion_tokens": understanding.completion_tokens,
+        "elapsed_seconds": round(understanding.elapsed, 1),
+    }
+    if understanding.error_type:
+        record["error_type"] = understanding.error_type
+    return record
+
+
+def save_understanding(out_dir: Path, number: int, understanding) -> None:
+    """`understanding/<number>.json`: the four lists and the status, the format `gather_replay --understanding` reads.
+
+    The items are model output derived from the owner's private questions, so the file goes to `--out` only; no verse
+    text, reply text, prompt or key. A failed call is saved too, with empty lists and its `fallback:<reason>` status.
+    """
+    folder = out_dir / "understanding"
+    folder.mkdir(parents=True, exist_ok=True)
+    data = {key: list(getattr(understanding, key)) for key in UNDERSTAND_COUNTS} | {"status": understanding.status}
+    write_atomic(folder / f"{number}.json", data)
+
+
+def thinking_record(
+    number: int, question: str, pivots, gathered, outcome, books, table=None, elapsed: float = 0.0, understanding=None
+):
     """The run file of a thinking question: pivots by kind, evidence ids, kinds, references and routes, usage, time.
 
     Never the thinking text (only its length), the prompt, the verse text or the key.
@@ -412,6 +482,7 @@ def thinking_record(number: int, question: str, pivots, gathered, outcome, books
     record = _base_record(number, question, "thinking", outcome.content, outcome.stop_reason)
     record |= {
         "finish_reason": outcome.finish_reason,
+        "understanding": understanding_record(understanding),
         "pivots": {key: value for key, value in pivot_row.items() if key != "tool"},
         "tool_calls": _calls(gathered.trace),
         "round_two": dict(gathered.round_two),
@@ -419,7 +490,7 @@ def thinking_record(number: int, question: str, pivots, gathered, outcome, books
             "facts": evidence.fact_count,
             "verses": evidence.verse_count,
             "references": list(evidence.verse_refs),
-            "chunks": [dict(chunk) for chunk in evidence.trace],
+            "chunks": [ask.file_chunk(chunk) for chunk in evidence.trace],
             "notes": list(evidence.notes),
         },
         "usage": {
@@ -469,6 +540,10 @@ def _parser() -> argparse.ArgumentParser:
         help="required for a real run: the questions, graph facts and verse text go to DeepSeek",
     )  # fmt: skip
     parser.add_argument("--language", default="es", help="the ISO 639-1 code of the answer language")
+    parser.add_argument(
+        "--no-understanding", action="store_true",
+        help="thinking: skip the understanding call before the gather (default: one small call per question)",
+    )  # fmt: skip
     parser.add_argument("--retrieval", default=str(DEFAULT_OUT), help="the folder of the retrieval dataset")
     parser.add_argument("--build", default="build", help="the build folder of finished shards")
     parser.add_argument("--ontology", default=str(DEFAULT_ONTOLOGY), help="the folder of the ontology Turtle files")
@@ -478,6 +553,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="the folder of the model files")
     parser.add_argument("--no-progress", action="store_true", help="no progress bar")
     return parser
+
+
+def warning_text(agent: str, understanding: bool) -> str:
+    return (
+        EVAL_WARNINGS["thinking" if understanding else "thinking-off"] if agent == "thinking" else EVAL_WARNINGS[agent]
+    )
 
 
 def _read_questions(path: Path) -> list[str]:
@@ -514,10 +595,13 @@ def main(argv=None, *, model=None, retriever=None, make_encoder=None, out=None, 
     except ValueError as error:
         print(f"evaluate: {error}", file=sys.stderr)
         return 2
-    estimate = format_estimate(estimate_cost(len(numbers), args.agent), args.agent)
+    use_understanding = args.agent == "thinking" and not args.no_understanding
+    estimate = format_estimate(estimate_cost(len(numbers), args.agent, use_understanding), args.agent)
     if args.dry_run:
         print(
-            f"Plan: agent {args.agent}, {len(numbers)} of {len(questions)} questions, run files in {out_dir}", file=out
+            f"Plan: agent {args.agent}, {len(numbers)} of {len(questions)} questions, run files in {out_dir}"
+            + (", with the understanding call" if use_understanding else ""),
+            file=out,
         )
         for number in numbers:
             print(f"  {number}. {questions[number - 1]}", file=out)
@@ -525,7 +609,7 @@ def main(argv=None, *, model=None, retriever=None, make_encoder=None, out=None, 
         print("Dry run: nothing was sent and nothing was written.", file=out)
         return 0
     if not args.yes_send_to_deepseek:
-        print(f"evaluate: {EVAL_WARNINGS[args.agent]}", file=sys.stderr)
+        print(f"evaluate: {warning_text(args.agent, use_understanding)}", file=sys.stderr)
         print(
             "evaluate: nothing was sent; add --yes-send-to-deepseek to run, or --dry-run to see the plan",
             file=sys.stderr,
@@ -548,7 +632,7 @@ def main(argv=None, *, model=None, retriever=None, make_encoder=None, out=None, 
             return 1
     run = SimpleNamespace(
         questions=questions, numbers=numbers, out_dir=out_dir, navigator_module=navigator_module, model=model,
-        key=key, transport=transport, table=table, estimate=estimate,
+        key=key, transport=transport, table=table, estimate=estimate, understand=use_understanding,
     )  # fmt: skip
     return _run(args, run, retriever, make_encoder, out)
 
@@ -586,7 +670,7 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                 print(f"evaluate: {error}", file=sys.stderr)
                 return 1
         run.out_dir.mkdir(parents=True, exist_ok=True)
-        print(EVAL_WARNINGS[args.agent], file=out)
+        print(warning_text(args.agent, run.understand), file=out)
         print(run.estimate, file=out)
         print(f"Graph index: {index}: {parsed} shards parsed; {len(bible)} verses loaded.", file=out)
         books = ask.default_books(bible)
@@ -607,12 +691,19 @@ def _run(args, run, retriever, make_encoder, out) -> int:
             # only the type name is printed, and KeyboardInterrupt is not an Exception, so it still gives 130
             agent_errors = (Exception,)
 
+            send_understand = run.transport or thinking_understand.urllib_understand_transport
+
             def ask_one(question: str, number: int) -> dict | None:
-                pivots = thinking_gather.question_pivots(question, books)
                 started = time.monotonic()
+                understanding = None
+                if run.understand:
+                    understanding = thinking_understand.understand(question, send_understand, run.key, books)
+                    save_understanding(run.out_dir, number, understanding)
+                pivots = thinking_gather.question_pivots(question, books)
                 gathered = thinking_gather.gather(
-                    pivots, thinking_gather.gather_session(store, bible, retriever), retriever, question=question
-                )
+                    pivots, thinking_gather.gather_session(store, bible, retriever), retriever,
+                    question=question, understanding=understanding,
+                )  # fmt: skip
                 outcome = thinking_answer.answer_question(
                     question, language, gathered, send, run.key,
                     citations_checker=lambda text, read: ask.check_citations(text, read, books),
@@ -620,7 +711,9 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                 if outcome.stop_reason == "error":
                     raise AgentFailed(outcome.error_type)
                 elapsed = time.monotonic() - started
-                return thinking_record(number, question, pivots, gathered, outcome, books, run.table, elapsed)
+                return thinking_record(
+                    number, question, pivots, gathered, outcome, books, run.table, elapsed, understanding
+                )
 
         failed = 0
         try:
