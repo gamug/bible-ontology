@@ -15,7 +15,7 @@ Owner requirements (decided on 2026-12-25):
 3. The gather runs per theme, and the literal topic keeps a guaranteed share, so deep themes never displace the direct answer (section 5).
 4. The answer gives the direct answer first, then the underlying themes, each tied to evidence; a theme with no evidence is stated as not covered, never invented (section 7).
 5. When nothing is found, the agent gives clarification so the user can focus the next question (section 11).
-6. The pipeline order is: question analysis and fraction; queries and subqueries over the graph; evidence collecting; evidence filtering; model answer structuring; evidence section structuring; possible related topics; answering (section 2).
+6. The pipeline order is: question analysis and fraction (splitting the question into its literal parts and underlying themes); queries and subqueries over the graph; evidence collecting; evidence filtering; model answer structuring; evidence section structuring; possible related topics; answering (section 2).
 7. At most three DeepSeek calls per question: the plan call, the thinking call and the clarification call (section 13, the `adr-039` amendment of 2026-12-25).
 8. When passages support more than one reading, the answer shows the readings side by side with their passages and says that the evidence does not settle it, neutral across traditions (section 7).
 9. The owner provides, in the untracked folder `validation/`, the underlying themes and the items each of the 13 current questions should reach for them; the evaluator measures deep-theme coverage apart from the existing pass rule (section 15).
@@ -82,6 +82,8 @@ The reply is one JSON object with exactly one key, `parts`, a list of parts, eac
 | `topics` | list of strings | English topic phrases as a topical index would head them; at most 4 |
 | `phrases` | list of strings | likely Spanish word forms of the verses, at most 4 words each; at most 4 |
 
+Every item of `names`, `topics` and `phrases` is at most 60 characters.
+
 Caps (proposal): 1 or 2 literal parts, at most 3 underlying themes (section 4.7 on why the cap is low). Draft of the fixed prompt, to be fixed in the code task:
 
 ```text
@@ -106,7 +108,7 @@ Illustration with the Cain question (an expected shape written by the Designer, 
 | Part | `layer` | `kind` | `reason` (short) | `names` | `topics` | `phrases` |
 | --- | --- | --- | --- | --- | --- | --- |
 | L1 where Cain went after killing Abel | literal | `event` | | Caín, Cain, Abel | Cain | salió Caín |
-| T1 sin and its consequences | underlying | `theological` | the question rests on a murder and what followed it | | Sin, Punishment | el pecado está a la puerta |
+| T1 sin and its consequences | underlying | `theological` | the question rests on a murder and what followed it | | Sin, Punishment | castigo del pecado |
 | T2 responsibility for our actions | underlying | `moral` | Cain is asked about his brother and answers for his act | | Responsibility | guarda de mi hermano |
 | T3 murder | underlying | `moral` | the act the question names | | Murder | la sangre de tu hermano |
 
@@ -152,9 +154,9 @@ The code gather of the whole question (round 1 and round 2) stays exactly as it 
 | `node_passages` calls | 3 | 2 | 6 |
 | `cross_references` calls | 2 | 1 | 4 |
 
-A literal part runs its names first, then phrases, then topics. An underlying theme runs its topics first, because a theme reaches the graph through topics, not through the text. One part never spends another part's budget. With 2 literal parts and 3 themes the plan phase makes at most 2 x 14 + 3 x 9 = 55 local calls (the model phase made 23) plus one `read_verses` call per verse.
+A literal part runs its names first, then phrases, then topics. An underlying theme runs its topics first, because a theme reaches the graph through topics, not through the text. One part never spends another part's budget. With 2 literal parts and 3 themes the plan phase makes at most 2 x 11 + 3 x 7 = 43 local calls (the seeds row is a cap, not a call; on the same basis the model phase of `GATHER_MODEL_CALLS` makes 23) plus one `read_verses` call per verse.
 
-**Slots and the guaranteed share (proposal).** The plan phase has 40 verse slots and 12 fact slots on top of the code evidence (WI-038 had 20 and 6). The literal parts own at least 20 verse slots and 6 fact slots (shared equally when there are two); the themes share the other 20 verses and 6 facts equally (`20 // t` and `6 // t`). Slots a literal part cannot fill go to the themes; slots a theme cannot fill go back to the literal parts first. Inside a share, candidates are ranked as in section 15.14.3 (distinct items that reach the verse, then score, then Bible order). A candidate already in the code evidence is not added again, but it is tagged with the part (section 6). Session caps: 180 + 40 = 220 verses and 80 + 12 = 92 facts with an `ok` plan; `GATHER_MAX_CALLS` becomes 49 + 21 + 180 + 55 = 305 plus at most 40 plan-phase reads, 345 in all, all local. The 60,000-character cap of the evidence is kept (proposal; open decision 4).
+**Slots and the guaranteed share (proposal).** The plan phase has 40 verse slots and 12 fact slots on top of the code evidence (WI-038 had 20 and 6). The literal parts own at least 20 verse slots and 6 fact slots (shared equally when there are two); the themes share the other 20 verses and 6 facts equally (`20 // t` and `6 // t`, for `t` themes); the remainder (for example the 2 verses left by `20 // 3`) goes to the themes in plan order, one slot each. Slots a literal part cannot fill go to the themes; slots a theme cannot fill go back to the literal parts first. Inside a share, candidates are ranked as in section 15.14.3 (distinct items that reach the verse, then score, then Bible order). A candidate already in the code evidence is not added again, but it is tagged with the part (section 6). Session caps: 180 + 40 = 220 verses and 80 + 12 = 92 facts with an `ok` plan; `GATHER_MAX_CALLS` becomes 49 + 21 + 180 + 43 = 293 plus at most 40 plan-phase reads, 333 in all, all local. The 60,000-character cap of the evidence is kept (proposal; open decision 4).
 
 Every route of the plan phase starts with `suggested by the model for L1` (or the id of its part, such as `T2`), so the trace and the evaluator see which part brought each chunk.
 
@@ -274,7 +276,7 @@ The owner provides, in the untracked folder `validation/`, for each of the 13 cu
 
 The existing pass rule of the 13 questions (the must-reach items, the stop reason `answer`, no unread citation) is unchanged and stays the measure for a default switch. The evaluator adds a separate deep-theme report per question and in total:
 
-- **Theme recall:** the share of the owner's themes matched by a plan theme. A plan theme matches an owner theme when its evidence (the chunks tagged with it) reaches at least one item of that owner theme; this is code-checkable and needs no judge. Themes matched only in wording are left to the owner's `judge` reading.
+- **Theme recall:** the share of the owner's themes matched by a plan theme. A plan theme matches an owner theme when its evidence (the chunks tagged with it) reaches at least one item of that owner theme; this is code-checkable and needs no judge. Themes matched only in wording are left to the owner's `judge` reading (the owner reads the answer and marks by hand whether the theme is treated, as for the `judge` items of the evaluator today).
 - **Theme evidence coverage:** per owner theme, whether its items are in the evidence (a gather miss otherwise) and cited in a theme section (a thinking miss otherwise), as the `read` items report today.
 - **Literal safety:** that every must-reach item of the pass rule that the plan-less gather reaches is still in the evidence with the plan.
 - **Stated gaps:** the themes the answer marks `not-found`, and whether the owner expected them.
@@ -289,7 +291,7 @@ Any new real run needs the owner's new explicit approval, which names the plan o
 
 ## 16. Not verified
 
-The rows "to verify" of section 3; that the plan call returns themes the owner expects, with any of the three options; that the graph holds topics for themes such as sin, responsibility, murder or disobedience and that `semantic_search` reaches them; that 40 verse and 12 fact slots fit under 60,000 characters (the WI-038 prototype measured 55,599 characters at most with 20 and 6); the token counts of the plan and clarification calls (estimates); whether thinking tokens count against `max_tokens` for option B (`grag-thinking.md` section 4); the latency of three calls; that DeepSeek follows the id citation, the direct-answer-first order and the coverage line reliably; that the unrouted-fact rule frees `TYPES#3` for question 4 (worked out in section 15.14.6 from the request order, not run); the cause of the gather miss of question 8 (TASK-160); the real book names of the local Bible file in the parser cases of section 10.2.
+The rows "to verify" of section 3; that the plan call returns themes the owner expects, with any of the three options; that the graph holds topics for themes such as sin, responsibility, murder or disobedience and that `semantic_search` reaches them; that 40 verse and 12 fact slots fit under 60,000 characters (the WI-038 prototype's largest evidence with 20 and 6 was 55,599 characters, the measure of one row, row 10); the token counts of the plan and clarification calls (estimates); whether thinking tokens count against `max_tokens` for option B (`grag-thinking.md` section 4); the latency of three calls; that DeepSeek follows the id citation, the direct-answer-first order and the coverage line reliably; that the unrouted-fact rule frees `TYPES#3` for question 4 (worked out in section 15.14.6 from the request order, not run); the cause of the gather miss of question 8 (TASK-160); the real book names of the local Bible file in the parser cases of section 10.2.
 
 ## 17. Open decisions for the owner
 
