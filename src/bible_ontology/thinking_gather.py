@@ -505,19 +505,27 @@ class _Gather:
         chosen = [(kind, text) for kind, texts in order for text in texts if self.hits.get(f"{kind}:{text}")]
         chosen = chosen[:GATHER_BRIDGE_PIVOTS]
         share = GATHER_BRIDGE_QUERIES // max(len(chosen), 1)  # one pivot cannot starve the others
-        # the model pivots have their own allowance inside the limit of pivots; the code share ignores them
+        unspent = GATHER_BRIDGE_QUERIES
+        for kind, text in chosen:
+            left = [share]
+            self._bridge_one(kind, text, left)
+            unspent -= share - left[0]
+        # the model pivots have their own allowance inside the limit of pivots: what the code pivots left unspent,
+        # split equally, so the store queries never exceed GATHER_BRIDGE_QUERIES; the code share ignores them
         extra = [
             (kind, text) for kind, texts in self.model.search_order for text in texts if self.hits.get(f"{kind}:{text}")
         ]
-        chosen += extra[: max(GATHER_BRIDGE_PIVOTS - len(chosen), 0)]
-        for kind, text in chosen:
-            left = [share]
-            pivot = f"{kind}:{text}"
-            verses = list(dict.fromkeys(self.hits[pivot]))[:GATHER_BRIDGE_HITS]
-            if kind in ("name", "mname"):
-                self._bridge_persons(pivot, text, verses, left)
-            else:
-                self._bridge_topics(pivot, text, verses, left)
+        extra = extra[: max(GATHER_BRIDGE_PIVOTS - len(chosen), 0)]
+        for kind, text in extra:
+            self._bridge_one(kind, text, [unspent // len(extra)])
+
+    def _bridge_one(self, kind: str, text: str, left: list[int]) -> None:
+        pivot = f"{kind}:{text}"
+        verses = list(dict.fromkeys(self.hits[pivot]))[:GATHER_BRIDGE_HITS]
+        if kind in ("name", "mname"):
+            self._bridge_persons(pivot, text, verses, left)
+        else:
+            self._bridge_topics(pivot, text, verses, left)
 
     def _passes(self, count: int, total: int) -> bool:
         return count >= GATHER_BRIDGE_MIN_HITS and count >= total * GATHER_BRIDGE_SHARE
@@ -1097,7 +1105,7 @@ def _model_items(found: Pivots, understanding, bible: Bible) -> _ModelItems:
         return tuple(kept)
 
     names = clean(understanding.names, found.names)
-    phrases = clean(understanding.phrases, found.windows + found.quotes + found.words)
+    phrases = clean(understanding.phrases, found.windows + found.quotes + found.words + found.names)
     topics = clean(understanding.topics, ())
     about = set(understanding.about)
     order = (

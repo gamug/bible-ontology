@@ -1190,3 +1190,57 @@ def test_every_model_route_starts_with_suggested_by_the_model(store, bible):
     assert model_routes and all(r.startswith("suggested by the model") for r in model_routes)
     fact_routes = [r for f in result.facts for r in f.routes if "model" in r]
     assert fact_routes and all(r.startswith("suggested by the model") for r in fact_routes)
+
+
+# --- review 2 of TASK-155
+
+
+def count_store_queries(store, monkeypatch) -> list[int]:
+    count: list[int] = []
+    for name in ("claims_to_range", "claims_to_node"):
+        original = getattr(store, name)
+        monkeypatch.setattr(store, name, lambda *a, _o=original, **k: count.append(1) or _o(*a, **k))
+    return count
+
+
+@pytest.mark.parametrize("cap", [3, 6, 9])
+@pytest.mark.parametrize("code", [(), ("Moises",)])
+def test_the_bridge_store_queries_never_exceed_their_cap_with_model_pivots(store, bible, monkeypatch, cap, code):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", cap)
+    count = count_store_queries(store, monkeypatch)
+    base = run(store, bible, pivots(names=code))
+    code_queries = len(count)
+    count.clear()
+    items = model(names=("Sefora",), phrases=("monte", "valle"))
+    result = with_model(store, bible, pivots(names=code), items)
+    assert len(count) <= cap
+    assert code_queries <= cap
+    if code:  # the code share is the old one: the model only gets what the code pivots left unspent
+        assert code_part(base)[0].items() <= code_part(result)[0].items()
+    else:
+        assert len(count) > 0
+
+
+def test_unspent_code_queries_go_to_the_model_pivots(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 40)
+    count = count_store_queries(store, monkeypatch)
+    run(store, bible, pivots(names=("Moises",)))
+    code_only = len(count)
+    count.clear()
+    with_model(store, bible, pivots(names=("Moises",)), model(phrases=("monte",)))
+    assert code_only < len(count) <= 40
+
+
+def test_a_model_item_equal_to_a_code_pivot_after_fold_is_dropped(store, bible):
+    # an accented model item against an unaccented code pivot: only `fold` (not `lower`) sees them as equal
+    result = with_model(store, bible, pivots(names=("moises",)), model(names=("Moisés",), phrases=("MOISÉS",)))
+    queries = [r["arguments"]["query"] for r in result.trace if r["tool"] == "search_text"]
+    assert queries == ["moises"]
+    named = with_model(
+        store, bible, pivots(names=("Moises",)), model(phrases=("moisés",))
+    )  # a phrase equal to a code name
+    assert [r["arguments"]["query"] for r in named.trace if r["tool"] == "search_text"] == ["Moises"]

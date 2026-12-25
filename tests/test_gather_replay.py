@@ -254,3 +254,19 @@ def test_a_rerun_with_the_items_gives_the_same_report(world, queries, items_dir)
     second = json.loads((world / "replay" / "replay.json").read_text(encoding="utf-8"))
     first.pop("elapsed_seconds"), second.pop("elapsed_seconds")
     assert first == second
+
+
+def test_a_file_over_64_kb_is_rejected_without_being_read_whole(world, queries, items_dir, monkeypatch):
+    big = items_dir / "3.json"
+    big.write_text(json.dumps({**ITEMS, "phrases": ["verse one"], "pad": "x" * 70_000}), encoding="utf-8")
+    original = type(big).read_text
+    monkeypatch.setattr(
+        type(big),
+        "read_text",
+        lambda self, *a, **k: pytest.fail("read whole") if self == big else original(self, *a, **k),
+    )
+    code, _, err = replayed(world, queries, "--understanding", str(items_dir))
+    assert code == 0, err
+    row = rows_of(world)[3]
+    assert row["understanding"] == "rejected:size"
+    assert [i["in_evidence"] for i in row["items"]] == [False]

@@ -45,6 +45,7 @@ from bible_ontology.retrieval_vectors import DEFAULT_MODEL_DIR, OnnxEncoder, Vec
 from bible_ontology.thinking_understand import Understanding, validate_items
 
 ROOT = Path(__file__).resolve().parents[2]
+MAX_FILE_BYTES = 64 * 1024  # a saved understanding is far smaller: four lists of at most 6 short items
 TOKEN = "REPLAY"  # the fence token of the evidence text; only the size of the text is kept
 
 
@@ -77,6 +78,8 @@ def read_understanding(folder: Path, number: int, books) -> tuple[Understanding 
     if not path.is_file():
         return None, "none"
     try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            return None, "rejected:size"  # never read whole
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return None, "rejected:json"
