@@ -554,3 +554,9 @@ Fewer than 10 of 13 passed, so no default switch is proposed. The owner decided 
 1. WI-038 closes now.
 2. The unread-citation rule is relaxed later, in a new Work Item (WI-039), by accepting (a) references that appear in a fact line of the evidence when the answer does not claim to quote them, (b) a range with at least one verse read, and (c) naming a passage only inside the not-found part. Decision (c) reverses the decision of 2026-12-24 to keep the strict rule on that case. An answer that claims direct text for an unread passage still fails.
 3. The fact cap of question 4 and a read-only offline diagnosis of the gather miss of question 8 are follow-ups of that Work Item.
+
+On 2026-12-25 the owner folded WI-039 into WI-040 (section 16): the three items above become tasks there, and the relaxations of item 2 are replaced, as a proposal for the owner to confirm, by citation by evidence id (`docs/design/grag-church.md` section 10).
+
+## 16. The church answering pipeline (WI-040)
+
+The next design step is in [`grag-church.md`](./grag-church.md): a plan call that interprets each question deeply (the literal topic and its underlying theological, moral and narrative themes, each with the reason it was inferred), a gather per part in which the literal topic keeps a guaranteed share, an explicit filtering stage, a thinking prompt that gives the direct answer first and then each theme tied to its evidence, citation by evidence id, an evidence section and related topics built in code, and a clarification call when nothing is found. A question then costs at most three DeepSeek calls (the `adr-039` amendment of 2026-12-25). Sections 3, 5, 6, 8 and 15 of this file stay valid for the code gather, which WI-040 does not change.
