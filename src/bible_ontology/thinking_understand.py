@@ -91,6 +91,7 @@ def build_request(question: str) -> dict:
     }
 
 
+# urllib follows redirects here exactly as in the existing `thinking_answer.urllib_transport` (same behaviour, not new).
 def urllib_understand_transport(request: dict, key: str) -> dict:
     """The real transport with the short timeout of section 15.4. Called only by the console, never by the tests."""
     http = urllib.request.Request(
@@ -166,7 +167,9 @@ def understand(question: str, transport: Transport, key: str, books: Mapping[str
     if any(not isinstance(data[k], list) or not all(isinstance(i, str) for i in data[k]) for k in KEYS):
         return fallback("types", **extra)
     about = tuple(v for v in (i.strip() for i in data["about"][:MAX_ITEMS]) if v in ABOUT_VALUES)
-    names, topics, phrases = (_items(data[k], books or BOOKS, phrase=k == "phrases") for k in KEYS[1:])
+    names, topics, phrases = (
+        _items(data[k], books if books is not None else BOOKS, phrase=k == "phrases") for k in KEYS[1:]
+    )
     if not (about or names or topics or phrases):
         return fallback("empty", **extra)
     return Understanding(about, names, topics, phrases, "ok", elapsed=time.monotonic() - started, **extra)

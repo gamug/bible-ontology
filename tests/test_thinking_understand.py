@@ -241,3 +241,20 @@ def test_duplicate_keys_last_wins():
     # json.loads keeps the last of a repeated key; the behaviour is pinned, nothing else is done about it
     text = '{"about":["place"],"about":["person"],"names":["Pedro"],"topics":[],"phrases":[]}'
     assert run(text).about == ("person",)
+
+
+# ---- review 2 -------------------------------------------------------------------------------------------------------
+
+
+def test_empty_table_disables_reference_rule():
+    result = understand(QUESTION, Fake(reply(payload(names=["Pedro", "Gen 5:24"]))), key_value(), {})
+    assert result.names == ("Pedro", "Gen 5:24")
+
+
+def test_full_names_need_the_caller_table():
+    # the default table has codes and Spanish abbreviations only: TASK-156 must pass the Bible file's book names
+    data = payload(names=["Pedro", "Hebreos 11:5"])
+    assert run(data).names == ("Pedro", "Hebreos 11:5")
+    table = {**tu.BOOKS, "hebreos": 58}
+    result = understand(QUESTION, Fake(reply(data)), key_value(), table)
+    assert result.names == ("Pedro",)
