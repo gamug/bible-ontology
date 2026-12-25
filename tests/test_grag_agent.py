@@ -689,3 +689,34 @@ def test_a_bible_file_name_wins_over_an_abbreviation(bible):
     books = default_books(Named())
     assert "GEN" in SPANISH_ABBREVIATIONS
     assert parse_references("Gn 1:1", books) == [(5_001_001, 5_001_001)]
+
+
+def test_a_spaced_book_number_after_a_word_reads_the_numbered_book(bible):
+    books = {
+        **default_books(bible),
+        "1 juan": 62,
+        "2 juan": 63,
+        "3 juan": 64,
+        "2 pedro": 61,
+        "1 reyes": 11,
+        "verbo": 5,
+    }
+    for text, book in (
+        ("Ver 1 Juan 5:16", 62),
+        ("el pasaje 1 Juan 5:16.", 62),
+        ("versículo 3 Juan 3:5", 64),
+        ("según 2 Juan 3:1", 63),
+        ("ver 1 Corintios 13:4", 46),
+        ("en 2 Pedro 1:3", 61),
+        ("ver 1 Reyes 2:1", 11),
+        ("ver 1 Jn 5:16", 62),
+    ):
+        assert [first // 1_000_000 for first, _ in parse_references(text, books)] == [book], text
+    assert parse_references("Mt 3 Juan bautizaba", books) == [(40_003_001, 40_003_999)]
+    assert parse_references("Mt 3 Juan 5:16", books) == [(40_003_001, 40_003_999), (43_005_016, 43_005_016)]
+    assert parse_references("compré 2 Juan 3 libros", books) == [(43_003_001, 43_003_999)]
+    assert parse_references("tiene 2 Reyes 3 vacas", books) == []
+    assert parse_references("verb 1 y Juan 5:16", books) == [(5_001_001, 5_001_999), (43_005_016, 43_005_016)]
+    assert parse_references("verb 1 Xyz 5:16", books) == [(5_001_001, 5_001_999)]
+    assert parse_references("Gn 1:2 y Juan 3:16", books) == [(1_001_002, 1_001_002), (43_003_016, 43_003_016)]
+    assert parse_references("144.000 sellados", books) == []

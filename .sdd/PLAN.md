@@ -420,3 +420,14 @@ The first real run with the understanding call (2026-12-24) passed 7 of 13 quest
 
 **Exit criteria:** the offline replay reports the must-reach coverage of the 13 questions with and without supplied understanding files, and with the model phase it loses no item the gather without items reaches; the project's tests and CI gates pass; one owner-approved real run after `TASK-158` is reported (row 4 may still fail after `TASK-158`, because TYPES#3 is not in its facts in any variant measured: open decision 3 of section 15.14.6); and the affected SDD artifacts, ADRs, and `adr.md` are updated.
 
+**Closed on 2026-12-25 (exit result):** the offline replay reaches 13 of the 14 must-reach verse items with the model phase and loses no item the gather without items reaches. The owner-approved real runs passed 7 of 13 (before `TASK-158`) and 8 of 13 (after it); fewer than 10, so no default switch is proposed. Row 4 still misses `TYPES#3` (fact cap), row 8 misses its gather, and row 10 is a thinking miss. The remaining failures on unread citations, the fact cap and row 8 move to WI-039. Details in `.sdd/CHANGELOG.md` and `docs/design/grag-thinking.md` section 15.14.8.
+
+### WI-039 — Tune the unread-citation rule, the fact cap and the question 8 gather
+
+**Parent:** FR-027  
+**Depends on:** WI-038  
+**Acceptance criteria:** none yet (outline only; the owner and the Manager write them before development)
+
+Planned, not developed. The owner decided on 2026-12-25 to relax the unread-citation rule of the checker by accepting references that appear in a fact line of the evidence when the answer does not claim to quote them, a range with at least one verse read, and a passage named only inside the not-found part, while an answer that claims direct text for an unread passage still fails. The same Work Item handles the fact cap of question 4 (open decision 3 of `docs/design/grag-thinking.md` section 15.14.6) and a read-only offline diagnosis of the gather miss of question 8.
+
+**Exit criteria:** to be written with the acceptance criteria.
