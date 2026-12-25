@@ -840,6 +840,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND an ontology-term hit turns on the route it names and is never evidence, and an AI-written description hit seeds the node it describes without its text
     AND the local index keeps the coordinates and the description links and never the description text, and with no place-match claim in the index that step is skipped with a trace note
     AND each route runs only for its part kinds, within its query cap and at most 2 facts per route per part, fills only the share of the part that ran it, and carries its route text, so a theme's route never takes a literal slot, the fallback plan runs no route and no route sends a request
+    AND a unit test shows that the 27th route store query of a question is refused (the route allowance of 26 cannot be exceeded, counted like the bridge's `left` counter, with a trace note), and a unit test shows how the fixed budget is shared across parts and routes, the literal parts keeping their guaranteed share of 20 verses and 6 facts when routes add candidates
     AND with an `ok` plan the gather makes at most 293 `Session` calls (the reads of round 1 and round 2 included), 40 plan-phase reads and 26 route store queries, and no network, no real model, no real Bible text and no key is used
   ```
 
