@@ -220,7 +220,7 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 - **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`). WHEN the maintainer asks the console agent to use the navigator, the agent shall instead answer by calling read-only tools over the built graph and the local Bible file in a bounded loop, cite only verses a tool returned, say what it did not find, and record a trace of its tool calls (`adr-038`). WHEN the maintainer asks the console agent to think over gathered evidence, the agent shall instead collect the graph facts and the verse text the question points to in code within a fixed budget, make one DeepSeek call with thinking enabled and no tools over that evidence, cite only verses of the evidence, say what the evidence does not contain, and record a trace of the gather without verse text (`adr-039`, Proposed).
 - **Priority:** Could Have
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
-- **Acceptance criteria:** AC-FR027-01, AC-FR027-02, AC-FR027-03, AC-FR027-04, AC-FR027-05, AC-FR027-06, AC-FR027-07, AC-FR027-08, AC-FR027-09, AC-FR027-10
+- **Acceptance criteria:** AC-FR027-01, AC-FR027-02, AC-FR027-03, AC-FR027-04, AC-FR027-05, AC-FR027-06, AC-FR027-07, AC-FR027-08, AC-FR027-09, AC-FR027-10, AC-FR027-11
 
 ## Acceptance criteria
 
@@ -642,7 +642,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
   ```gherkin
   SCENARIO: One thinking call over the evidence, with no tools
     GIVEN the evidence of an invented question and a scripted transport
-    WHEN the agent asks with `--agent thinking`
+    WHEN the agent asks with `--agent thinking --no-understanding`
     THEN exactly one request is sent, with thinking enabled, no `tools`, no temperature, the fixed system prompt, the question and the evidence inside a fence whose token was removed from the data
     AND the `reasoning_content` of the reply is not printed, not stored and not in the trace; only its size and the reported token counts are recorded
     AND an empty gather sends no request, and a reply with `finish_reason` `length`, a filter or no citation gets a stop reason other than `answer`
@@ -667,6 +667,18 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     THEN that question fails, whatever its citations
     AND the run file says, per must-reach verse, whether it was in the evidence and whether the answer cited it, and holds no thinking text
     AND the pipeline and `--agent navigator` behave as before
+  ```
+
+- **AC-FR027-11:**
+
+  ```gherkin
+  SCENARIO: One small call to understand the question, before the gather
+    GIVEN an invented question and a scripted transport
+    WHEN the agent asks with `--agent thinking`
+    THEN the first request holds only the fixed prompt and the question, with thinking disabled, no `tools` and no verse text, and the second request is the one of `AC-FR027-08`
+    AND the reply is validated (four keys, at most six items of at most sixty characters, an item that reads as a Bible reference dropped) and its items only become extra pivots of the gather, never a verse
+    AND any failure of the first request (transport, status, timeout, bad reply) gives the evidence the code pivots alone would give, and with `--no-understanding` or an empty question the first request is not sent
+    AND the trace and the run files hold the status and the counts, never the prompt, the reply text or the key
   ```
 
 ## Traceability
