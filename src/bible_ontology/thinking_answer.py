@@ -10,6 +10,7 @@ header and nowhere else: not in the request body, an exception text, a repr or a
 
 import json
 import secrets
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -27,6 +28,7 @@ THINKING_EFFORT = "high"
 THINKING_MAX_TOKENS = 32000
 THINKING_TIMEOUT = 300  # seconds; no retry on `length`
 MAX_FACTS = 80  # fact chunks
+MAX_MODEL_FACTS = 6  # fact chunks on top with an `ok` understanding (the model phase, design 15.14.3)
 MAX_FACT_CHARS = 300  # characters of one fact chunk
 MAX_LANGUAGE_CHARS = 40  # characters of the language name in the user message
 MAX_EVIDENCE_CHARS = 60_000  # characters of the chunks together (the two fence lines are outside)
@@ -100,10 +102,15 @@ def _clean(text: str, token: str) -> str:
     return text
 
 
+def fact_id(iri: str) -> str:
+    """The node id of a fact line: the IRI tail, percent-decoded (`TYPES%233` is written `TYPES#3`)."""
+    return urllib.parse.unquote(iri.rsplit("/", 1)[-1])
+
+
 def _fact_line(number: int, fact: Fact, token: str) -> str:
     clean = lambda s: _clean(s, token)
     kind = clean(fact.kind) + "".join(f" ({clean(m)})" for m in fact.marks)
-    head = f'{kind} "{clean(fact.label)}" [{clean(fact.iri.rsplit("/", 1)[-1])}]'
+    head = f'{kind} "{clean(fact.label)}" [{clean(fact_id(fact.iri))}]'
     if fact.parent:
         head += f" (parent {clean(fact.parent)})"
     parts = [f"[F{number}] graph fact | {head}"]
@@ -145,15 +152,18 @@ def _body(fact_lines: list[str], verses: list[Verse], token: str) -> str:
 def build_evidence(result: GatherResult, token: str) -> Evidence:
     """The fenced evidence: facts first, then the verses in Bible order with consecutive verses together.
 
-    Caps (design sections 3.4 and 5): `MAX_FACTS` chunks, `MAX_FACT_CHARS` characters each, `MAX_EVIDENCE_CHARS` in
-    all. Over the total, the lowest priority goes first: round 2 verses (fewest routes, last in Bible order), context verses (last in Bible order first), then facts from the
-    end, then the verses with the fewest routes. Every drop and cut is counted in the notes.
+    Caps (design sections 3.4 and 5): `MAX_FACTS` chunks (`MAX_FACTS + MAX_MODEL_FACTS` with an `ok` understanding),
+    `MAX_FACT_CHARS` characters each, `MAX_EVIDENCE_CHARS` in all. Over the total, the lowest priority goes first: the
+    model phase's verses (fewest routes, last in Bible order), then its facts from the end, then round 2 verses (fewest
+    routes, last in Bible order), context verses (last in Bible order first), then facts from the end, then the verses
+    with the fewest routes. Every drop and cut is counted in the notes.
     """
     notes: list[str] = []
-    facts = list(result.facts[:MAX_FACTS])
+    cap = MAX_FACTS + MAX_MODEL_FACTS if result.model_phase else MAX_FACTS
+    facts = list(result.facts[:cap])
     dropped_facts = len(result.facts) - len(facts)
     if dropped_facts:
-        notes.append(f"{dropped_facts} fact chunks dropped over the cap of {MAX_FACTS}")
+        notes.append(f"{dropped_facts} fact chunks dropped over the cap of {cap}")
     lines = [_fact_line(n, f, token) for n, f in enumerate(facts, 1)]
     cut = sum(len(line) > MAX_FACT_CHARS for line in lines)
     lines = [line if len(line) <= MAX_FACT_CHARS else line[: MAX_FACT_CHARS - 1] + "\u2026" for line in lines]
@@ -165,7 +175,15 @@ def build_evidence(result: GatherResult, token: str) -> Evidence:
     while len(_body(lines, verses, token)) > MAX_EVIDENCE_CHARS and (lines or verses):
         second = [v for v in verses if v.round_two]
         context = [v for v in verses if v.context]
-        if second:  # round 2 goes first: the fewest routes, then the last in Bible order
+        chosen = [v for v in verses if v.model]
+        if chosen:  # the model phase goes before everything the code gather found
+            verses.remove(min(reversed(chosen), key=lambda v: len(v.routes)))
+        elif facts and facts[-1].model:
+            lines.pop()
+            facts.pop()
+            dropped_facts += 1
+            dropped_over_total += 1
+        elif second:  # round 2 goes first: the fewest routes, then the last in Bible order
             verses.remove(min(reversed(second), key=lambda v: len(v.routes)))
         elif context:
             verses.remove(context[-1])
@@ -186,7 +204,7 @@ def build_evidence(result: GatherResult, token: str) -> Evidence:
     body = _clean(_body(lines, verses, token), token)
     text = f"<<<DATA-{token}\n{body}\nDATA-{token}>>>"
     trace = [
-        {"id": f"F{n}", "kind": "fact", "references": [f.iri.rsplit("/", 1)[-1]], "routes": list(f.routes)}
+        {"id": f"F{n}", "kind": "fact", "references": [fact_id(f.iri)], "routes": list(f.routes)}
         for n, f in enumerate(facts, 1)
     ]
     trace += [
