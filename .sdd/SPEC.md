@@ -672,7 +672,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - **AC-FR027-11:**
 
   ```gherkin
-  SCENARIO: One small call to understand the question, before the gather (the WI-038 record, replaced by `AC-FR027-12` once WI-040 TASK-163 is merged)
+  SCENARIO: One small call to understand the question, before the gather (the WI-038 record; superseded by `AC-FR027-12` when WI-040 TASK-163 is merged)
     GIVEN an invented question and a scripted transport
     WHEN the agent asks with `--agent thinking`
     THEN the first request holds only the fixed prompt and the question, with thinking disabled, no `tools` and no verse text, and the second request is the one of `AC-FR027-08`
@@ -840,7 +840,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND an ontology-term hit turns on the route it names and is never evidence, and an AI-written description hit seeds the node it describes without its text
     AND the local index keeps the coordinates and the description links and never the description text, and with no place-match claim in the index that step is skipped with a trace note
     AND each route runs only for its part kinds, within its query cap and at most 2 facts per route per part, fills only the share of the part that ran it, and carries its route text, so a theme's route never takes a literal slot, the fallback plan runs no route and no route sends a request
-    AND the gather makes at most 359 local calls with an `ok` plan, and no network, no real model, no real Bible text and no key is used
+    AND with an `ok` plan the gather makes at most 293 `Session` calls (the reads of round 1 and round 2 included), 40 plan-phase reads and 26 route store queries, and no network, no real model, no real Bible text and no key is used
   ```
 
 - **AC-FR027-26:**
