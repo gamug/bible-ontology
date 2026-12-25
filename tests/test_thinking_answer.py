@@ -41,8 +41,9 @@ def verse(
     routes: tuple[str, ...] = ("text search",),
     context: bool = False,
     round_two: bool = False,
+    model: bool = False,
 ) -> Verse:
-    return Verse(ref, ordinal(ref), text, routes, context, round_two)
+    return Verse(ref, ordinal(ref), text, routes, context, round_two, model)
 
 
 def fact(label: str = "Cain", **kw) -> Fact:
@@ -60,8 +61,8 @@ def fact(label: str = "Cain", **kw) -> Fact:
     return Fact(**base)
 
 
-def gathered(verses=(), facts=()) -> GatherResult:
-    return GatherResult(tuple(verses), tuple(facts), (), (), ())
+def gathered(verses=(), facts=(), model_phase: bool = False) -> GatherResult:
+    return GatherResult(tuple(verses), tuple(facts), (), (), (), model_phase=model_phase)
 
 
 def reply(content="Respuesta GEN 4:8.", finish="stop", reasoning=SECRET_THOUGHT, usage=None) -> dict:
@@ -512,3 +513,54 @@ def test_round_one_and_round_two_verses_merge_into_one_bible_order_run():
     assert result.verse_refs == ("GEN 1:2", "GEN 1:3", "GEN 1:4", "GEN 1:5")
     assert "[V1] GEN 1:2-5 |" in result.text and "[V2]" not in result.text
     assert "round 2 x" in result.text and "round 2 y" in result.text
+
+
+# ---- TASK-158: the id is written decoded, the caps with an ok understanding, the drop order of the model phase ----
+
+
+def test_the_fact_line_writes_the_node_id_percent_decoded_with_its_exact_text():
+    topic = fact("Types", iri="https://x.test/id/topic/TYPES%233", kind="topic", links=(), source="Nave", routes=("r",))
+    evidence = build_evidence(gathered(facts=[topic], verses=[verse("GEN 4:8")]), TOKEN)
+    line = next(line for line in evidence.text.splitlines() if line.startswith("[F1]"))
+    assert line == '[F1] graph fact | topic "Types" [TYPES#3] | source Nave | reached by: r'
+    assert "%23" not in evidence.text
+    assert evidence.trace[0]["references"] == ["TYPES#3"]
+    plain = fact("Cain", iri="https://x.test/id/person/Cain")
+    assert "[Cain]" in build_evidence(gathered(facts=[plain], verses=[verse("GEN 4:8")]), TOKEN).text
+
+
+def test_the_fact_cap_is_86_with_an_ok_understanding_and_80_otherwise():
+    facts = [fact(f"Name{i}", iri=f"x:{i}") for i in range(90)]
+    plain = build_evidence(gathered(facts=facts, verses=[verse("GEN 4:8")]), TOKEN)
+    assert plain.fact_count == 80
+    ok = build_evidence(gathered(facts=facts, verses=[verse("GEN 4:8")], model_phase=True), TOKEN)
+    assert ok.fact_count == 86 == thinking_answer.MAX_FACTS + thinking_answer.MAX_MODEL_FACTS
+    assert "Name85" in ok.text and "Name86" not in ok.text and ok.dropped_facts == 4
+
+
+def test_over_the_total_cap_model_verses_go_first_then_model_facts_then_the_code_order(monkeypatch):
+    code_facts = [fact(f"Code{i}", iri=f"x:{i}") for i in range(3)]
+    model_facts = [fact(f"Model{i}", iri=f"m:{i}", model=True) for i in range(2)]
+    code_verses = [verse(f"PSA 1:{n}", "c" * 300, routes=("a", "b")) for n in (1, 3, 5)]
+    second = [verse("PSA 2:1", "s" * 300, routes=("a",), round_two=True)]
+    model_verses = [verse(f"PSA 9:{n}", "m" * 300, routes=("suggested by the model",), model=True) for n in (1, 3, 5)]
+    result = gathered(code_verses + second + model_verses, code_facts + model_facts, model_phase=True)
+    seen_model_verse_drop = seen_model_fact_drop = False
+    for cap in range(4000, 700, -50):
+        monkeypatch.setattr(thinking_answer, "MAX_EVIDENCE_CHARS", cap)
+        evidence = build_evidence(result, TOKEN)
+        left_model_verses = [r for r in evidence.verse_refs if r.startswith("PSA 9")]
+        left_model_facts = [n for n in ("Model0", "Model1") if f'"{n}"' in evidence.text]
+        code_intact = all(f'"Code{i}"' in evidence.text for i in range(3)) and "PSA 2:1" in evidence.verse_refs
+        code_intact = code_intact and all(f"PSA 1:{n}" in evidence.verse_refs for n in (1, 3, 5))
+        if left_model_verses != ["PSA 9:1", "PSA 9:3", "PSA 9:5"][: len(left_model_verses)]:
+            raise AssertionError("model verses must go from the end of the Bible order")
+        if len(left_model_verses) < 3:
+            seen_model_verse_drop = True
+        if len(left_model_facts) < 2:
+            seen_model_fact_drop = True
+            assert not left_model_verses  # the model facts go only after every model verse
+            assert left_model_facts in ([], ["Model0"])  # the last model fact first
+        if left_model_verses or left_model_facts:
+            assert code_intact  # a model item is still there, so no code fact or verse has gone
+    assert seen_model_verse_drop and seen_model_fact_drop

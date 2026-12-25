@@ -178,14 +178,24 @@ GATHER_ROUND2_CROSS_CALLS = 8  # cross_references calls of round 2
 GATHER_ROUND2_PRECISE = 12  # precise hits used by round 2
 GATHER_PRECISE_MAX = 5  # distinct verses at most in a search_text call whose hits are precise
 GATHER_ENCLOSING_MAX = 10  # verses at most in a topic passage read whole around a precise hit
-GATHER_MODEL_SEARCH_CALLS = 6  # search_text calls for the names and phrases of the understanding call (section 15.5)
+GATHER_MODEL_SEARCH_CALLS = 6  # search_text calls for the phrases of the understanding call (section 15.14.3)
 GATHER_MODEL_LOOKUP_CALLS = 4  # lookup_name calls for its names
 GATHER_MODEL_SEMANTIC_CALLS = 3  # semantic_search calls, one per topic phrase
-GATHER_MODEL_SEEDS = 6  # seeds from its items, on top of GATHER_MAX_SEEDS
+GATHER_MODEL_SEEDS = 6  # seeds from its items, in all (the names, the phrase bridge and the topics share them)
+GATHER_MODEL_NAME_SEEDS = 2  # seeds one model name keeps
 GATHER_MODEL_PASSAGE_CALLS = 6  # node_passages calls for those seeds
+GATHER_MODEL_CROSS_CALLS = 4  # cross_references calls on the text hits of the model phrases
+GATHER_MODEL_BRIDGE_QUERIES = 80  # store queries of the bridge of the model phrases (its own allowance)
+GATHER_MODEL_VERSES = 20  # verse slots of the model phase, on top of the code evidence (the owner, 2026-12-24)
+GATHER_MODEL_FACTS = 6  # fact chunks of the model phase, on top of the code facts
+GATHER_MODEL_READ_BUDGET = GATHER_MODEL_VERSES  # read_verses calls of the model phase: at most one per verse (local)
 GATHER_MODEL_CALLS = (
-    GATHER_MODEL_SEARCH_CALLS + GATHER_MODEL_LOOKUP_CALLS + GATHER_MODEL_SEMANTIC_CALLS + GATHER_MODEL_PASSAGE_CALLS
-)  # 19, all local
+    GATHER_MODEL_SEARCH_CALLS
+    + GATHER_MODEL_LOOKUP_CALLS
+    + GATHER_MODEL_SEMANTIC_CALLS
+    + GATHER_MODEL_PASSAGE_CALLS
+    + GATHER_MODEL_CROSS_CALLS
+)  # 23, all local; its reads are on top (the session grows by GATHER_MODEL_READ_BUDGET when the phase starts)
 GATHER_MAX_CALLS = (
     GATHER_SEARCH_CALLS
     + GATHER_LOOKUP_CALLS
@@ -198,7 +208,7 @@ GATHER_MAX_CALLS = (
     + GATHER_ROUND2_CROSS_CALLS
     + GATHER_READ_BUDGET
     + GATHER_MODEL_CALLS
-)  # 269, the Session budget: 49 for round 1, 19 for the model pivots, 21 for round 2, 180 for the reads (last)
+)  # 273, the Session budget: 49 for round 1, 21 for round 2, 180 for the reads, 23 for the model phase
 GATHER_MAX_FACTS = 80  # fact chunks
 GATHER_MAX_SEEDS = 12  # nodes kept as seeds
 GATHER_SEMANTIC_SEEDS = 5  # seeds taken from each class of a semantic result
@@ -227,9 +237,8 @@ ROUTE_WEIGHTS = {  # design section 3.3
     "mname": 10,  # a name suggested by the model: the weight of a name hit (section 15.5)
     "mphrase": 30,  # a phrase suggested by the model: the weight of a window hit
 }
-_MODEL_LABELS = {"mname": "suggested by the model: name", "mphrase": "suggested by the model: phrase"}
-_ABOUT_TOPIC = frozenset({"topic", "event", "number"})
-_ABOUT_PERSON = frozenset({"person", "place", "group"})
+_MODEL_KINDS = frozenset({"mname", "mphrase", "mtopic"})  # the pivot kinds of the model phase
+_MODEL_ROUTE = "suggested by the model"
 CROSS_MAX = 20  # cross-reference weight is votes / 2 in round 1 and the votes in round 2, at most this
 ENCLOSING_WEIGHT = 20  # weight of a topic passage that encloses a precise hit (round 2)
 EXTRA_ROUTE = 5  # for each extra distinct route
@@ -237,7 +246,10 @@ _TOPIC_PREDICATES = {"topicPassage": "Nave's topic", "relevantTo": "OpenBible se
 
 
 def gather_session(store: GraphStore, bible: Bible, retriever, *, max_verses: int = GATHER_TOTAL_VERSES) -> Session:
-    """A `Session` with the gather budget (269 tool calls, 180 verses); the navigator's constants are untouched."""
+    """A `Session` with the gather budget (273 tool calls, 180 verses); the navigator's constants are untouched.
+
+    An `ok` understanding adds the model phase's 20 verses and its 20 reads when the phase starts (design 15.14.3).
+    """
     return Session(store, bible, retriever, max_calls=GATHER_MAX_CALLS, max_verses=max_verses)
 
 
@@ -251,6 +263,7 @@ class Verse:
     routes: tuple[str, ...]  # the routes that reached it, empty for a context verse
     context: bool  # read only as the neighbour of a text hit
     round_two: bool = False  # round 2 chose it; its routes start with "round 2"; dropped first over the character cap
+    model: bool = False  # the model phase chose it; its routes start with "suggested by the model"; dropped before all
 
 
 @dataclass(frozen=True)
@@ -265,6 +278,7 @@ class Fact:
     links: tuple[str, ...]  # `predicate object` strings, e.g. `parentOf Aaron`, `topicPassage HEB 8:2`
     marks: tuple[str, ...]  # `likely` (a name bridged through the text), `ambiguous` (a name match)
     routes: tuple[str, ...]  # how the gather reached it
+    model: bool = False  # the model phase made it; it goes after the code facts and is dropped first
 
 
 @dataclass(frozen=True)
@@ -279,6 +293,7 @@ class GatherResult:
     round_two: tuple[
         tuple[str, int], ...
     ] = ()  # round 2 only: calls per tool, `new_seeds`, `precise_hits`, `verses_added`
+    model_phase: bool = False  # the understanding was `ok`: the evidence may hold 200 verses and 86 facts
 
 
 @dataclass
@@ -327,9 +342,12 @@ def _add_once(items: list[str], value: str, limit: int | None = None) -> None:
 class _Gather:
     def __init__(self, found: Pivots, session: Session, retriever, question: str, understanding=None) -> None:
         self.pivots, self.session, self.retriever, self.question = found, session, retriever, question
-        self.used_model: dict[str, int] = {}  # calls by tool for the model pivots, their own budgets
-        self.model_seeds: set[str] = set()  # seeds that only model items brought
+        self.used_model: dict[str, int] = {}  # calls by tool of the model phase, their own budgets
         self.model = _model_items(found, understanding, session.bible)
+        self.mseeds: dict[str, _Seed] = {}  # the model phase's own state: it never touches the code gather's
+        self.mfacts: dict[str, _Fact] = {}
+        self.mcands: dict[tuple[int, int], _Cand] = {}
+        self.mhits: dict[str, list[int]] = {}  # model phrase pivot -> its text hits, in order
         self.store, self.bible = session.store, session.bible
         self.tools = make_tools(session)
         self.cands: dict[tuple[int, int], _Cand] = {}
@@ -392,25 +410,11 @@ class _Gather:
             self.facts[iri] = made
         return self.facts[iri]
 
-    def seed(
-        self, iri: str, route: str, pivots: set[str], marks: tuple[str, ...] = (), reserve: int = 0, model: bool = False
-    ) -> None:
-        """Keep a node as a seed; `reserve` slots of the cap stay free for the later steps.
-
-        A `model` seed counts against GATHER_MODEL_SEEDS and not against the seeds of the code pivots; a node the code
-        pivots also reach becomes a code seed.
-        """
-        if model:
-            if iri not in self.seeds:
-                if len(self.model_seeds) >= GATHER_MODEL_SEEDS:
-                    self.note(f"model seeds: budget of {GATHER_MODEL_SEEDS} reached")
-                    return
-                self.model_seeds.add(iri)
-        else:
-            if iri not in self.seeds and len(self.seeds) - len(self.model_seeds) >= GATHER_MAX_SEEDS - reserve:
-                self.note(f"seeds: budget of {GATHER_MAX_SEEDS - reserve} reached")
-                return
-            self.model_seeds.discard(iri)
+    def seed(self, iri: str, route: str, pivots: set[str], marks: tuple[str, ...] = (), reserve: int = 0) -> None:
+        """Keep a node as a seed; `reserve` slots of the cap stay free for the later steps."""
+        if iri not in self.seeds and len(self.seeds) >= GATHER_MAX_SEEDS - reserve:
+            self.note(f"seeds: budget of {GATHER_MAX_SEEDS - reserve} reached")
+            return
         fact = self.fact(iri)
         _add_once(fact.routes, route)
         for mark in marks:
@@ -450,10 +454,7 @@ class _Gather:
             )
 
     def _search(self, kind: str, text: str, **extra) -> list[int] | None:
-        if kind in _MODEL_LABELS:
-            result = self.model_call("search_text", "GATHER_MODEL_SEARCH_CALLS", query=text, **extra)
-        else:
-            result = self.call("search_text", "GATHER_SEARCH_CALLS", query=text, **extra)
+        result = self.call("search_text", "GATHER_SEARCH_CALLS", query=text, **extra)
         if result is None:
             return None
         found = []
@@ -467,12 +468,11 @@ class _Gather:
             self.precise.extend((pivot, ordinal) for ordinal in distinct)
         if kind == "window" and not found and not extra:
             self.zero_windows.append(text)
-        route = f"{_MODEL_LABELS[kind]} {text}" if kind in _MODEL_LABELS else f"text search of {kind} {text}"
-        route += " (from MAT on)" if extra else ""
+        route = f"text search of {kind} {text}" + (" (from MAT on)" if extra else "")
         for ordinal in found:
             self.add((ordinal, ordinal), route, ROUTE_WEIGHTS[kind], {pivot}, True)
         self.hits.setdefault(pivot, []).extend(found)
-        if result.get("truncated") and kind in ("word", "name", "mname") and not extra:
+        if result.get("truncated") and kind in ("word", "name") and not extra:
             self._search(kind, text, book_from="MAT")
         return found
 
@@ -491,9 +491,6 @@ class _Gather:
             self._search("name", name)
         for word in self.pivots.words:
             self._search("word", word)
-        for kind, texts in self.model.search_order:  # the model pivots follow the code pivots of the step
-            for text in texts:
-                self._search(kind, text)
 
     # -- step 3: the bridge through the text
 
@@ -505,24 +502,13 @@ class _Gather:
         chosen = [(kind, text) for kind, texts in order for text in texts if self.hits.get(f"{kind}:{text}")]
         chosen = chosen[:GATHER_BRIDGE_PIVOTS]
         share = GATHER_BRIDGE_QUERIES // max(len(chosen), 1)  # one pivot cannot starve the others
-        unspent = GATHER_BRIDGE_QUERIES
         for kind, text in chosen:
-            left = [share]
-            self._bridge_one(kind, text, left)
-            unspent -= share - left[0]
-        # the model pivots have their own allowance inside the limit of pivots: what the code pivots left unspent,
-        # split equally, so the store queries never exceed GATHER_BRIDGE_QUERIES; the code share ignores them
-        extra = [
-            (kind, text) for kind, texts in self.model.search_order for text in texts if self.hits.get(f"{kind}:{text}")
-        ]
-        extra = extra[: max(GATHER_BRIDGE_PIVOTS - len(chosen), 0)]
-        for kind, text in extra:
-            self._bridge_one(kind, text, [unspent // len(extra)])
+            self._bridge_one(kind, text, [share])
 
     def _bridge_one(self, kind: str, text: str, left: list[int]) -> None:
         pivot = f"{kind}:{text}"
         verses = list(dict.fromkeys(self.hits[pivot]))[:GATHER_BRIDGE_HITS]
-        if kind in ("name", "mname"):
+        if kind == "name":
             self._bridge_persons(pivot, text, verses, left)
         else:
             self._bridge_topics(pivot, text, verses, left)
@@ -557,14 +543,7 @@ class _Gather:
         for person, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
             if self._passes(count, len(verses)):
                 route = f"bridge of the name {text}: likely this person ({count} of {len(verses)} hits)"
-                self.seed(
-                    person,
-                    route,
-                    {pivot},
-                    ("likely",),
-                    GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC,
-                    kind_is_model(pivot),
-                )
+                self.seed(person, route, {pivot}, ("likely",), GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC)
 
     def _bridge_topics(self, pivot: str, text: str, verses: list[int], left: list[int]) -> None:
         for predicate in _TOPIC_PREDICATES:
@@ -577,14 +556,10 @@ class _Gather:
             for topic, found in sorted(cited.items(), key=lambda item: (-len(item[1]), item[0])):
                 if len(found) >= GATHER_BRIDGE_MIN_HITS:
                     route = f"bridge of {pivot}: topic cited by {len(found)} of {len(verses)} hit verses"
-                    self.seed(
-                        topic,
-                        route,
-                        {pivot},
-                        (),
-                        GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC,
-                        kind_is_model(pivot),
-                    )
+                    if kind_is_model(pivot):
+                        self._model_seed(topic, f"{_MODEL_ROUTE}: {route}", pivot)
+                    else:
+                        self.seed(topic, route, {pivot}, (), GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC)
 
     # -- step 4 and 5: names in the graph, semantic search
 
@@ -601,35 +576,6 @@ class _Gather:
                         marks,
                         GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC,
                     )
-
-    def model_names(self) -> None:
-        """Step 4 for the names of the model: `lookup_name`, an English form finds the English label directly."""
-        for text in self.model.names:
-            result = self.model_call("lookup_name", "GATHER_MODEL_LOOKUP_CALLS", text=text)
-            for row in (result or {}).get("nodes", []):
-                marks = ("ambiguous",) if any(m["ambiguous"] for m in row["name_matches"]) else ()
-                self.seed(
-                    row["iri"], f"suggested by the model: name lookup of {text}", {f"mname:{text}"}, marks, model=True
-                )
-
-    def model_topics(self) -> None:
-        """Step 5 for the topic phrases of the model: one semantic search each, 5 rows per class."""
-        if not self.model.topics:
-            return
-        if self.retriever is None:
-            self.note("semantic_search: no retriever, so no semantic search of the model topics")
-            return
-        for topic in self.model.topics:
-            result = self.model_call("semantic_search", "GATHER_MODEL_SEMANTIC_CALLS", query=topic, top=5)
-            if result is None:
-                if self.used_model.get("semantic_search", 0) < GATHER_MODEL_SEMANTIC_CALLS:
-                    self.note("model semantic_search: call failed")
-                break
-            for rows in result.values():
-                for row in rows[:GATHER_SEMANTIC_SEEDS]:
-                    if self.store.label(row["iri"]) is not None:
-                        route = f"suggested by the model: semantic search of topic {topic[:40]}"
-                        self.seed(row["iri"], route, {f"mtopic:{topic}"}, (), model=True)
 
     def semantic(self) -> None:
         queries = ([self.question] if self.question.strip() else []) + list(self.pivots.quotes)
@@ -720,8 +666,6 @@ class _Gather:
 
     def expand(self) -> None:
         for iri in list(self.seeds):
-            if iri in self.model_seeds:
-                continue  # design 15.5: the model seeds have no describe budget
             result = self.call("describe_node", "GATHER_DESCRIBE_CALLS", iri=iri)
             if result is None:
                 continue
@@ -735,10 +679,7 @@ class _Gather:
             for child in result["children"]:
                 _add_once(fact.links, f"subtopic {child['label'] or _tail(child['iri'])}", GATHER_FACT_LINKS)
         for iri, seed in list(self.seeds.items()):
-            if iri in self.model_seeds:
-                result = self.model_call("node_passages", "GATHER_MODEL_PASSAGE_CALLS", iri=iri)
-            else:
-                result = self.call("node_passages", "GATHER_PASSAGE_CALLS", iri=iri)
+            result = self.call("node_passages", "GATHER_PASSAGE_CALLS", iri=iri)
             if result is None:
                 continue
             fact = self.fact(iri)
@@ -747,12 +688,7 @@ class _Gather:
                 span = self.session.span(row["reference"])
                 if not isinstance(span, tuple):
                     continue
-                route = (
-                    f"suggested by the model: passage of {fact.label}"
-                    if iri in self.model_seeds
-                    else f"passage of {fact.label}"
-                )
-                self.add(span, route, weight, set(seed.pivots))
+                self.add(span, f"passage of {fact.label}", weight, set(seed.pivots))
                 _add_once(fact.links, f"{row['predicate']} {row['reference']}", GATHER_FACT_LINKS)
                 if fact.source is None:
                     fact.source = row["source"]
@@ -846,16 +782,21 @@ class _Gather:
                 runs.append([ordinal])
         return [(run[0], run[-1]) for run in runs]
 
-    def read_texts(self, chosen: dict[int, None]) -> dict[int, str]:
+    def read_texts(self, chosen: dict[int, None], model: bool = False) -> dict[int, str]:
         """Read the chosen runs, the run of the best-selected verse first; the evidence is still in Bible order."""
         rank = {ordinal: index for index, ordinal in enumerate(chosen)}
         runs = self.runs(sorted(chosen))  # runs join consecutive verses whatever the read order
         runs.sort(key=lambda run: min(rank[o] for o in chosen if run[0] <= o <= run[1]))
         verses: dict[int, str] = {}
         for first, last in runs:
-            result = self.call("read_verses", "GATHER_READ_BUDGET", reference=span_ref(first, last))
+            if model:
+                result = self.model_call("read_verses", "GATHER_MODEL_READ_BUDGET", reference=span_ref(first, last))
+            else:
+                result = self.call("read_verses", "GATHER_READ_BUDGET", reference=span_ref(first, last))
             if result is None:
-                if self.used.get("read_verses", 0) >= GATHER_READ_BUDGET:
+                if (self.used_model if model else self.used).get("read_verses", 0) >= (
+                    GATHER_MODEL_READ_BUDGET if model else GATHER_READ_BUDGET
+                ):
                     break
                 continue
             for row in result["verses"]:
@@ -1029,17 +970,192 @@ class _Gather:
             self.note(f"round 2 cut short by {type(error).__name__}; only the round 1 evidence is kept")
             return {}, 0, 0
 
+    # -- the model phase (design section 15.14.3): once, after round 2, with its own state, seeds, slots and budgets
+
+    def _model_seed(self, iri: str, route: str, pivot: str, marks: tuple[str, ...] = ()) -> bool:
+        """Keep a node as a model seed (at most GATHER_MODEL_SEEDS in all); False when the cap refuses a new one."""
+        if iri not in self.mseeds:
+            if len(self.mseeds) >= GATHER_MODEL_SEEDS:
+                self.note(f"model seeds: budget of {GATHER_MODEL_SEEDS} reached")
+                return False
+            self.mseeds[iri] = _Seed()
+            if iri not in self.facts and len(self.mfacts) < GATHER_MODEL_FACTS:  # a code fact is not added again
+                self.mfacts[iri] = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+        seed = self.mseeds[iri]
+        _add_once(seed.routes, route)
+        seed.pivots.add(pivot)
+        if iri in self.mfacts:
+            _add_once(self.mfacts[iri].routes, route)
+            for mark in marks:
+                _add_once(self.mfacts[iri].marks, mark)
+        return True
+
+    @staticmethod
+    def _lookup_rank(iri: str) -> int:
+        """Search topics first, then Nave's sub-topics (an id with `#`), then the rest, persons last."""
+        kind = _kind(iri)
+        if kind == "searchtopic":
+            return 0
+        if "#" in iri or "%23" in iri:
+            return 1
+        return 3 if kind == "person" else 2
+
+    def model_names(self) -> None:
+        """Each model name goes to `lookup_name` only (not to the text); at most 2 new seeds per name."""
+        for text in self.model.names:
+            result = self.model_call("lookup_name", "GATHER_MODEL_LOOKUP_CALLS", text=text)
+            rows = sorted((result or {}).get("nodes", []), key=lambda row: self._lookup_rank(row["iri"]))
+            kept = 0
+            for row in rows:
+                if kept >= GATHER_MODEL_NAME_SEEDS:
+                    break
+                if row["iri"] in self.seeds or row["iri"] in self.seeds2 or row["iri"] in self.mseeds:
+                    continue  # not a new seed: a code seed (its passages are already code candidates) or one kept before
+                marks = ("ambiguous",) if any(m["ambiguous"] for m in row["name_matches"]) else ()
+                if not self._model_seed(row["iri"], f"{_MODEL_ROUTE}: name lookup of {text}", f"mname:{text}", marks):
+                    return
+                kept += 1
+
+    def model_phrases(self) -> None:
+        """Each model phrase goes to `search_text`; its hits are candidates and anchors of the model phase."""
+        for text in self.model.phrases:
+            result = self.model_call("search_text", "GATHER_MODEL_SEARCH_CALLS", query=text)
+            if result is None:
+                continue
+            pivot = f"mphrase:{text}"
+            found = []
+            for hit in result["hits"]:
+                span = self.session.span(hit["reference"])
+                if isinstance(span, tuple):
+                    found.append(span[0])
+            route = f"{_MODEL_ROUTE}: phrase {text}"
+            for ordinal in found:
+                cand = self.mcands.setdefault((ordinal, ordinal), _Cand())
+                cand.routes[route] = max(cand.routes.get(route, 0), ROUTE_WEIGHTS["mphrase"])
+                cand.pivots.add(pivot)
+                cand.hit = True
+            self.mhits[pivot] = found
+
+    def model_bridge(self) -> None:
+        """The phrases with hits are bridged to topics, with the model phase's own store queries."""
+        chosen = [text for text in self.model.phrases if self.mhits.get(f"mphrase:{text}")][:GATHER_BRIDGE_PIVOTS]
+        for text in chosen:
+            pivot = f"mphrase:{text}"
+            verses = list(dict.fromkeys(self.mhits[pivot]))[:GATHER_BRIDGE_HITS]
+            self._bridge_topics(pivot, text, verses, [GATHER_MODEL_BRIDGE_QUERIES // len(chosen)])
+
+    def model_topics(self) -> None:
+        """One semantic search per topic phrase, 5 rows per class; they only take the seeds the names left."""
+        if not self.model.topics:
+            return
+        if self.retriever is None:
+            self.note("semantic_search: no retriever, so no semantic search of the model topics")
+            return
+        for topic in self.model.topics:
+            if len(self.mseeds) >= GATHER_MODEL_SEEDS:
+                self.note(f"model seeds: budget of {GATHER_MODEL_SEEDS} reached, so no more model topics were searched")
+                return
+            result = self.model_call("semantic_search", "GATHER_MODEL_SEMANTIC_CALLS", query=topic, top=5)
+            if result is None:
+                if self.used_model.get("semantic_search", 0) < GATHER_MODEL_SEMANTIC_CALLS:
+                    self.note("model semantic_search: call failed")
+                break
+            for rows in result.values():
+                for row in rows[:GATHER_SEMANTIC_SEEDS]:
+                    if self.store.label(row["iri"]) is not None:
+                        route = f"{_MODEL_ROUTE}: semantic search of topic {topic[:40]}"
+                        if not self._model_seed(row["iri"], route, f"mtopic:{topic}"):
+                            return
+
+    def model_passages(self) -> None:
+        for iri, seed in self.mseeds.items():
+            result = self.model_call("node_passages", "GATHER_MODEL_PASSAGE_CALLS", iri=iri)
+            if result is None:
+                continue
+            fact = self.mfacts.get(iri) or _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+            weight = ROUTE_WEIGHTS["seed2" if len(seed.routes) >= 2 else "seed"]
+            for row in result["passages"]:
+                span = self.session.span(row["reference"])
+                if not isinstance(span, tuple):
+                    continue
+                cand = self.mcands.setdefault(span, _Cand())
+                route = f"{_MODEL_ROUTE}: passage of {fact.label}"
+                cand.routes[route] = max(cand.routes.get(route, 0), weight)
+                cand.pivots |= seed.pivots
+                _add_once(fact.links, f"{row['predicate']} {row['reference']}", GATHER_FACT_LINKS)
+                if fact.source is None:
+                    fact.source = row["source"]
+
+    def model_cross(self) -> None:
+        """Cross-references of the model text hits: the most agreed, then the best scored, first."""
+        hits = [(span, cand) for span, cand in self.mcands.items() if cand.hit]
+        for span, cand in sorted(hits, key=lambda item: (-len(item[1].pivots), -item[1].score, item[0])):
+            where = span_ref(*span)
+            if where in self.crossed:
+                continue
+            result = self.model_call("cross_references", "GATHER_MODEL_CROSS_CALLS", reference=where)
+            if result is None:
+                if self.used_model.get("cross_references", 0) >= GATHER_MODEL_CROSS_CALLS:
+                    return
+                continue
+            for row in result["references"]:
+                other = self.session.span(row["from"] if row["direction"] == "incoming" else row["to"])
+                if isinstance(other, tuple):
+                    route = f"{_MODEL_ROUTE}: cross-reference of {where} ({row['votes']} votes)"
+                    target = self.mcands.setdefault(other, _Cand())
+                    weight = min(CROSS_MAX, row["votes"] // 2)
+                    target.routes[route] = max(target.routes.get(route, 0), weight)
+                    target.pivots |= cand.pivots
+
+    def model_select(self, taken: set[int], room: int) -> dict[int, None]:
+        """The verses the code evidence lacks, by distinct model items, then score, then Bible order; no equal share."""
+        items: dict[int, set[str]] = {}
+        score: dict[int, int] = {}
+        for span, cand in self.mcands.items():
+            for ordinal in self._ordinals(span):
+                if ordinal not in taken:
+                    items.setdefault(ordinal, set()).update(cand.pivots)
+                    score[ordinal] = max(score.get(ordinal, 0), cand.score)
+        ranked = sorted(items, key=lambda o: (-len(items[o]), -score[o], o))
+        if len(ranked) > room:
+            self.note(f"model verses: cap of {room} verse slots reached")
+        return dict.fromkeys(ranked[: max(room, 0)])
+
+    def _model_phase(self, taken: set[int]) -> tuple[tuple[Verse, ...], tuple[Fact, ...]]:
+        self.session.max_verses += GATHER_MODEL_VERSES  # the 200 verses of an `ok` understanding
+        self.session.max_calls += GATHER_MODEL_READ_BUDGET  # its reads, on top of the 273 calls
+        self.model_names()
+        self.model_phrases()
+        self.model_bridge()
+        self.model_topics()
+        self.model_passages()
+        self.model_cross()
+        chosen = self.model_select(taken, min(GATHER_MODEL_VERSES, self.session.max_verses - len(taken)))
+        texts = self.read_texts(chosen, model=True)
+        routes = self._route_lists(self.mcands, sorted(texts), self._ordinals)
+        verses = tuple(Verse(cite(o), o, texts[o], tuple(routes[o]), False, False, True) for o in sorted(texts))
+        facts = tuple(
+            Fact(iri, f.label, f.kind, f.parent, f.source, tuple(f.links), tuple(f.marks), tuple(f.routes), True)
+            for iri, f in self.mfacts.items()
+        )
+        return verses, facts
+
+    def model_phase(self, taken: set[int]) -> tuple[tuple[Verse, ...], tuple[Fact, ...]]:
+        """The model verses and facts; none when the understanding is not `ok` or the phase fails (a note)."""
+        if not self.model.active:
+            return (), ()
+        try:
+            return self._model_phase(taken)
+        except Exception as error:  # noqa: BLE001 - any store or bible failure; the code evidence must survive it
+            self.note(f"model phase cut short by {type(error).__name__}; only the code evidence is kept")
+            return (), ()
+
     def run(self) -> GatherResult:
-        if self.model.topics_first:  # about: topic, event or number puts the model topics first
-            self.model_topics()
         self.references()
         self.text()
         self.bridge()
         self.names()
-        self.model_names()
         self.semantic()
-        if not self.model.topics_first:
-            self.model_topics()
         self.reverse()
         self.expand()
         self.cross()
@@ -1053,6 +1169,9 @@ class _Gather:
             Fact(iri, f.label, f.kind, f.parent, f.source, tuple(f.links), tuple(f.marks), tuple(f.routes))
             for iri, f in self.facts.items()
         )
+        model_verses, model_facts = self.model_phase(set(texts) | set(texts2))
+        verses = tuple(sorted(verses + model_verses, key=lambda v: v.ordinal))
+        facts += model_facts
         total = dict(self.used)
         for tool, count in [*self.used2.items(), *self.used_model.items()]:
             total[tool] = total.get(tool, 0) + count
@@ -1069,27 +1188,27 @@ class _Gather:
             ("precise_hits", precise),
             ("verses_added", sum(v.round_two for v in verses)),
         )
-        return GatherResult(verses, facts, tuple(self.notes), tuple(self.session.trace), counts, round_two)
+        return GatherResult(
+            verses, facts, tuple(self.notes), tuple(self.session.trace), counts, round_two, self.model.active
+        )
 
 
 class _ModelItems(NamedTuple):
     names: tuple[str, ...] = ()
     phrases: tuple[str, ...] = ()
     topics: tuple[str, ...] = ()
-    search_order: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    topics_first: bool = False
+    active: bool = False  # the understanding is `ok`: the model phase runs and the caps are 200 verses and 86 facts
 
 
 def kind_is_model(pivot: str) -> bool:
-    return pivot.partition(":")[0] in _MODEL_LABELS
+    return pivot.partition(":")[0] in _MODEL_KINDS
 
 
 def _model_items(found: Pivots, understanding, bible: Bible) -> _ModelItems:
     """The items of an `ok` understanding that no code pivot already holds, reference-like ones dropped (section 15.5).
 
     The understanding call returns no reference; an item that still reads as one is dropped here as well, so no verse
-    ever enters because the model named it. `about` only orders names and phrases (`topic`, `event` and `number`
-    put the phrases first unless the model also says `person`, `place` or `group`).
+    ever enters because the model named it. `about` is only recorded in the trace: it orders nothing (section 15.14.3).
     """
     if understanding is None or str(getattr(understanding, "status", "")) != "ok":
         return _ModelItems()
@@ -1107,14 +1226,7 @@ def _model_items(found: Pivots, understanding, bible: Bible) -> _ModelItems:
     names = clean(understanding.names, found.names)
     phrases = clean(understanding.phrases, found.windows + found.quotes + found.words + found.names)
     topics = clean(understanding.topics, ())
-    about = set(understanding.about)
-    order = (
-        (("mphrase", phrases), ("mname", names))
-        if about & _ABOUT_TOPIC and not about & _ABOUT_PERSON
-        else (("mname", names), ("mphrase", phrases))
-    )
-    topics_first = bool(about & _ABOUT_TOPIC) and not about & _ABOUT_PERSON
-    return _ModelItems(names, phrases, topics, order, topics_first)
+    return _ModelItems(names, phrases, topics, True)
 
 
 def gather(found: Pivots, session: Session, retriever, *, question: str = "", understanding=None) -> GatherResult:
@@ -1123,7 +1235,7 @@ def gather(found: Pivots, session: Session, retriever, *, question: str = "", un
     `session` comes from `gather_session`; `retriever` is the semantic retriever or None (a note, no crash); `question`
     is the text sent to the semantic search. The result is the same on every run for the same pivots, retriever output
     and index. `understanding` is an optional `Understanding` (`thinking_understand`); with none, or a status other than
-    `ok`, the evidence is exactly today's. Its names, phrases and topics become pivots of their own kinds with their
-    own budgets (design section 15.5); the gather never makes the call. The 60,000-character limit of the evidence is not enforced here: TASK-144 (the evidence formatting) does.
+    `ok`, the evidence is exactly today's. With an `ok` one the code evidence is the same and the model phase adds at most 20 verses and 6 facts of its own. Its names, phrases and topics become pivots of their own kinds with their
+    own budgets in a model phase after round 2 (design section 15.14.3); the gather never makes the call. The 60,000-character limit of the evidence is not enforced here: TASK-144 (the evidence formatting) does.
     """
     return _Gather(found, session, retriever, question, understanding).run()

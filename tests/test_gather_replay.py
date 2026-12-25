@@ -270,3 +270,35 @@ def test_a_file_over_64_kb_is_rejected_without_being_read_whole(world, queries, 
     row = rows_of(world)[3]
     assert row["understanding"] == "rejected:size"
     assert [i["in_evidence"] for i in row["items"]] == [False]
+
+
+# --- TASK-158: the decoded id, and the model verses are not round one
+
+
+def test_the_topic_check_compares_the_decoded_id():
+    class Encoded:
+        text = '[F1] graph fact | topic "Types" [TYPES%233] | source Nave\n[V1] GEN 1:1 | reached by: x'
+
+    class Decoded:
+        text = '[F1] graph fact | topic "Types" [TYPES#3] | source Nave'
+
+    table = (ev.text("TYPES#3"),)
+    assert [r["in_facts"] for r in replay.topics_in_facts(Encoded(), table)] == [True]
+    assert [r["in_facts"] for r in replay.topics_in_facts(Decoded(), table)] == [True]
+
+
+def test_a_model_verse_is_counted_apart_and_is_not_a_round_one_verse():
+    from types import SimpleNamespace
+
+    from bible_ontology.thinking_gather import Verse
+
+    verses = (
+        Verse("GEN 1:1", 1001001, "t", ("r",), False),
+        Verse("JHN 3:16", 43003016, "t", ("m",), False, False, True),
+    )
+    gathered = SimpleNamespace(verses=verses, counts=(("read_verses", 2),), notes=())
+    evidence = SimpleNamespace(verse_refs=("GEN 1:1", "JHN 3:16"), verse_count=2, fact_count=0, text="x")
+    table = {1: (ev.read("GEN 1:1"), ev.read("JHN 3:16"))}
+    row = replay.question_row(1, gathered, evidence, None, table)
+    assert [(i["in_evidence"], i["in_round_one"]) for i in row["items"]] == [(True, True), (True, False)]
+    assert row["model_verses"] == 1

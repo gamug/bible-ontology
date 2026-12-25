@@ -24,6 +24,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 from bible_ontology import ask, thinking_answer, thinking_gather
 from bible_ontology import progress as bars
@@ -54,7 +55,7 @@ def topics_in_facts(evidence, items) -> list[dict]:
 
     Only the fact lines (`[F..]`) count: they are what the model sees of the graph. The report holds the id, no text.
     """
-    facts = "\n".join(line for line in evidence.text.splitlines() if line.startswith("[F"))
+    facts = unquote("\n".join(line for line in evidence.text.splitlines() if line.startswith("[F")))
     return [
         {
             "item": item.describe(),
@@ -100,7 +101,7 @@ def question_row(number: int, gathered, evidence, books, table) -> dict:
     `in_evidence` is the evidence with round 2; `in_round_one` is the same check on the round 1 verses alone.
     """
     verdict = check_must_reach(number, "", evidence.verse_refs, (), stop_reason="answer", books=books, table=table)
-    first = tuple(v.reference for v in gathered.verses if not v.round_two)
+    first = tuple(v.reference for v in gathered.verses if not v.round_two and not v.model)
     before = check_must_reach(number, "", first, (), stop_reason="answer", books=books, table=table)
     reached = {row["item"]: row["in_evidence"] for row in before["items"] if "in_evidence" in row}
     items = [
@@ -112,6 +113,7 @@ def question_row(number: int, gathered, evidence, books, table) -> dict:
         "question_number": number,
         "verses": evidence.verse_count,
         "round_two_verses": sum(v.round_two for v in gathered.verses),
+        "model_verses": sum(v.model for v in gathered.verses),
         "facts": evidence.fact_count,
         "evidence_chars": len(evidence.text),
         "read_calls": dict(gathered.counts).get("read_verses", 0),
