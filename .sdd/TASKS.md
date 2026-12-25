@@ -18,7 +18,7 @@ WI-039 (the unread-citation rule, the fact cap of question 4 and the question 8 
   - Read the code of the eight `adr-038` tools and of `thinking_gather`, and count on the local index opened with `mode=ro`, printing counts, predicates and references only: for every subgraph and source (TIPNR persons, places, groups, forms, family edges and tribes; Nave's topics; OpenBible search topics, cross-references and geocoding; `NameMatch`; `PlaceMatch`; TVTMS `AlignmentClaim`; the retriever classes) which tool or gather step reaches it, and which question kinds and theme kinds it serves; whether the topic subgraphs hold labels for theme kinds such as sin, judgment, repentance and obedience (label counts only).
   - Done when: section 3 of the design holds the verified table, the list of unreached subgraphs with a proposal for each, and a "not verified" list; no code changes; nothing guessed.
 
-- [ ] **TASK-160** (WI-040; folded from WI-039) Read-only offline diagnosis of the gather miss of question 8 (MAT 26:14-15, JHN 12:6). Depends on TASK-159.
+- [x] **TASK-160** (WI-040; folded from WI-039) Read-only offline diagnosis of the gather miss of question 8 (MAT 26:14-15, JHN 12:6). Depends on TASK-159.
   - Replay the gather on the local data with the network blocked and no DeepSeek call (`gather_replay`, with and without the saved understanding file), and trace which routes come near the two passages (text hits, bridge counts, seeds, topics and cross-references), printing references, ids, scores and counts only; no question text.
   - Done when: a diagnosis subsection in `docs/design/grag-church.md` names the cause, verified, and a proposed route (or states that no route was found); no code changes.
 
