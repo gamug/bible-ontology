@@ -1310,3 +1310,10 @@ def test_the_model_name_lookup_spends_no_seed_on_a_node_a_code_seed_already_hold
     # every node "Ada tale" finds is a code seed: none counts, so the two model seeds are still free for Moses
     result = with_model(store3, bible, found, model(names=("Ada tale", "Moses")))
     assert model_facts(result) == ["Moses"]
+
+
+def test_the_route_of_a_long_model_topic_holds_the_whole_item(store3, bible):
+    topic = "alma inmortal " + "x" * 40
+    result = with_model(store3, bible, pivots(), model(topics=(topic,)))
+    routes = [r for f in result.facts for r in f.routes]
+    assert routes and all(r == f"suggested by the model: semantic search of topic {topic}" for r in routes)

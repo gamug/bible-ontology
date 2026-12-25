@@ -560,3 +560,13 @@ def test_the_file_forms_hide_an_item_inside_the_model_bridge_route():
     shown = ask.file_chunk({"id": "F1", "routes": [route, route.upper()]}, hide)
     assert ITEM_PHRASE.lower() not in json.dumps(shown).lower()
     assert shown["routes"][0].startswith("suggested by the model: bridge of")
+
+
+def test_a_long_model_topic_leaves_no_part_of_it_in_the_file_routes():
+    topic = "invented long topic about quiet harbours and copper lanterns at dusk"
+    assert len(topic) > 40
+    understanding = thinking_understand.Understanding(("topic",), (), (topic,), (), "ok")
+    hide = ask.item_redactor(understanding)
+    route = thinking_gather._MODEL_ROUTE + f": semantic search of topic {topic}"
+    shown = json.dumps(ask.file_chunk({"id": "F1", "routes": [route]}, hide))
+    assert "harbours" not in shown and "copper" not in shown and topic[:40] not in shown

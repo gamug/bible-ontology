@@ -1063,7 +1063,7 @@ class _Gather:
             for rows in result.values():
                 for row in rows[:GATHER_SEMANTIC_SEEDS]:
                     if self.store.label(row["iri"]) is not None:
-                        route = f"{_MODEL_ROUTE}: semantic search of topic {topic[:40]}"
+                        route = f"{_MODEL_ROUTE}: semantic search of topic {topic}"
                         if not self._model_seed(row["iri"], route, f"mtopic:{topic}"):
                             return
 
