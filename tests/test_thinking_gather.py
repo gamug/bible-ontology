@@ -1280,3 +1280,33 @@ def test_a_failure_inside_the_model_phase_keeps_the_code_evidence(store3, bible,
 def test_a_failing_lookup_or_search_in_the_model_phase_gives_no_crash(store3, bible):
     result = with_model(store3, bible, pivots(), model(names=("a",), phrases=("x",)))  # no usable word, no hit
     assert not model_verses(result) and not model_facts(result)
+
+
+def test_a_model_verse_never_repeats_a_round_two_verse(store2, bible2, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_VERSES", 1)
+    found = pivots(windows=("alma eterna",))
+    base = run(store2, bible2, found, retriever=WindowRetriever())
+    assert [v.reference for v in base.verses if v.round_two] == ["GEN 10:3"]
+    # GEN 10:3 (round 2) would rank first in Bible order: the one slot must go to the next verse, not be wasted on it
+    items = model(phrases=("zafiro del olvido", "ceniza fria"))
+    result = with_model(store2, bible2, found, items, retriever=WindowRetriever())
+    assert model_verses(result) == ["GEN 10:4"]
+    assert len(refs(result)) == len(set(refs(result)))
+
+
+def test_a_model_name_skips_code_seeds_and_earlier_model_seeds_without_counting_them(store3, bible):
+    result = with_model(store3, bible, pivots(), model(names=("Ada", "Ada search")))
+    # the second name finds "Ada search" again (already seeded): it is skipped and takes the next two new nodes
+    assert model_facts(result)[:2] == ["Ada search", "Ada tale"]
+    assert len(model_facts(result)) == len(set(model_facts(result))) == 4
+    assert all(len(set(f.routes)) == 1 for f in result.facts if f.model and f.label in ("Ada search", "Ada tale"))
+    code = with_model(store3, bible, pivots(names=("Moises",)), model(names=("Moses",)))
+    assert [f.label for f in code.facts].count("Moses") == 1 and "Moses" not in model_facts(code)
+
+
+def test_the_model_name_lookup_spends_no_seed_on_a_node_a_code_seed_already_holds(store3, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_SEEDS", 2)
+    found = pivots(names=("Ada",))
+    # every node "Ada tale" finds is a code seed: none counts, so the two model seeds are still free for Moses
+    result = with_model(store3, bible, found, model(names=("Ada tale", "Moses")))
+    assert model_facts(result) == ["Moses"]

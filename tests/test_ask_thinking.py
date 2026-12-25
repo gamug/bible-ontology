@@ -551,3 +551,12 @@ def test_short_items_are_redacted_on_word_boundaries_only():
     hide = ask.item_redactor(thinking_understand.Understanding((), ("de", "la"), (), (), "ok"))
     assert hide("decir de la vida") == "decir <item> <item> vida"
     assert hide("De") == "<item>"
+
+
+def test_the_file_forms_hide_an_item_inside_the_model_bridge_route():
+    understanding = thinking_understand.Understanding(("topic",), (), (), (ITEM_PHRASE,), "ok")
+    hide = ask.item_redactor(understanding)
+    route = f"suggested by the model: bridge of mphrase:{ITEM_PHRASE}: topic cited by 2 of 3 hit verses"
+    shown = ask.file_chunk({"id": "F1", "routes": [route, route.upper()]}, hide)
+    assert ITEM_PHRASE.lower() not in json.dumps(shown).lower()
+    assert shown["routes"][0].startswith("suggested by the model: bridge of")
