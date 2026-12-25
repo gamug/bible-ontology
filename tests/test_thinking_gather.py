@@ -973,14 +973,14 @@ def test_a_verse_reachable_only_from_a_model_name_is_in_the_evidence_with_its_ro
     assert "GEN 9:1" not in refs(base)
     result = with_model(store, bible, pivots(), model(names=("Moises",), about=("person",)))
     verse = the_verse(result, "GEN 9:1")
-    assert any("name suggested by the model" in route for route in verse.routes)
+    assert any("suggested by the model: name" in route for route in verse.routes)
     assert any(f.label == "Moses" for f in result.facts)  # the lookup and the bridge give the person
 
 
 def test_a_verse_reachable_only_from_a_model_phrase_is_in_the_evidence_with_its_route(store, bible):
     assert "MAT 1:3" not in refs(run(store, bible, pivots()))
     result = with_model(store, bible, pivots(), model(phrases=("fuego eterno",)))
-    assert any("phrase suggested by the model" in route for route in the_verse(result, "MAT 1:3").routes)
+    assert any("suggested by the model: phrase" in route for route in the_verse(result, "MAT 1:3").routes)
 
 
 def test_a_verse_reachable_only_from_a_model_topic_is_in_the_evidence_with_its_route(store, bible):
@@ -989,7 +989,7 @@ def test_a_verse_reachable_only_from_a_model_topic_is_in_the_evidence_with_its_r
     result = with_model(store, bible, pivots(), model(topics=("alma inmortal",)), retriever=fake)
     assert fake.calls and fake.calls[0][0] == "alma inmortal"
     verse = the_verse(result, "MAT 1:2")
-    assert any("semantic search of a model topic" in route for route in verse.routes)
+    assert any("suggested by the model: passage of" in route for route in verse.routes)
 
 
 def test_a_topic_without_a_retriever_gives_a_note_and_no_crash(store, bible):
@@ -1119,3 +1119,74 @@ def test_a_zero_hit_model_phrase_is_not_a_zero_hit_window(store2, bible2, monkey
         store2, bible2, pivots(windows=("alma eterna",)), model(phrases=("alma eterna zzz",)), retriever=retriever
     )
     assert retriever.calls == ["alma eterna"]
+
+
+# --- review 1 of TASK-155
+
+
+def code_part(result: GatherResult, labels=("suggested by the model",)):
+    """The verses and facts the code pivots brought: what is left when the model routes are taken away."""
+    verses = {v.reference: [r for r in v.routes if not r.startswith(labels)] for v in result.verses}
+    return {ref: routes for ref, routes in verses.items() if routes}, {f.label for f in result.facts}
+
+
+def test_model_seeds_are_not_described_and_do_not_use_the_code_describe_budget(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    found = pivots(names=("Moises", "Zipporah"))
+    items = model(names=("Aaron",), topics=("alma", "vida"))
+    base = run(store, bible, found)
+    result = with_model(store, bible, found, items)
+    assert calls(result, "describe_node") == calls(base, "describe_node")
+    asked = [r["arguments"]["iri"] for r in result.trace if r["tool"] == "describe_node"]
+    assert asked == [r["arguments"]["iri"] for r in base.trace if r["tool"] == "describe_node"]
+    monkeypatch.setattr(thinking_gather, "GATHER_DESCRIBE_CALLS", 1)  # one slot: the code seed keeps it
+    one = with_model(store, bible, found, items)
+    assert calls(one, "describe_node") == 1
+    assert one.trace[[r["tool"] for r in one.trace].index("describe_node")]["arguments"]["iri"] == asked[0]
+
+
+def test_model_names_do_not_shrink_the_bridge_share_of_the_code_names(store, bible):
+    found = pivots(names=("Moises",))
+    base = run(store, bible, found)
+    result = with_model(store, bible, found, model(names=("Sefora", "Aaron")))
+    base_part, result_part = code_part(base), code_part(result)
+    assert all(result_part[0].get(ref) == routes for ref, routes in base_part[0].items())
+    assert base_part[1] <= result_part[1]
+
+
+def test_the_code_bridge_share_is_computed_from_the_code_names_alone(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 6)
+    seen = []
+    original = thinking_gather._Gather._bridge_persons
+
+    def spy(self, pivot, text, verses, left):
+        seen.append((pivot, left[0]))
+        return original(self, pivot, text, verses, left)
+
+    monkeypatch.setattr(thinking_gather._Gather, "_bridge_persons", spy)
+    with_model(store, bible, pivots(names=("Moises",)), model(names=("Sefora", "Aaron")))
+    assert dict(seen)["name:Moises"] == 6  # not 6 // 3
+
+
+def test_topics_come_first_when_about_says_topic_event_or_number(store, bible):
+    def tools(result):
+        return [r["tool"] for r in result.trace]
+
+    plain = with_model(store, bible, pivots(), model(about=("person",), names=("Moises",), topics=("alma",)))
+    assert tools(plain)[0] == "search_text"
+    for word in ("topic", "event", "number"):
+        first = with_model(store, bible, pivots(), model(about=(word,), names=("Moises",), topics=("alma",)))
+        assert tools(first)[0] == "semantic_search"
+    mixed = with_model(store, bible, pivots(), model(about=("topic", "person"), names=("Moises",), topics=("alma",)))
+    assert tools(mixed)[0] == "search_text"  # a person question keeps the names first
+    default = with_model(store, bible, pivots(), model(names=("Moises",), topics=("alma",)))
+    assert tools(default)[0] == "search_text"
+
+
+def test_every_model_route_starts_with_suggested_by_the_model(store, bible):
+    items = model(names=("Moises", "Zipporah"), phrases=("fuego eterno",), topics=("alma inmortal",))
+    result = with_model(store, bible, pivots(), items)
+    model_routes = [r for v in result.verses for r in v.routes if "model" in r]
+    assert model_routes and all(r.startswith("suggested by the model") for r in model_routes)
+    fact_routes = [r for f in result.facts for r in f.routes if "model" in r]
+    assert fact_routes and all(r.startswith("suggested by the model") for r in fact_routes)
