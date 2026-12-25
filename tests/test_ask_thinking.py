@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_ask import FakeRetriever, Typed, args, world  # noqa: F401
@@ -350,15 +351,15 @@ from urllib.error import URLError
 
 from bible_ontology import thinking_gather, thinking_understand
 
-ITEM_NAME = "SENTINELNAMEXYZ"
-ITEM_TOPIC = "sentineltopic " + "x" * 90  # longer than 80 characters: the console cuts it
-ITEM_PHRASE = "sentinelphrase"
+ITEM_NAME = "Zqx9"  # short on purpose: 12 characters or fewer used to survive the file forms
+ITEM_TOPIC = "ktr5m2"
+ITEM_PHRASE = "wqv7z"
 
 
 def understanding_reply(content=None, finish="stop"):
     if content is None:
         content = json.dumps(
-            {"about": ["person"], "names": [ITEM_NAME], "topics": [ITEM_TOPIC[:60]], "phrases": [ITEM_PHRASE]}
+            {"about": ["person"], "names": [ITEM_NAME], "topics": [ITEM_TOPIC], "phrases": [ITEM_PHRASE]}
         )
     return {
         "choices": [{"message": {"content": content}, "finish_reason": finish}],
@@ -485,7 +486,7 @@ def test_the_console_trace_has_the_understand_row_with_items_cut_to_80_character
     assert "status=ok" in row and thinking_understand.UNDERSTAND_MODEL in row and "finish_reason=stop" in row
     assert "names=1" in row and "topics=1" in row and "phrases=1" in row and "about=person" in row
     assert "cache_hit_tokens=2" in row and "cache_miss_tokens=3" in row and "completion_tokens=4" in row
-    assert ITEM_NAME in trace and ITEM_PHRASE in trace and ITEM_TOPIC[:60] in trace
+    assert ITEM_NAME in trace and ITEM_PHRASE in trace and ITEM_TOPIC in trace
 
 
 def test_the_console_row_cuts_an_item_to_80_characters_and_the_file_row_has_no_items():
@@ -508,6 +509,32 @@ def test_the_trace_file_holds_counts_and_about_but_no_item_text_prompt_or_reply(
     assert first["counts"] == {"about": 1, "names": 1, "topics": 1, "phrases": 1} and first["about"] == ["person"]
     assert first["cache_hit_tokens"] == 2 and first["completion_tokens"] == 4 and "elapsed_seconds" in first
     prompt = transport.requests[0]["messages"][0]["content"]
-    for secret in (ITEM_NAME, ITEM_PHRASE, "sentineltopic", reply_text, prompt[:60], KEY, QUESTION):
+    for secret in (ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, reply_text, prompt[:60], KEY, QUESTION):
         assert secret not in raw, secret
     assert KEY not in out + err and prompt[:60] not in out + err
+
+
+def test_short_model_items_reach_neither_the_trace_file_nor_a_redacted_row(keyed):
+    path = keyed / "trace.jsonl"
+    console(
+        keyed, [QUESTION], "--trace-file", str(path),
+        transport=Transport(understanding_reply(), reply()), understand=True,
+    )  # fmt: skip
+    raw = path.read_text(encoding="utf-8").lower()
+    for item in (ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC):
+        assert item.lower() not in raw, item
+    assert any(json.loads(line)["tool"] == "search_text" for line in raw.splitlines())  # the calls are still there
+
+
+def test_the_redactor_hides_items_in_arguments_and_in_bridge_routes():
+    understanding = thinking_understand.Understanding(("person",), (ITEM_NAME,), (ITEM_TOPIC,), (ITEM_PHRASE,), "ok")
+    hide = ask.item_redactor(understanding)
+    assert hide(f"bridge of the name {ITEM_NAME}: likely this person (2 of 3 hits)").count("<item>") == 1
+    assert ITEM_TOPIC not in hide(f"bridge of mtopic:{ITEM_TOPIC.upper()}: topic cited by 2 of 3 hit verses")
+    assert hide("text search of name Abraham") == "text search of name Abraham"
+    chunk = {"id": "V1", "routes": [f"bridge of mname:{ITEM_NAME}: x", "reference written in the question"]}
+    assert ITEM_NAME not in json.dumps(ask.file_chunk(chunk, hide))
+    row = {"tool": "lookup_name", "arguments": {"text": ITEM_NAME}, "references": [], "hits": 0, "result_chars": 0}
+    shown = ask._trace_lines(SimpleNamespace(trace=[row]), for_file=True, redact=hide)
+    assert shown[0]["arguments"] == {"text": "<item>"} and shown[0]["tool"] == "lookup_name"
+    assert ask.item_redactor(None)("anything") == "anything"

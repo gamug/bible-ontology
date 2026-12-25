@@ -374,7 +374,7 @@ class AgentFailed(Exception):
     """A thinking call that failed; the message is the type name of the cause only (never provider text or the key)."""
 
 
-def _calls(trace) -> list[dict]:
+def _calls(trace, redact=None) -> list[dict]:
     """The tool calls in the file form of the trace (no verse text): the tool, arguments, counts and size."""
     return [
         {
@@ -384,7 +384,7 @@ def _calls(trace) -> list[dict]:
             "hits": row["hits"],
             "result_chars": row["result_chars"],
         }
-        for row in ask._trace_lines(SimpleNamespace(trace=trace), for_file=True)
+        for row in ask._trace_lines(SimpleNamespace(trace=trace), for_file=True, redact=redact)
     ]
 
 
@@ -476,6 +476,7 @@ def thinking_record(
     Never the thinking text (only its length), the prompt, the verse text or the key.
     """
     pivot_row = ask._pivot_row(pivots, for_file=True)
+    redact = ask.item_redactor(understanding)
     evidence = outcome.evidence
     usage = outcome.usage
     hit, miss = (usage.cache_hit_tokens, usage.cache_miss_tokens) if usage else (None, None)
@@ -484,13 +485,13 @@ def thinking_record(
         "finish_reason": outcome.finish_reason,
         "understanding": understanding_record(understanding),
         "pivots": {key: value for key, value in pivot_row.items() if key != "tool"},
-        "tool_calls": _calls(gathered.trace),
+        "tool_calls": _calls(gathered.trace, redact),
         "round_two": dict(gathered.round_two),
         "evidence": {
             "facts": evidence.fact_count,
             "verses": evidence.verse_count,
             "references": list(evidence.verse_refs),
-            "chunks": [ask.file_chunk(chunk) for chunk in evidence.trace],
+            "chunks": [ask.file_chunk(chunk, redact) for chunk in evidence.trace],
             "notes": list(evidence.notes),
         },
         "usage": {

@@ -608,7 +608,7 @@ def test_a_navigator_failure_writes_no_file(keyed, queries, monkeypatch):
 
 from urllib.error import URLError
 
-from test_ask_thinking import ITEM_NAME, ITEM_PHRASE, is_understanding, understanding_reply
+from test_ask_thinking import ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, is_understanding, understanding_reply
 
 from bible_ontology import gather_replay, thinking_understand
 
@@ -636,7 +636,8 @@ def test_the_dry_run_estimate_covers_both_calls_unless_it_is_off(queries, tmp_pa
     _, without, _ = evaluate([*argv, "--no-understanding"], model=Boom(), transport=Boom())
     assert ev.format_estimate(ev.estimate_cost(3, "thinking", understanding=True), "thinking") in with_it
     assert ev.format_estimate(ev.estimate_cost(3, "thinking"), "thinking") in without
-    assert "two calls" in with_it or "understanding" in with_it
+    assert "plus the understanding call (deepseek-flash, up to 600 input and 800 output tokens" in with_it
+    assert "plus the understanding call" not in without
 
 
 def test_the_evaluator_parser_has_the_switch_and_the_warning_says_two_calls():
@@ -671,8 +672,9 @@ def test_the_run_file_records_status_counts_and_about_but_no_item_text(keyed, qu
     assert data["stop_reason"] == "answer"
     prompt = transport.requests[0]["messages"][0]["content"]
     raw = (keyed / "runs" / "q01.json").read_text(encoding="utf-8")
-    for secret in (ITEM_NAME, ITEM_PHRASE, "sentineltopic", prompt[:60], KEY, VERSE.upper()):
-        assert secret not in raw, secret
+    for secret in (ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, prompt[:60], KEY, VERSE.upper()):
+        assert secret.lower() not in raw.lower(), secret
+    assert any(call["tool"] == "search_text" for call in data["tool_calls"])
     off = go(keyed, queries, Transport(reply(GOOD)), "--only", "1", "--force")
     assert off[0] == 0 and load(keyed)["understanding"] == {"status": "off"}
 

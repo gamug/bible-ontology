@@ -23,7 +23,7 @@ from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import USFM, BibleTextError, load_bible
 from bible_ontology.grag_agent import ChatFn, GragError, answer, default_books, make_chats, parse_references
-from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore, GraphStoreError, build_index
+from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore, GraphStoreError, build_index, fold
 from bible_ontology.navigator_tools import Session, span_ref
 from bible_ontology.retrieval_rows import DEFAULT_OUT
 from bible_ontology.retrieval_search import Retriever, SearchError
@@ -183,12 +183,47 @@ def _file_arguments(arguments: dict) -> dict:
     return kept
 
 
-def _trace_lines(session, *, for_file: bool = False) -> list[dict]:
-    """The tool calls of a session as rows: tool, arguments, references, hits and result size; never verse text."""
+def item_redactor(understanding) -> Callable[[str], str]:
+    """A function that replaces the text of every model item (names, topics, phrases) in a string with `<item>`.
+
+    The items repeat the owner's private questions, so the file forms (trace file, run file) never hold them: not in
+    the arguments of the gather's calls, not in routes such as "bridge of the name X". It matches ignoring case and
+    accents, like the gather; with no understanding it changes nothing. The console trace keeps them.
+    """
+    items = {
+        form
+        for key in ("names", "topics", "phrases")
+        for item in getattr(understanding, key, ())
+        if item.strip()
+        for form in (item.strip(), fold(item.strip()))
+    }
+    if not items:
+        return lambda text: text
+    pattern = re.compile("|".join(re.escape(item) for item in sorted(items, key=len, reverse=True)), re.IGNORECASE)
+    return lambda text: pattern.sub("<item>", text)
+
+
+def _redact_value(value, redact):
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, (list, tuple)):
+        return [_redact_value(item, redact) for item in value]
+    return value
+
+
+def _trace_lines(session, *, for_file: bool = False, redact: Callable[[str], str] | None = None) -> list[dict]:
+    """The tool calls of a session as rows: tool, arguments, references, hits and result size; never verse text.
+
+    `redact` (file forms only) hides the model items inside the string arguments.
+    """
     return [
         {
             "tool": row["tool"],
-            "arguments": (_file_arguments if for_file else _trace_arguments)(row["arguments"]),
+            "arguments": (_file_arguments if for_file else _trace_arguments)(
+                {k: _redact_value(v, redact) for k, v in row["arguments"].items()}
+                if for_file and redact
+                else row["arguments"]
+            ),
             **{key: row[key] for key in ("references", "hits", "result_chars")},
         }
         for row in session.trace
@@ -268,11 +303,15 @@ def _pivot_row(pivots, *, for_file: bool) -> dict:
 _MODEL_ROUTE = re.compile(r"^(suggested by the model: (?:name lookup of|semantic search of topic|name|phrase)) .*$")
 
 
-def file_chunk(chunk) -> dict:
-    """An evidence chunk for a file: the routes of the model items keep their kind but not the item text (15.7)."""
+def file_chunk(chunk, redact: Callable[[str], str] | None = None) -> dict:
+    """An evidence chunk for a file: the routes of the model items keep their kind but not the item text (15.7).
+
+    `redact` also hides an item inside any other route, such as "bridge of the name X".
+    """
     row = dict(chunk)
     if "routes" in row:
-        row["routes"] = [_MODEL_ROUTE.sub(r"\1 <item>", route) for route in row["routes"]]
+        routes = [_MODEL_ROUTE.sub(r"\1 <item>", route) for route in row["routes"]]
+        row["routes"] = [redact(route) for route in routes] if redact else routes
     return row
 
 
@@ -306,7 +345,7 @@ def understand_row(understanding, *, for_file: bool) -> dict:
     return row
 
 
-def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict]:
+def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool, redact=None) -> list[dict]:
     """The stage rows after the gather rows: pivots, evidence (ids, kinds, references, routes) and think; no text."""
     rows = [_pivot_row(pivots, for_file=for_file)]
     evidence = outcome.evidence
@@ -315,7 +354,7 @@ def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict
             "tool": "evidence",
             "facts": evidence.fact_count,
             "verses": evidence.verse_count,
-            "chunks": [file_chunk(chunk) if for_file else dict(chunk) for chunk in evidence.trace],
+            "chunks": [file_chunk(chunk, redact) if for_file else dict(chunk) for chunk in evidence.trace],
         }
     )
     usage = outcome.usage
@@ -339,11 +378,12 @@ def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool) -> list[dict
 def _thinking_rows(gathered, pivots, outcome, elapsed: float, *, for_file: bool, understanding=None) -> list[dict]:
     second = [{"tool": "round 2", **dict(gathered.round_two)}] if gathered.round_two else []
     first = [understand_row(understanding, for_file=for_file)] if understanding is not None else []
+    redact = item_redactor(understanding) if for_file else None
     return [
         *first,
-        *_trace_lines(SimpleNamespace(trace=gathered.trace), for_file=for_file),
+        *_trace_lines(SimpleNamespace(trace=gathered.trace), for_file=for_file, redact=redact),
         *second,
-        *_stage_rows(pivots, outcome, elapsed, for_file=for_file),
+        *_stage_rows(pivots, outcome, elapsed, for_file=for_file, redact=redact),
     ]
 
 
