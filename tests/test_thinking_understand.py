@@ -202,3 +202,42 @@ def test_reference_in_names_topics_and_phrases_dropped():
 
 def test_items_are_stripped():
     assert run(payload(names=["  Pedro  "])).names == ("Pedro",)
+
+
+# ---- review 1 -------------------------------------------------------------------------------------------------------
+
+
+def test_deeply_nested_reply_never_raises():
+    nested = '{"about":' + "[" * 100000 + "]" * 100000 + "}"
+    assert run(nested).status == "fallback:json"
+
+
+def test_overlong_reply_is_json_fallback():
+    long = json.dumps(payload(names=["Pedro"])) + " " * tu.MAX_REPLY_CHARS
+    assert run(long).status == "fallback:json"
+
+
+def test_recursion_error_in_parser_is_json_fallback(monkeypatch):
+    def boom(text):
+        raise RecursionError
+
+    monkeypatch.setattr(tu, "_json_object", boom)
+    assert run(payload()).status == "fallback:json"
+
+
+def test_keyboard_interrupt_propagates():
+    with pytest.raises(KeyboardInterrupt):
+        understand(QUESTION, Fake(error=KeyboardInterrupt()), key_value())
+
+
+@pytest.mark.parametrize("question", [None, 5, b"x", ["q"]])
+def test_non_string_question_makes_no_call(question):
+    transport = Fake(reply(payload()))
+    assert understand(question, transport, key_value()).status == "fallback:question"
+    assert transport.calls == []
+
+
+def test_duplicate_keys_last_wins():
+    # json.loads keeps the last of a repeated key; the behaviour is pinned, nothing else is done about it
+    text = '{"about":["place"],"about":["person"],"names":["Pedro"],"topics":[],"phrases":[]}'
+    assert run(text).about == ("person",)

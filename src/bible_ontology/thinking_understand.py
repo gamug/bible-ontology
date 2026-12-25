@@ -21,6 +21,7 @@ UNDERSTAND_MODEL = "deepseek-flash"  # not THINKING_MODEL: the two may diverge
 UNDERSTAND_MAX_TOKENS = 800
 UNDERSTAND_TIMEOUT = 30  # seconds; no retry
 MAX_ITEMS = 6
+MAX_REPLY_CHARS = 20_000  # a valid reply is under about 600 tokens
 MAX_ITEM_CHARS = 60
 MAX_PHRASE_WORDS = 4
 KEYS = ("about", "names", "topics", "phrases")
@@ -127,7 +128,7 @@ def understand(question: str, transport: Transport, key: str, books: Mapping[str
     def fallback(reason: str, **extra) -> Understanding:
         return Understanding(status=f"fallback:{reason}", elapsed=time.monotonic() - started, **extra)
 
-    if not question.strip():
+    if not isinstance(question, str) or not question.strip():
         return fallback("question")  # an empty question makes no call
     try:
         raw = transport(build_request(question), key)
@@ -154,9 +155,11 @@ def understand(question: str, transport: Transport, key: str, books: Mapping[str
         return fallback("filtered", **extra)
     if finish != "stop":
         return fallback("length", **extra)  # length and any unknown finish reason: not an answer
+    if len(content) > MAX_REPLY_CHARS:
+        return fallback("json", **extra)
     try:
         data = _json_object(content)
-    except ValueError:
+    except (ValueError, RecursionError):
         return fallback("json", **extra)
     if not isinstance(data, dict) or set(data) != set(KEYS):
         return fallback("keys", **extra)
