@@ -217,10 +217,10 @@ FR-001 does not define the project's purpose, scope, product, stack, or architec
 ### FR-027 — Question-answering GRAG agent
 
 - **EARS pattern:** Event-Driven
-- **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`). WHEN the maintainer asks the console agent to use the navigator, the agent shall instead answer by calling read-only tools over the built graph and the local Bible file in a bounded loop, cite only verses a tool returned, say what it did not find, and record a trace of its tool calls (`adr-038`). WHEN the maintainer asks the console agent to think over gathered evidence, the agent shall instead collect the graph facts and the verse text the question points to in code within a fixed budget, make one DeepSeek call with thinking enabled and no tools over that evidence, cite only verses of the evidence, say what the evidence does not contain, and record a trace of the gather without verse text (`adr-039`, Proposed).
+- **Statement:** WHEN the maintainer types a question, the repository's console agent shall extract the features of the question with an LLM, resolve entry points in the retrieval dataset, traverse the shortcut triples annotated `bo:chainable true` to a bounded depth, bridge `bo:NameMatch` claims while flagging `bo:ambiguous true`, hydrate the claims with their backing passages, qualifiers and sources from the built graph shards, read the verse text of the passages found from a local Bible file that the repository never stores, and write a cited answer that states what is uncertain (`adr-037`). WHEN the maintainer asks the console agent to use the navigator, the agent shall instead answer by calling read-only tools over the built graph and the local Bible file in a bounded loop, cite only verses a tool returned, say what it did not find, and record a trace of its tool calls (`adr-038`). WHEN the maintainer asks the console agent to think over gathered evidence, the agent shall instead collect the graph facts and the verse text the question points to in code within a fixed budget, make one DeepSeek call with thinking enabled and no tools over that evidence, cite only verses of the evidence, say what the evidence does not contain, and record a trace of the gather without verse text (`adr-039`, Proposed). WHEN the maintainer asks the thinking agent a question, the agent shall interpret it in one plan call into its literal parts and its underlying theological, moral and narrative themes, gather the evidence per part in code over every subgraph of the graph with a guaranteed share for the literal parts, filter it, answer the literal parts first and then each theme citing evidence ids only, show the readings the evidence supports side by side, build the evidence section and the related topics in code, offer clarifying questions when nothing or no literal part is found, and make at most three DeepSeek calls per question (`adr-039`, amendment of 2026-12-25).
 - **Priority:** Could Have
 - **Traceability:** UC-004 in `docs/PRODUCT.md`
-- **Acceptance criteria:** AC-FR027-01, AC-FR027-02, AC-FR027-03, AC-FR027-04, AC-FR027-05, AC-FR027-06, AC-FR027-07, AC-FR027-08, AC-FR027-09, AC-FR027-10, AC-FR027-11
+- **Acceptance criteria:** AC-FR027-01, AC-FR027-02, AC-FR027-03, AC-FR027-04, AC-FR027-05, AC-FR027-06, AC-FR027-07, AC-FR027-08, AC-FR027-09, AC-FR027-10, AC-FR027-11, AC-FR027-12, AC-FR027-13, AC-FR027-14, AC-FR027-15, AC-FR027-16, AC-FR027-17, AC-FR027-18, AC-FR027-19, AC-FR027-20, AC-FR027-21, AC-FR027-22, AC-FR027-23, AC-FR027-24, AC-FR027-25, AC-FR027-26
 
 ## Acceptance criteria
 
@@ -642,7 +642,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
   ```gherkin
   SCENARIO: One thinking call over the evidence, with no tools
     GIVEN the evidence of an invented question and a scripted transport
-    WHEN the agent asks with `--agent thinking --no-understanding`
+    WHEN the agent asks with `--agent thinking --no-understanding`, and with `--no-clarify` once WI-040 adds the clarification call (amended in TASK-161)
     THEN exactly one request is sent, with thinking enabled, no `tools`, no temperature, the fixed system prompt, the question and the evidence inside a fence whose token was removed from the data
     AND the `reasoning_content` of the reply is not printed, not stored and not in the trace; only its size and the reported token counts are recorded
     AND an empty gather sends no request, and a reply with `finish_reason` `length`, a filter or no citation gets a stop reason other than `answer`
@@ -672,13 +672,187 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - **AC-FR027-11:**
 
   ```gherkin
-  SCENARIO: One small call to understand the question, before the gather
+  SCENARIO: One small call to understand the question, before the gather (the WI-038 record, replaced by `AC-FR027-12` once WI-040 TASK-163 is merged)
     GIVEN an invented question and a scripted transport
     WHEN the agent asks with `--agent thinking`
     THEN the first request holds only the fixed prompt and the question, with thinking disabled, no `tools` and no verse text, and the second request is the one of `AC-FR027-08`
     AND the reply is validated (four keys, at most six items of at most sixty characters, an item that reads as a Bible reference dropped) and its items only become extra pivots of the gather, never a verse
     AND any failure of the first request (transport, status, timeout, bad reply) gives the evidence the code pivots alone would give, and with `--no-understanding` or an empty question the first request is not sent
     AND the trace and the run files hold the status and the counts, never the prompt, the reply text or the key
+  ```
+
+- **AC-FR027-12:**
+
+  ```gherkin
+  SCENARIO: One plan call interprets the question into literal parts and underlying themes
+    GIVEN an invented question and a scripted transport
+    WHEN the agent asks with `--agent thinking`
+    THEN the first request holds only the fixed plan prompt and the question, with `deepseek-flash`, thinking enabled, `reasoning_effort` `high`, no temperature, `max_tokens` 8,000, a JSON response format, no `tools`, no verse text, no graph fact and no answer language
+    AND the reply is validated: exactly the key `parts`, each part with exactly `id`, `layer`, `text`, `kind`, `reason`, `names`, `topics` and `phrases`; 1 or 2 literal parts and at most 3 underlying themes kept in order; a part whose kind does not fit its layer, whose id is a duplicate, or an underlying part with an empty or rejected reason is dropped; an item or a `text` that is too long, holds a line break, a control character or the fence marks, or reads as a Bible reference is dropped
+    AND the `reasoning_content` of the reply is not printed, not stored and not in the trace
+    AND any transport, length, filter, JSON, key, type or empty failure, a reply with no literal part left, and `--no-understanding` give one literal part equal to the question with an empty kind and no theme, and the evidence the code gather alone gives
+    AND a part's `text` and `reason` never reach `lookup_name`, `search_text` or `semantic_search`
+  ```
+
+- **AC-FR027-13:**
+
+  ```gherkin
+  SCENARIO: The gather runs per part and the literal parts keep a guaranteed share
+    GIVEN a tiny invented graph index, a tiny invented CSV in the layout of `bible/rvg_2004.csv`, a fake retriever and a validated plan with literal parts and underlying themes
+    WHEN the gather runs
+    THEN the code verses, facts and routes are the same as with no plan, and one plan phase per part runs after round 2, literal parts first, each within its own budget of calls and seeds
+    AND the plan phase adds at most 40 verses and 12 facts, of which the literal parts keep at least 20 verses and 6 facts when every theme has more candidates than its share, and with no theme the literal parts take all 40 verses and 12 facts
+    AND a verse reachable only from a theme's topic is in the evidence with the route `suggested by the model for` followed by the theme's id, and one part never spends another part's budget
+    AND the same input gives the same evidence, every cap stops, and no model, no network, no real Bible text and no key is used
+    AND the seed of the search topic whose label equals a bridge person's label is built only after an offline replay of the 13 evaluation questions shows that it loses no must-reach item
+  ```
+
+- **AC-FR027-14:**
+
+  ```gherkin
+  SCENARIO: Evidence filtering is its own stage and a theme never pushes out a literal or code chunk
+    GIVEN an invented gather result over the caps, with unrouted reverse-topic facts, theme chunks, literal plan-phase chunks and code chunks, and a validated plan
+    WHEN the filtering stage runs
+    THEN every chunk is tagged with the parts it serves, and a code chunk no part reaches is tagged as serving the whole question
+    AND unrouted reverse-topic facts are dropped first, then theme chunks down to a quota of 4 verses and 1 fact per theme, then literal plan-phase chunks, then today's drop order
+    AND the evidence stays under 60,000 characters, and the `filter` trace row gives per reason and per part the counts and the ids or references dropped, never text
+  ```
+
+- **AC-FR027-15:**
+
+  ```gherkin
+  SCENARIO: The answer cites evidence by id, so an unread verse cannot be cited
+    GIVEN invented evidence with verse runs and fact lines, each with an id such as `V3` or `F7`, and scripted answers
+    WHEN an answer is checked
+    THEN each `[V..]` and `[F..]` id the answer cites is mapped by code to its references from the ledger of verses read and the fact lines
+    AND an id that is not in the evidence fails the citation check
+    AND a point labelled as direct text whose only support is a plain reference that is not a read verse fails (the genuine violation)
+    AND any other plain reference the answer writes outside the evidence is listed in the notes as named outside the evidence and does not fail
+    AND a reply with no valid evidence id while the evidence has verses gets the stop reason `uncited`
+  ```
+
+- **AC-FR027-16:**
+
+  ```gherkin
+  SCENARIO: The pipeline prompt names the answer language and the reference parser reads numbered books correctly
+    GIVEN an invented book table with an unnumbered book and three numbered books of the same name, the third of one chapter
+    WHEN the pipeline prompt is built for the language code `es` and the parser reads invented sentences
+    THEN the prompt says "Answer in Spanish", not the code
+    AND an ordinal before a numbered book reads as that numbered book, a numbered-book reading whose chapter does not exist falls back to the unnumbered book, a whole-chapter reading followed by a lower-case word is not a reference, and every reading of the existing parser tests is unchanged
+  ```
+
+- **AC-FR027-17:**
+
+  ```gherkin
+  SCENARIO: The answer gives the direct answer first, then each underlying theme, and states what is not covered
+    GIVEN invented evidence tagged by part, a validated plan and scripted thinking replies
+    WHEN the answer is rendered
+    THEN the thinking request lists the parts with their ids, layers, kinds and texts but not their reasons, each chunk header names the parts it serves, and the request is still the one thinking call with no tools and no temperature
+    AND the rendered answer has, in this order, the premise correction when there is one, the direct answer to the literal parts, one section per underlying theme in plan order marked as an underlying theme, and what the evidence does not contain
+    AND a theme the evidence does not support is printed with the fixed not-covered line, never with text from memory
+    AND readings the evidence supports side by side are kept, each on its own line with its ids, with the line that the evidence collected does not settle it
+    AND the `COVERAGE` line is parsed and removed from the shown text, a missing or malformed entry gives `unknown` with a note, and any part, literal or underlying, whose section cites no evidence id is set to `not-found` whatever the line says
+  ```
+
+- **AC-FR027-18:**
+
+  ```gherkin
+  SCENARIO: Code builds the evidence section, never the model
+    GIVEN an invented ledger, invented fact lines and a scripted answer that cites some of their ids by part
+    WHEN the answer is printed
+    THEN the evidence section lists, for the direct answer and then for each theme, the cited ids as their references, kinds and short routes, then the evidence the answer did not cite by part as references only
+    AND a cited verse run that has a TVTMS alignment carries the note of its numbering in other Bibles, which is in no request
+    AND the verse text appears only on the console, and the trace file and the run file hold the same structure without verse text
+  ```
+
+- **AC-FR027-19:**
+
+  ```gherkin
+  SCENARIO: Code offers related topics from the graph
+    GIVEN an invented index with topic seeds that have a parent, sub-topics (a `parentTopic` claim pointing to them) and `seeAlso` neighbours, a person seed with family edges, parents and a tribe, and cited verses with cross-references
+    WHEN the answer is printed
+    THEN at most 8 related topics are listed in the order of the design, each with its kind and English label, and the user-voted search topics are marked as such
+    AND a node whose facts the answer already cites is left out, no model writes them, and the store queries they need are capped and counted in the trace
+  ```
+
+- **AC-FR027-20:**
+
+  ```gherkin
+  SCENARIO: A clarification call helps the user focus the next question only when nothing or no literal part is found
+    GIVEN scripted transports and invented evidence
+    WHEN the gather is empty, or the coverage marks a literal part `not-found`
+    THEN one clarification request is sent with `deepseek-flash`, thinking disabled, temperature 0, `max_tokens` 600 and a JSON response format, holding only the fixed clarification prompt, the question, the part texts with their layer, kind and coverage, the answer-language name and at most 12 graph topic labels with their kinds
+    AND with an empty gather no thinking request is sent
+    AND the reply is validated (exactly the key `clarifications`, at most 4 items with exactly `question` and `focus`), a `focus` that is not a given label is emptied, and an item that reads as a Bible reference or holds the fence marks is dropped
+    AND an uncovered theme, a part marked `unknown`, a thinking error or `--no-clarify` sends no clarification request
+    AND any failure, an invalid reply, `--no-clarify` or the cost guard gives the code-built list from the same labels, which never raises and never blocks the answer
+  ```
+
+- **AC-FR027-21:**
+
+  ```gherkin
+  SCENARIO: A question never costs more than three DeepSeek calls
+    GIVEN scripted transports that count requests, and invented questions for every path: a plan failure, an empty gather, a literal part not found, every part covered, `--no-understanding` and `--no-clarify`
+    WHEN each question is asked with `--agent thinking`
+    THEN at most three requests are sent per question, at most one plan, one thinking and one clarification request, in that order
+    AND no subgraph route, filtering step, evidence section or related-topics step sends a request
+    AND the console warning names the three calls and when the third one runs
+  ```
+
+- **AC-FR027-22:**
+
+  ```gherkin
+  SCENARIO: A cost guard stops a run-away request
+    GIVEN a scripted request whose worst-case cost, with the reported usage of the calls already made, would take the question past 0.08 US dollars
+    WHEN the agent is about to send it
+    THEN the request is not sent
+    AND a blocked plan call falls back to the code gather, a blocked thinking call stops with a note and the stop reason `error`, and a blocked clarification call gives the code-built list
+  ```
+
+- **AC-FR027-23:**
+
+  ```gherkin
+  SCENARIO: The answer labels come from one fixed table in code
+    GIVEN scripted replies that write their own headings and coverage values
+    WHEN the answer is printed in Spanish and in English
+    THEN every heading, the underlying-theme mark, the coverage values, the not-covered line, the readings line, the evidence section, the related topics, the clarification heading and the confidence labels come from the fixed table of `answer_labels.py`, Spanish by default and English for `en`
+    AND no label the model writes changes what is printed
+  ```
+
+- **AC-FR027-24:**
+
+  ```gherkin
+  SCENARIO: Each call sends only what the amendment of `adr-039` of 2026-12-25 lists, and the trace holds no text
+    GIVEN scripted transports that record every request, and a run with `--trace` and `--trace-file`
+    WHEN a question goes through the plan, thinking and clarification calls
+    THEN the plan request holds only the fixed prompt and the question; the thinking request only the fixed prompt, the question, the part texts, layers and kinds, the answer-language name, the fence token and the fenced graph facts and verse text; the clarification request only what `AC-FR027-12` and `AC-FR027-20` list
+    AND no request holds a theme reason, a tool schema, an IRI outside the fence, an AI-written description text, anything else from the repository or the key
+    AND the trace and the run files hold the status, counts, layers, kinds, ids and references of each stage, the part texts and reasons only in the console trace cut to 80 characters and in the evaluator's saved files outside the repository, and never a prompt, a raw reply, the thinking text, verse text or the key
+  ```
+
+- **AC-FR027-25:**
+
+  ```gherkin
+  SCENARIO: The gather reaches every subgraph the audit found unreached
+    GIVEN a tiny invented index and invented shards with tribes, parent edges, name forms with occurrences, TIPNR and geocoded locations with coordinates, place matches, TVTMS alignments, sub-topics, ontology terms and AI-written descriptions, and a validated plan
+    WHEN the plan phase runs for parts of each kind
+    THEN a person or group part gets its tribe or members, a person part its parents read as the reverse of `parentOf`, a person, place or group part its passages through its name forms, a place part its coordinates (the TIPNR location, else the geocoded locations of the same TIPNR tag, else a place match marked as a match by the same name), a passage part its numbering in other Bibles, and a topic, event or theme part its sub-topics read as the reverse of `parentTopic`
+    AND an ontology-term hit turns on the route it names and is never evidence, and an AI-written description hit seeds the node it describes without its text
+    AND the local index keeps the coordinates and the description links and never the description text, and with no place-match claim in the index that step is skipped with a trace note
+    AND each route runs only for its part kinds, within its query cap and at most 2 facts per route per part, fills only the share of the part that ran it, and carries its route text, so a theme's route never takes a literal slot, the fallback plan runs no route and no route sends a request
+    AND the gather makes at most 359 local calls with an `ok` plan, and no network, no real model, no real Bible text and no key is used
+  ```
+
+- **AC-FR027-26:**
+
+  ```gherkin
+  SCENARIO: The evaluator measures deep-theme coverage apart from the pass rule
+    GIVEN an invented theme file of the agreed format, keyed by question number with themes and their items, invented runs and an invented must-reach table
+    WHEN the evaluator reports
+    THEN the pass rule (the must-reach items, the stop reason `answer`, no failing citation) is unchanged
+    AND a separate deep-theme report gives per question and in total the theme recall, the theme evidence coverage (in the evidence, and cited in a theme section), the literal safety (every must-reach item the plan-less gather reaches is still in the evidence) and the stated gaps
+    AND the precision of the model's themes is reported, and under 0.5 it is flagged for review, never as a failure of the pass rule
+    AND the validated plans and clarification items are saved to `plan/<number>.json` and `clarify/<number>.json` in the `--out` folder outside the repository, and no question, theme or item text is in the repository, its tests or its fixtures
   ```
 
 ## Traceability
@@ -709,7 +883,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - FR-024 contains WI-031.
 - FR-025 contains WI-032.
 - FR-026 contains WI-033.
-- FR-027 contains WI-034, WI-035 and WI-036.
+- FR-027 contains WI-034 through WI-038 and WI-040 (WI-039 was folded into WI-040 on 2026-12-25).
 - WI-001 through WI-006 implement `AC-FR001-01` through `AC-FR001-06`, respectively.
 - Each product Work Item implements the `-01` criterion of its parent FR; the product requirements trace to the use cases of `docs/PRODUCT.md`.
 - Each WI contains its own implementation tasks in [`TASKS.md`](./TASKS.md).
