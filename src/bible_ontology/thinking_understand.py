@@ -10,7 +10,7 @@ import json
 import time
 import urllib.request
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from bible_ontology.bible_text import USFM
 from bible_ontology.disambiguate import URL
@@ -122,6 +122,25 @@ def _items(values: list[str], books: Mapping[str, int], *, phrase: bool = False)
     return tuple(item for item in kept if _valid_item(item, books, phrase=phrase))
 
 
+def validate_items(data: object, books: Mapping[str, int] | None = None) -> Understanding:
+    """The item rules of section 15.3 on a decoded JSON object: the four keys, lists of strings, the item rules.
+
+    Shared by `understand` and the offline replay. `status` is `ok` or `fallback:keys`, `fallback:types` or
+    `fallback:empty`; a fallback holds no item. It never raises.
+    """
+    if not isinstance(data, dict) or set(data) != set(KEYS):
+        return Understanding(status="fallback:keys")
+    if any(not isinstance(data[k], list) or not all(isinstance(i, str) for i in data[k]) for k in KEYS):
+        return Understanding(status="fallback:types")
+    about = tuple(v for v in (i.strip() for i in data["about"][:MAX_ITEMS]) if v in ABOUT_VALUES)
+    names, topics, phrases = (
+        _items(data[k], books if books is not None else BOOKS, phrase=k == "phrases") for k in KEYS[1:]
+    )
+    if not (about or names or topics or phrases):
+        return Understanding(status="fallback:empty")
+    return Understanding(about, names, topics, phrases, "ok")
+
+
 def understand(question: str, transport: Transport, key: str, books: Mapping[str, int] | None = None) -> Understanding:
     """One call and a strict validation. Never raises: any failure is `fallback:<reason>` with empty items."""
     started = time.monotonic()
@@ -162,14 +181,7 @@ def understand(question: str, transport: Transport, key: str, books: Mapping[str
         data = _json_object(content)
     except (ValueError, RecursionError):
         return fallback("json", **extra)
-    if not isinstance(data, dict) or set(data) != set(KEYS):
-        return fallback("keys", **extra)
-    if any(not isinstance(data[k], list) or not all(isinstance(i, str) for i in data[k]) for k in KEYS):
-        return fallback("types", **extra)
-    about = tuple(v for v in (i.strip() for i in data["about"][:MAX_ITEMS]) if v in ABOUT_VALUES)
-    names, topics, phrases = (
-        _items(data[k], books if books is not None else BOOKS, phrase=k == "phrases") for k in KEYS[1:]
-    )
-    if not (about or names or topics or phrases):
-        return fallback("empty", **extra)
-    return Understanding(about, names, topics, phrases, "ok", elapsed=time.monotonic() - started, **extra)
+    checked = validate_items(data, books)
+    if checked.status != "ok":
+        return fallback(checked.status.removeprefix("fallback:"), **extra)
+    return replace(checked, elapsed=time.monotonic() - started, **extra)

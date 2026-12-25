@@ -258,3 +258,40 @@ def test_full_names_need_the_caller_table():
     table = {**tu.BOOKS, "hebreos": 58}
     result = understand(QUESTION, Fake(reply(data)), key_value(), table)
     assert result.names == ("Pedro",)
+
+
+# --- TASK-155: the item validation is a function of its own, shared with the offline replay
+
+
+def test_validate_items_applies_the_reply_rules_to_a_decoded_object():
+    checked = tu.validate_items(payload(names=["Pedro", "GEN 5:24", "x" * 61], phrases=["uno dos tres cuatro cinco"]))
+    assert checked.status == "ok" and checked.names == ("Pedro",) and checked.phrases == ()
+    assert checked.about == ("person",) and checked.topics == ("faith",)
+
+
+@pytest.mark.parametrize(
+    ("data", "reason"),
+    [
+        ({"about": [], "names": [], "topics": []}, "keys"),
+        (payload(extra=[]), "keys"),
+        (payload(names="Pedro"), "types"),
+        (payload(about=[], names=["GEN 5:24"], topics=[], phrases=[]), "empty"),
+        (["not", "an", "object"], "keys"),
+    ],
+)
+def test_validate_items_names_the_same_fallback_reasons_as_a_reply(data, reason):
+    checked = tu.validate_items(data)
+    assert checked.status == f"fallback:{reason}"
+    assert not (checked.names or checked.topics or checked.phrases or checked.about)
+
+
+def test_validate_items_and_understand_agree():
+    data = payload(names=["Pedro", "Hechos 2:1"], topics=["a"] * 8)
+    fake = Fake(reply(data))
+    got, direct = understand(QUESTION, fake, "k"), tu.validate_items(data)
+    assert (got.about, got.names, got.topics, got.phrases) == (
+        direct.about,
+        direct.names,
+        direct.topics,
+        direct.phrases,
+    )
