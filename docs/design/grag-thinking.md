@@ -538,3 +538,19 @@ The offline replay with the saved files must reach at least 13 of the 14 must-re
 - The prototype's differences from the code TASK-158 will build: a second `Session` with its own call counters, an 80-query bridge allowance for the model phrases, and the model verses flagged as round 2 for the drop order. No drop happened, so that flag did not matter.
 - Whether the lookup ranking (search topic, Nave's sub-topic, other, person) holds for other questions.
 - Gather time and token counts.
+
+
+#### 15.14.8 The second real run and the decisions that close WI-038
+
+The second real run (2026-12-25, with the owner's approval, after TASK-158; the output is outside the repository) passed 8 of 13 questions (1, 2, 3, 5, 6, 9, 11 and 12). Every question stopped on `answer` except question 13 (`uncited`), which the checker bug fixed in the closing pull request caused: "1 Juan 5:16" after another word was read as the Gospel. The run used 205,145 input and 51,330 output tokens (35,398 reasoning) in 357 s, an estimated 0.06 US dollars off-peak (from the token counts and the prices of 2026-12-24; upper bound 0.38; not a bill).
+
+- Question 7 now reaches all of GEN 5:24, HEB 11:5 and 2KI 2:11 and fails only on unread citations.
+- Question 4 still misses `TYPES#3` (the fact cap, open decision 3 of section 15.14.6).
+- Question 8 misses MAT 26:14-15 and JHN 12:6 in the gather.
+- Question 10 has its three verses in the evidence, but the answer does not cite them (a thinking miss).
+
+Fewer than 10 of 13 passed, so no default switch is proposed. The owner decided on 2026-12-25:
+
+1. WI-038 closes now.
+2. The unread-citation rule is relaxed later, in a new Work Item (WI-039), by accepting (a) references that appear in a fact line of the evidence when the answer does not claim to quote them, (b) a range with at least one verse read, and (c) naming a passage only inside the not-found part. Decision (c) reverses the decision of 2026-12-24 to keep the strict rule on that case. An answer that claims direct text for an unread passage still fails.
+3. The fact cap of question 4 and a read-only offline diagnosis of the gather miss of question 8 are follow-ups of that Work Item.

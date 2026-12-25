@@ -260,13 +260,31 @@ def _lookup(tokens: Sequence[str], books: Mapping[str, int]) -> int | None:
     return found.pop() if len(found) == 1 else None
 
 
+def _book_order(book: str, table: Mapping[str, int]) -> int | None:
+    tokens = [_normal(t) for t in re.findall(r"\d|[^\W\d_]+", book)]
+    return next((o for start in range(len(tokens)) if (o := _lookup(tokens[start:], table)) is not None), None)
+
+
 def parse_references(text: str, books: Mapping[str, int]) -> list[tuple[int, int]]:
     """Ordinal ranges of the references in the text; a whole chapter ends at verse 999; unknown books are ignored."""
     table = {_normal(name): order for name, order in books.items()}
     found: list[tuple[int, int]] = []
-    for match in _REFERENCE.finditer(text):
-        tokens = [_normal(t) for t in re.findall(r"\d|[^\W\d_]+", match["book"])]
-        order = next((o for start in range(len(tokens)) if (o := _lookup(tokens[start:], table)) is not None), None)
+    position = 0
+    while match := _REFERENCE.search(text, position):
+        position = match.end()
+        order = _book_order(match["book"], table)
+        if match["c1"] in {"1", "2", "3"} and not (match["v1"] or match["v2"]):
+            # "ver 1 Juan 5:16": the digit is the book number of the next word, not a chapter of the word before it
+            # (an unknown word, or a word that is only a prefix of a book name; a known book keeps "Mt 3 Juan bautizaba").
+            again = _REFERENCE.search(text, match.start("c1"))
+            if (
+                again
+                and again.start() == match.start("c1")
+                and _book_order(again["book"], table) is not None
+                and (order is None or again["v1"])
+            ):
+                match, position = again, again.end()
+                order = _book_order(match["book"], table)
         if order is None:
             continue
         base = order * 1_000_000
