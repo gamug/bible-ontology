@@ -386,8 +386,6 @@ The owner decided: the extension of FR-027, the group `agent`, one CI job for it
 
 **Exit criteria:** AC-FR027-02 to AC-FR027-06 hold, the project's tests and CI gates pass, and the affected SDD artifacts, ADRs, and `adr.md` are updated.
 
-**Status:** complete on 2026-12-25; recorded in `CHANGELOG.md`.
-
 ### WI-036 — Gather the evidence, then think over it
 
 **Parent:** FR-027  
