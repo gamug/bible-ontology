@@ -15,6 +15,7 @@ from bible_ontology.grag_agent import BO_NS
 from bible_ontology.graph_store import GraphStore
 from bible_ontology.retrieval_search import Hit
 from bible_ontology.thinking_gather import GatherResult, Pivots, gather, gather_session
+from bible_ontology.thinking_understand import Understanding
 
 FORM_PRE = f"@prefix form: <{ID}form/> .\n"
 
@@ -355,7 +356,7 @@ def test_the_session_has_the_gather_budget_and_the_navigator_does_not_change(sto
     from bible_ontology import navigator_tools
 
     session = gather_session(store, bible, None)
-    assert session.max_calls == 250 and session.max_verses == 180
+    assert session.max_calls == 269 and session.max_verses == 180  # 250 before the model pivots (TASK-155)
     assert navigator_tools.Session(store, bible, None).max_calls == navigator_tools.MAX_CALLS == 14
 
 
@@ -549,7 +550,12 @@ def test_the_read_budget_equals_the_verse_cap_and_the_session_holds_every_read()
         + thinking_gather.GATHER_ROUND2_CROSS_CALLS
     )
     assert round_two == 21
-    assert thinking_gather.GATHER_MAX_CALLS == other + round_two + thinking_gather.GATHER_READ_BUDGET == 250
+    assert thinking_gather.GATHER_MODEL_CALLS == 19  # TASK-155: the model pivots, on top of the old 250
+    assert (
+        thinking_gather.GATHER_MAX_CALLS
+        == other + round_two + thinking_gather.GATHER_READ_BUDGET + thinking_gather.GATHER_MODEL_CALLS
+        == 269
+    )
 
 
 def test_the_runs_are_read_in_selection_order_and_the_evidence_stays_in_bible_order(store, bible):
@@ -938,3 +944,303 @@ def test_a_failed_semantic_search_in_round_two_says_it_ended_the_loop(store2, bi
     assert "round 2 semantic_search: call failed" in result.notes
     assert any("after the failed one were not searched" in note for note in result.notes)
     assert len(broken.calls) == 1
+
+
+# --- TASK-155: the items of the understanding call become pivots of their own kinds (design section 15.5)
+
+
+def model(**kwargs) -> Understanding:
+    return Understanding(**kwargs)
+
+
+def with_model(store, bible, found, understanding, retriever="default", **kwargs) -> GatherResult:
+    fake = FakeRetriever(HITS) if retriever == "default" else retriever
+    session = gather_session(store, bible, fake)
+    return gather(found, session, fake, understanding=understanding, **kwargs)
+
+
+def test_with_none_or_a_fallback_the_evidence_equals_todays(store, bible):
+    found = pivots(numbers=("144.000",), names=("Moises",), words=("prueba",))
+    today = run(store, bible, found, question="alma inmortal")
+    assert with_model(store, bible, found, None, question="alma inmortal") == today
+    failed = model(status="fallback:json", names=("Zipporah",), phrases=("fuego eterno",), topics=("alma",))
+    assert with_model(store, bible, found, failed, question="alma inmortal") == today
+    assert with_model(store, bible, found, model(), question="alma inmortal") == today  # ok but no items
+
+
+def test_a_verse_reachable_only_from_a_model_name_is_in_the_evidence_with_its_route(store, bible):
+    base = run(store, bible, pivots())
+    assert "GEN 9:1" not in refs(base)
+    result = with_model(store, bible, pivots(), model(names=("Moises",), about=("person",)))
+    verse = the_verse(result, "GEN 9:1")
+    assert any("suggested by the model: name" in route for route in verse.routes)
+    assert any(f.label == "Moses" for f in result.facts)  # the lookup and the bridge give the person
+
+
+def test_a_verse_reachable_only_from_a_model_phrase_is_in_the_evidence_with_its_route(store, bible):
+    assert "MAT 1:3" not in refs(run(store, bible, pivots()))
+    result = with_model(store, bible, pivots(), model(phrases=("fuego eterno",)))
+    assert any("suggested by the model: phrase" in route for route in the_verse(result, "MAT 1:3").routes)
+
+
+def test_a_verse_reachable_only_from_a_model_topic_is_in_the_evidence_with_its_route(store, bible):
+    assert "MAT 1:2" not in refs(run(store, bible, pivots()))
+    fake = FakeRetriever(HITS)
+    result = with_model(store, bible, pivots(), model(topics=("alma inmortal",)), retriever=fake)
+    assert fake.calls and fake.calls[0][0] == "alma inmortal"
+    verse = the_verse(result, "MAT 1:2")
+    assert any("suggested by the model: passage of" in route for route in verse.routes)
+
+
+def test_a_topic_without_a_retriever_gives_a_note_and_no_crash(store, bible):
+    result = with_model(store, bible, pivots(), model(topics=("alma",)), retriever=None)
+    assert any("semantic" in note for note in result.notes)
+
+
+def test_no_verse_enters_from_a_reference_like_item(store, bible):
+    base = refs(run(store, bible, pivots()))
+    items = model(names=("JHN 3:16", "Juan 3:16"), phrases=("JHN 3:16",), topics=("JHN 3:16",))
+    result = with_model(store, bible, pivots(), items, retriever=None)
+    assert "JHN 3:16" not in refs(result) and refs(result) == base
+    assert not any(row["tool"] == "search_text" for row in result.trace)  # dropped before any search
+
+
+def test_the_model_items_add_no_verse_slot_and_the_code_pivots_keep_their_calls(store, bible):
+    found = pivots(words=("prueba", "verso"), names=("Moises",), numbers=("144.000",))
+    base = run(store, bible, found)
+    items = model(names=("Zipporah", "Aaron"), phrases=("fuego eterno", "cruz de madera"), topics=("alma",))
+    result = with_model(store, bible, found, items)
+    assert len(result.verses) <= thinking_gather.GATHER_TOTAL_VERSES
+    code_queries = [r["arguments"]["query"] for r in base.trace if r["tool"] == "search_text"]
+    all_queries = [r["arguments"]["query"] for r in result.trace if r["tool"] == "search_text"]
+    assert all_queries[: len(code_queries)] == code_queries  # the code pivots run first, unchanged
+
+
+def test_each_model_budget_stops_at_its_cap_and_the_code_pivots_keep_their_own(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_CROSS_CALLS", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
+    found = pivots(words=("prueba", "verso"), names=("Moises",), numbers=("144.000",))
+    base = run(store, bible, found)
+    items = model(
+        names=("Moises", "Zipporah", "Aaron", "Sefora", "Noe", "Lot"),
+        phrases=("fuego eterno", "cruz de madera"),
+        topics=("alma", "vida", "fe", "luz"),
+    )
+    result = with_model(store, bible, found, items)
+    assert calls(result, "search_text") == calls(base, "search_text") + thinking_gather.GATHER_MODEL_SEARCH_CALLS
+    assert calls(result, "lookup_name") == calls(base, "lookup_name") + thinking_gather.GATHER_MODEL_LOOKUP_CALLS
+    assert calls(result, "semantic_search") == calls(base, "semantic_search") + 3  # code: none (no question)
+    assert thinking_gather.GATHER_MODEL_SEMANTIC_CALLS == 3
+    assert any("budget" in note and "search_text" in note for note in result.notes)
+
+
+@pytest.mark.parametrize(
+    ("constant", "tool", "items"),
+    [
+        ("GATHER_MODEL_SEARCH_CALLS", "search_text", model(names=("Moises", "Aaron"), phrases=("cruz de madera",))),
+        ("GATHER_MODEL_LOOKUP_CALLS", "lookup_name", model(names=("Moises", "Zipporah", "Aaron"))),
+        ("GATHER_MODEL_SEMANTIC_CALLS", "semantic_search", model(topics=("alma", "vida", "fe"))),
+        ("GATHER_MODEL_PASSAGE_CALLS", "node_passages", model(topics=("alma", "vida"), names=("Zipporah", "Aaron"))),
+    ],
+)
+def test_a_model_call_cap_of_one_gives_one_model_call(store, bible, monkeypatch, constant, tool, items):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_CROSS_CALLS", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
+    unlimited = with_model(store, bible, pivots(), items)
+    assert calls(unlimited, tool) > 1, f"the fixture does not exercise {tool}"
+    monkeypatch.setattr(thinking_gather, constant, 1)
+    assert calls(with_model(store, bible, pivots(), items), tool) == 1
+
+
+def test_the_model_seeds_are_kept_at_their_own_cap(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    items = model(names=("Zipporah", "Aaron", "Moises"))
+    assert dict(with_model(store, bible, pivots(), items).counts)["seeds"] >= 3
+    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_SEEDS", 1)
+    result = with_model(store, bible, pivots(), items)
+    assert dict(result.counts)["seeds"] == 1
+    assert any("model seeds" in note for note in result.notes)
+
+
+def test_the_model_seeds_do_not_use_the_code_seed_cap(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_SEEDS", 6)  # 5 slots stay reserved: one code seed fits
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    code = with_model(store, bible, pivots(names=("Zipporah",)), None)
+    assert dict(code.counts)["seeds"] == 1
+    result = with_model(store, bible, pivots(names=("Zipporah",)), model(names=("Aaron",)))
+    assert dict(result.counts)["seeds"] == 2
+
+
+def test_the_call_budget_is_the_old_one_plus_the_model_calls(store, bible):
+    assert thinking_gather.GATHER_MODEL_CALLS == 6 + 4 + 3 + 6 == 19
+    assert thinking_gather.GATHER_MAX_CALLS == 269
+    assert gather_session(store, bible, None).max_calls == 269
+
+
+def test_two_runs_with_the_same_understanding_give_the_same_evidence(store, bible):
+    items = model(about=("person",), names=("Moises", "Zipporah"), phrases=("fuego eterno",), topics=("alma",))
+    first = with_model(store, bible, pivots(words=("prueba",)), items, question="alma inmortal")
+    second = with_model(store, bible, pivots(words=("prueba",)), items, question="alma inmortal")
+    assert first == second and first.verses
+
+
+def test_about_only_orders_the_model_pivots(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_SEARCH_CALLS", 1)
+    names_first = with_model(store, bible, pivots(), model(about=("person",), names=("Moises",), phrases=("cruz",)))
+    topic_first = with_model(store, bible, pivots(), model(about=("topic",), names=("Moises",), phrases=("cruz",)))
+
+    def asked(r):
+        return [x["arguments"]["query"] for x in r.trace if x["tool"] == "search_text"]
+
+    assert asked(names_first) == ["Moises"] and asked(topic_first) == ["cruz"]
+    plain = with_model(store, bible, pivots(), model(names=("Moises",), phrases=("cruz",)))
+    assert asked(plain) == ["Moises"]  # no about: names first
+
+
+def test_a_model_item_equal_to_a_code_pivot_is_not_searched_twice(store, bible):
+    result = with_model(store, bible, pivots(names=("Moises",)), model(names=("moises",), phrases=("MOISES",)))
+    queries = [r["arguments"]["query"] for r in result.trace if r["tool"] == "search_text"]
+    assert [q.lower() for q in queries].count("moises") == 1
+
+
+def test_a_precise_hit_of_a_model_phrase_feeds_round_two(store2, bible2, monkeypatch):
+    round_one_only(monkeypatch)
+    items = model(phrases=("lluvia de ceniza",))
+    base = with_model(store2, bible2, pivots(), items)
+    assert "GEN 11:1" in refs(base) and the_verse(base, "GEN 11:1").round_two  # the enclosing passage, read whole
+    assert the_verse(base, "GEN 11:5").routes[0].startswith("round 2 passage of Five verse topic")
+
+
+def test_a_zero_hit_model_phrase_is_not_a_zero_hit_window(store2, bible2, monkeypatch):
+    retriever = WindowRetriever({})
+    with_model(store2, bible2, pivots(), model(phrases=("alma eterna",)), retriever=retriever)
+    assert retriever.calls == []  # round 2 semantic search stays on the code windows
+    with_model(
+        store2, bible2, pivots(windows=("alma eterna",)), model(phrases=("alma eterna zzz",)), retriever=retriever
+    )
+    assert retriever.calls == ["alma eterna"]
+
+
+# --- review 1 of TASK-155
+
+
+def code_part(result: GatherResult, labels=("suggested by the model",)):
+    """The verses and facts the code pivots brought: what is left when the model routes are taken away."""
+    verses = {v.reference: [r for r in v.routes if not r.startswith(labels)] for v in result.verses}
+    return {ref: routes for ref, routes in verses.items() if routes}, {f.label for f in result.facts}
+
+
+def test_model_seeds_are_not_described_and_do_not_use_the_code_describe_budget(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    found = pivots(names=("Moises", "Zipporah"))
+    items = model(names=("Aaron",), topics=("alma", "vida"))
+    base = run(store, bible, found)
+    result = with_model(store, bible, found, items)
+    assert calls(result, "describe_node") == calls(base, "describe_node")
+    asked = [r["arguments"]["iri"] for r in result.trace if r["tool"] == "describe_node"]
+    assert asked == [r["arguments"]["iri"] for r in base.trace if r["tool"] == "describe_node"]
+    monkeypatch.setattr(thinking_gather, "GATHER_DESCRIBE_CALLS", 1)  # one slot: the code seed keeps it
+    one = with_model(store, bible, found, items)
+    assert calls(one, "describe_node") == 1
+    assert one.trace[[r["tool"] for r in one.trace].index("describe_node")]["arguments"]["iri"] == asked[0]
+
+
+def test_model_names_do_not_shrink_the_bridge_share_of_the_code_names(store, bible):
+    found = pivots(names=("Moises",))
+    base = run(store, bible, found)
+    result = with_model(store, bible, found, model(names=("Sefora", "Aaron")))
+    base_part, result_part = code_part(base), code_part(result)
+    assert all(result_part[0].get(ref) == routes for ref, routes in base_part[0].items())
+    assert base_part[1] <= result_part[1]
+
+
+def test_the_code_bridge_share_is_computed_from_the_code_names_alone(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 6)
+    seen = []
+    original = thinking_gather._Gather._bridge_persons
+
+    def spy(self, pivot, text, verses, left):
+        seen.append((pivot, left[0]))
+        return original(self, pivot, text, verses, left)
+
+    monkeypatch.setattr(thinking_gather._Gather, "_bridge_persons", spy)
+    with_model(store, bible, pivots(names=("Moises",)), model(names=("Sefora", "Aaron")))
+    assert dict(seen)["name:Moises"] == 6  # not 6 // 3
+
+
+def test_topics_come_first_when_about_says_topic_event_or_number(store, bible):
+    def tools(result):
+        return [r["tool"] for r in result.trace]
+
+    plain = with_model(store, bible, pivots(), model(about=("person",), names=("Moises",), topics=("alma",)))
+    assert tools(plain)[0] == "search_text"
+    for word in ("topic", "event", "number"):
+        first = with_model(store, bible, pivots(), model(about=(word,), names=("Moises",), topics=("alma",)))
+        assert tools(first)[0] == "semantic_search"
+    mixed = with_model(store, bible, pivots(), model(about=("topic", "person"), names=("Moises",), topics=("alma",)))
+    assert tools(mixed)[0] == "search_text"  # a person question keeps the names first
+    default = with_model(store, bible, pivots(), model(names=("Moises",), topics=("alma",)))
+    assert tools(default)[0] == "search_text"
+
+
+def test_every_model_route_starts_with_suggested_by_the_model(store, bible):
+    items = model(names=("Moises", "Zipporah"), phrases=("fuego eterno",), topics=("alma inmortal",))
+    result = with_model(store, bible, pivots(), items)
+    model_routes = [r for v in result.verses for r in v.routes if "model" in r]
+    assert model_routes and all(r.startswith("suggested by the model") for r in model_routes)
+    fact_routes = [r for f in result.facts for r in f.routes if "model" in r]
+    assert fact_routes and all(r.startswith("suggested by the model") for r in fact_routes)
+
+
+# --- review 2 of TASK-155
+
+
+def count_store_queries(store, monkeypatch) -> list[int]:
+    count: list[int] = []
+    for name in ("claims_to_range", "claims_to_node"):
+        original = getattr(store, name)
+        monkeypatch.setattr(store, name, lambda *a, _o=original, **k: count.append(1) or _o(*a, **k))
+    return count
+
+
+@pytest.mark.parametrize("cap", [3, 6, 9])
+@pytest.mark.parametrize("code", [(), ("Moises",)])
+def test_the_bridge_store_queries_never_exceed_their_cap_with_model_pivots(store, bible, monkeypatch, cap, code):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", cap)
+    count = count_store_queries(store, monkeypatch)
+    base = run(store, bible, pivots(names=code))
+    code_queries = len(count)
+    count.clear()
+    items = model(names=("Sefora",), phrases=("monte", "valle"))
+    result = with_model(store, bible, pivots(names=code), items)
+    assert len(count) <= cap
+    assert code_queries <= cap
+    if code:  # the code share is the old one: the model only gets what the code pivots left unspent
+        assert code_part(base)[0].items() <= code_part(result)[0].items()
+    else:
+        assert len(count) > 0
+
+
+def test_unspent_code_queries_go_to_the_model_pivots(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_ROUND2_PRECISE", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_REVERSE_VERSES", 0)
+    monkeypatch.setattr(thinking_gather, "GATHER_BRIDGE_QUERIES", 40)
+    count = count_store_queries(store, monkeypatch)
+    run(store, bible, pivots(names=("Moises",)))
+    code_only = len(count)
+    count.clear()
+    with_model(store, bible, pivots(names=("Moises",)), model(phrases=("monte",)))
+    assert code_only < len(count) <= 40
+
+
+def test_a_model_item_equal_to_a_code_pivot_after_fold_is_dropped(store, bible):
+    # an accented model item against an unaccented code pivot: only `fold` (not `lower`) sees them as equal
+    result = with_model(store, bible, pivots(names=("moises",)), model(names=("Moisés",), phrases=("MOISÉS",)))
+    queries = [r["arguments"]["query"] for r in result.trace if r["tool"] == "search_text"]
+    assert queries == ["moises"]
+    named = with_model(
+        store, bible, pivots(names=("Moises",)), model(phrases=("moisés",))
+    )  # a phrase equal to a code name
+    assert [r["arguments"]["query"] for r in named.trace if r["tool"] == "search_text"] == ["Moises"]

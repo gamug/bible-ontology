@@ -7,12 +7,19 @@ never opens a network connection. For each question it checks every `read` and `
 `evaluate_navigator` against the evidence (the range rule of the evaluator) and counts verses, fact chunks and the size
 of the evidence in characters, so a change of the gather is measured before any real run.
 
+With `--understanding <folder>` the gather also gets, for each question that has a `<number>.json` there (the format of
+the evaluator's saved items: `about`, `names`, `topics`, `phrases` and `status`), the items of that file, validated like
+a model reply (`thinking_understand.validate_items`); a bad file, or one saved after a fallback, gives the code pivots
+alone. The report then holds the coverage with and without the items and says "routes measured with the supplied
+items": a hand-written file measures the routes, not the model. Nothing is sent anywhere.
+
 Where things go. `replay.json` in `--out` holds, per question, only its number, the counts, the size and, per item, the
 table entry and whether it is in the evidence. The question text and the verse text are never written or printed.
 `--out` must be OUTSIDE the repository, as for the evaluator. The run is cheap and deterministic: a rerun overwrites.
 """
 
 import argparse
+import json
 import re
 import sys
 import time
@@ -35,8 +42,10 @@ from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore,
 from bible_ontology.retrieval_rows import DEFAULT_OUT
 from bible_ontology.retrieval_search import Retriever, SearchError
 from bible_ontology.retrieval_vectors import DEFAULT_MODEL_DIR, OnnxEncoder, VectorError
+from bible_ontology.thinking_understand import Understanding, validate_items
 
 ROOT = Path(__file__).resolve().parents[2]
+MAX_FILE_BYTES = 64 * 1024  # a saved understanding is far smaller: four lists of at most 6 short items
 TOKEN = "REPLAY"  # the fence token of the evidence text; only the size of the text is kept
 
 
@@ -57,6 +66,32 @@ def topics_in_facts(evidence, items) -> list[dict]:
         for word in item.values
         if "#" in word
     ]
+
+
+def read_understanding(folder: Path, number: int, books) -> tuple[Understanding | None, str]:
+    """The items of `<number>.json` and a label: `used`, `none` (no file), `fallback` or `rejected:<reason>`.
+
+    The file is a saved `Understanding`: the four lists and the `status`. The lists go through the item validation of a
+    model reply; a status that is not `ok` is the fallback of that run. No file text is kept in the label.
+    """
+    path = folder / f"{number}.json"
+    if not path.is_file():
+        return None, "none"
+    try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            return None, "rejected:size"  # never read whole
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+        return None, "rejected:json"
+    if not isinstance(data, dict):
+        return None, "rejected:json"
+    status = data.pop("status", "ok")
+    if not isinstance(status, str) or status.startswith("fallback"):
+        return None, "fallback"
+    checked = validate_items(data, books)
+    if checked.status != "ok":
+        return None, f"rejected:{checked.status.removeprefix('fallback:')}"
+    return checked, "used"
 
 
 def question_row(number: int, gathered, evidence, books, table) -> dict:
@@ -97,13 +132,18 @@ def format_table(rows: list[dict]) -> str:
             f"reach {met}/{len(row['items'])}  r1 {first}/{len(row['items'])}  {missing or '-'}"
         )
         lost = "; ".join(f"topic {t['id']} not in the facts" for t in row.get("topics", ()) if not t["in_facts"])
+        if row.get("understanding") == "used":
+            without = sum(item["in_evidence"] for item in row["items_without"])
+            line += f"  [items used; reach {without}/{len(row['items'])} without]"
+        elif row.get("understanding", "none") != "none":
+            line += f"  [{row['understanding']}]"
         lines.append(f"{line}  {lost}" if lost else line)
     return "\n".join(lines)
 
 
 def build_report(rows: list[dict]) -> dict:
     items = [item for row in rows for item in row["items"]]
-    return {
+    report = {
         "questions": rows,
         "totals": {
             "questions": len(rows),
@@ -113,6 +153,11 @@ def build_report(rows: list[dict]) -> dict:
             "largest_evidence_chars": max((row["evidence_chars"] for row in rows), default=0),
         },
     }
+    if any("understanding" in row for row in rows):
+        report["totals"]["items_in_evidence_without"] = sum(
+            item["in_evidence"] for row in rows for item in row.get("items_without", row["items"])
+        )
+    return report
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -130,6 +175,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--bible", default=str(DEFAULT_BIBLE), help="the local Bible CSV file (never committed)")
     parser.add_argument("--gpu", action="store_true", help="encode the questions on CUDA (default: CPU)")
     parser.add_argument("--model-dir", default=str(DEFAULT_MODEL_DIR), help="the folder of the model files")
+    parser.add_argument(
+        "--understanding",
+        help="a folder of <number>.json files of saved model items; adds them to the gather (no model call)",
+    )
     parser.add_argument("--no-progress", action="store_true", help="no progress bar")
     return parser
 
@@ -162,6 +211,10 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         numbers = _parse_only(args.only, len(questions))
     except ValueError as error:
         print(f"replay: {error}", file=sys.stderr)
+        return 2
+    supplied = Path(args.understanding) if args.understanding else None
+    if supplied is not None and not supplied.is_dir():
+        print(f"replay: the understanding folder {args.understanding} does not exist", file=sys.stderr)
         return 2
     load_model = retriever is None
     if retriever is None:
@@ -207,9 +260,20 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
                 question = questions[number - 1]
                 found = thinking_gather.question_pivots(question, books)
                 session = thinking_gather.gather_session(store, bible, retriever)
-                gathered = thinking_gather.gather(found, session, retriever, question=question)
+                items, label = read_understanding(supplied, number, books) if supplied else (None, "")
+                gathered = thinking_gather.gather(found, session, retriever, question=question, understanding=items)
                 evidence = thinking_answer.build_evidence(gathered, TOKEN)
-                rows.append(question_row(number, gathered, evidence, books, table))
+                row = question_row(number, gathered, evidence, books, table)
+                if supplied is not None:
+                    row["understanding"] = label
+                if items is not None:  # the same question on the code pivots alone, for the coverage without the items
+                    plain = thinking_gather.gather(
+                        found, thinking_gather.gather_session(store, bible, retriever), retriever, question=question
+                    )
+                    row["items_without"] = question_row(
+                        number, plain, thinking_answer.build_evidence(plain, TOKEN), books, table
+                    )["items"]
+                rows.append(row)
         except KeyboardInterrupt:
             print("replay: interrupted; nothing was written, run it again", file=sys.stderr)
             return 130
@@ -218,6 +282,13 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         write_atomic(out_dir / "replay.json", report)
         totals = report["totals"]
         print(format_table(rows), file=out)
+        if supplied is not None:
+            print(
+                f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence with the supplied "
+                f"items, {totals['items_in_evidence_without']} without them: routes measured with the supplied items "
+                "(no model was called)",
+                file=out,
+            )
         print(
             f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence "
             f"({totals['items_in_round_one']} after round 1); "

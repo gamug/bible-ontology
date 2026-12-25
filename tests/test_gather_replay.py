@@ -150,3 +150,123 @@ def test_a_topic_id_is_matched_as_a_whole_word_in_the_facts():
 
     result = replay.topics_in_facts(Evidence(), (ev.text("TYPES#3", "X#1"),))
     assert [(r["id"], r["in_facts"]) for r in result] == [("TYPES#3", False), ("X#1", True)]
+
+
+# --- TASK-155: --understanding <folder>, the items of a model read from <number>.json (design section 15.8, 15.9)
+
+ITEMS = {"about": ["passage"], "names": [], "topics": [], "phrases": ["verse one"], "status": "ok"}  # invented
+
+
+@pytest.fixture
+def items_dir(tmp_path):
+    folder = tmp_path / "understanding"
+    folder.mkdir()
+    (folder / "3.json").write_text(json.dumps(ITEMS), encoding="utf-8")
+    return folder
+
+
+def rows_of(world):
+    return {row["question_number"]: row for row in report(world)["questions"]}
+
+
+def test_without_the_option_the_report_has_no_understanding_part(world, queries):
+    code, out, err = replayed(world, queries)
+    assert code == 0, err
+    assert all("understanding" not in row for row in rows_of(world).values())
+    assert "supplied items" not in out and "items_in_evidence_without" not in report(world)["totals"]
+
+
+def test_the_supplied_items_reach_a_verse_the_question_does_not_and_both_coverages_are_reported(
+    world, queries, items_dir
+):
+    code, out, err = replayed(world, queries, "--understanding", str(items_dir))
+    assert code == 0, err
+    rows = rows_of(world)
+    assert rows[3]["understanding"] == "used"
+    assert [i["in_evidence"] for i in rows[3]["items"]] == [True]  # GEN 1:1, only through the model phrase
+    assert [i["in_evidence"] for i in rows[3]["items_without"]] == [False]
+    assert rows[1]["understanding"] == "none" and "items_without" not in rows[1]
+    totals = report(world)["totals"]
+    assert totals["items_in_evidence"] == totals["items_in_evidence_without"] + 1
+    assert "routes measured with the supplied items" in out
+    q3 = next(line for line in out.splitlines() if line.startswith("Q03"))
+    assert "reach 1/1" in q3 and "0/1 without" in q3
+
+
+def test_a_question_without_a_file_replays_the_code_pivots_alone(world, queries, items_dir):
+    replayed(world, queries)
+    plain = {n: (r["verses"], r["facts"], r["evidence_chars"]) for n, r in rows_of(world).items()}
+    replayed(world, queries, "--understanding", str(items_dir))
+    again = {n: (r["verses"], r["facts"], r["evidence_chars"]) for n, r in rows_of(world).items()}
+    assert again[1] == plain[1] and again[2] == plain[2] and again[3] != plain[3]
+    assert rows_of(world)[1]["understanding"] == "none"
+
+
+@pytest.mark.parametrize(
+    ("content", "label"),
+    [
+        ("not json", "rejected:json"),
+        (json.dumps({**ITEMS, "extra": []}), "rejected:keys"),
+        (json.dumps({**ITEMS, "names": "verse one"}), "rejected:types"),
+        (json.dumps({**ITEMS, "names": ["GEN 1:1", "Alfa 1:1"], "phrases": [], "about": ["bogus"]}), "rejected:empty"),
+        (json.dumps({**ITEMS, "status": "fallback:json"}), "fallback"),
+        (json.dumps([1, 2]), "rejected:json"),
+    ],
+)
+def test_a_bad_file_is_rejected_as_a_bad_reply_would_be(world, queries, items_dir, content, label):
+    (items_dir / "3.json").write_text(content, encoding="utf-8")
+    code, out, err = replayed(world, queries, "--understanding", str(items_dir))
+    assert code == 0, err
+    row = rows_of(world)[3]
+    assert row["understanding"] == label
+    assert [i["in_evidence"] for i in row["items"]] == [False]  # the code pivots alone
+    assert content not in out and content not in err
+
+
+def test_the_items_are_validated_like_a_reply_the_over_long_and_reference_like_ones_drop(world, queries, items_dir):
+    data = {**ITEMS, "phrases": ["x" * 61, "GEN 1:1", "verse one", "uno dos tres cuatro cinco"]}
+    (items_dir / "3.json").write_text(json.dumps(data), encoding="utf-8")
+    assert replayed(world, queries, "--understanding", str(items_dir))[0] == 0
+    assert rows_of(world)[3]["understanding"] == "used"
+    assert [i["in_evidence"] for i in rows_of(world)[3]["items"]] == [True]
+
+
+def test_a_missing_folder_exits_2_and_the_report_holds_no_item_text(world, queries, items_dir, tmp_path):
+    code, _, err = replayed(world, queries, "--understanding", str(tmp_path / "nope"))
+    assert code == 2 and "understanding" in err
+    code, out, err = replayed(world, queries, "--understanding", str(items_dir))
+    raw = (world / "replay" / "replay.json").read_text(encoding="utf-8")
+    assert code == 0 and "verse one" not in raw and "verse one" not in out
+
+
+def test_the_replay_with_items_sends_nothing_and_loads_no_key(world, queries, items_dir, monkeypatch):
+    from bible_ontology import disambiguate, thinking_answer
+
+    monkeypatch.setattr(disambiguate, "load_key", lambda *a, **k: pytest.fail("the key was loaded"))
+    monkeypatch.setattr(thinking_answer, "urllib_transport", lambda *a, **k: pytest.fail("a call was sent"))
+    assert replayed(world, queries, "--understanding", str(items_dir))[0] == 0
+
+
+def test_a_rerun_with_the_items_gives_the_same_report(world, queries, items_dir):
+    replayed(world, queries, "--understanding", str(items_dir))
+    first = json.loads((world / "replay" / "replay.json").read_text(encoding="utf-8"))
+    replayed(world, queries, "--understanding", str(items_dir))
+    second = json.loads((world / "replay" / "replay.json").read_text(encoding="utf-8"))
+    first.pop("elapsed_seconds"), second.pop("elapsed_seconds")
+    assert first == second
+
+
+def test_a_file_over_64_kb_is_rejected_without_being_read_whole(world, queries, items_dir, monkeypatch):
+    big = items_dir / "3.json"
+    big.write_text(json.dumps({**ITEMS, "phrases": ["verse one"], "pad": "x" * 70_000}), encoding="utf-8")
+    original = type(big).read_text
+    monkeypatch.setattr(
+        type(big),
+        "read_text",
+        lambda self, *a, **k: pytest.fail("read whole") if self == big else original(self, *a, **k),
+    )
+    code, _, err = replayed(world, queries, "--understanding", str(items_dir))
+    assert code == 0, err
+    row = rows_of(world)[3]
+    assert row["understanding"] == "rejected:size"
+    assert [i["in_evidence"] for i in row["items"]] == [False]
