@@ -463,3 +463,78 @@ Still open for the owner:
 ### 15.13 Not verified
 
 That the model returns the expected names, topics and phrases for rows 4, 7 and 8; that a model topic phrase reaches `TYPES#3` through the semantic search; that a model phrase of row 8 is a text hit of MAT 26:14-15 in the local Bible; the latency of the call; the real token counts (the 600 and 800 of section 15.6 are estimates); whether temperature 0 gives the same reply across calls; whether the pipeline's feature call thinks today. The answer-quality point the owner raised on row 2 (the answer should say that the person did not die) is a thinking matter, not a gather one, and this section does not address it.
+
+### 15.14 The third real run: why the model items did not help, and the model phase
+
+The third real run (the first with the understanding call, 2026-12-24) passed 7 of 13. The offline replay with its saved items reaches 11 of the 14 must-reach items, against 12 without the items. This section gives the diagnosis, verified offline, and the fix that TASK-158 builds. Every number of the fix is a proposal.
+
+#### 15.14.1 Method
+
+Throwaway scripts outside the repository replayed the gather on the owner's machine with the local graph index, the local Bible file, the local retriever and the run's saved understanding files. They made no DeepSeek call and no network call, and they did not read `.env`. They hooked the selection, the fact cap and the seeds of `thinking_gather` and printed only references, ids, scores, ranks and counts. The replay is deterministic and matches the real run: rows 1, 4 and 7 have 151, 180 and 173 verses and 80 facts in both. Rows are named by number. Verses are named only by the references of the must-reach table of section 9.
+
+#### 15.14.2 Diagnosis (verified)
+
+The hypothesis was that the model candidates compete with the code candidates for the same verse slots and lose. That is true only for row 1, and there it is the code verse that loses. Each row has its own cause:
+
+- **Row 1: the model routes push out a code verse (verified).** The model pivots join the equal share of section 3.3. The row then has 8 pivots instead of 2, so each pivot's share falls from 60 slots to 15. EXO 2:10 is a single-name hit with score 10. It ranks 33rd without the items and 145th with them. Model phrase hits (weight 30, from phrases with 20 hits each) and model seed passages take 53 of the 120 round-1 slots, and EXO 2:10 is never chosen. The model items also fill the fact cap, from 47 facts to 80. The effect is not limited to row 1. On rows 1, 4 and 7, between 63 and 73 verses of the evidence without items are missing from the evidence with items. Over the 13 rows the total is 802. The model hits also become anchors of the round-1 reverse topics and cross-references, so code routes change too. TASK-155 promised only that a fallback gives today's evidence, and that still holds. With an `ok` understanding, the code evidence is not kept.
+- **Row 7: GEN 5:24 was never reached by any model route (verified; the hypothesis is refuted for this row).** HEB 11:5 and 2KI 2:11 were in the evidence, both in the real run and in the replay. 2KI 2:11 came from a model phrase hit. HEB 11:5 came from a cross-reference of that hit. The row fails only on GEN 5:24, because its must-reach item needs all three verses. Three budget effects kept GEN 5:24 out. First, the `about` values put the phrases first, and the phrases spent all 6 model `search_text` calls, so no model name was searched in the text. Second, the model topics ran first and took all 6 model seeds, so the 4 name lookups made no seed. Third, even a looked-up person node brings no verse, because `node_passages` returns no passage for a person. The passages come from the topic and search-topic nodes that the same lookup returns. Without the items, GEN 5:24 is reached only inside a 30-verse code passage that is never chosen.
+- **Row 4: TYPES#3 is lost to the fact cap, with or without the items (verified; not a model-route problem).** The model topics' semantic search does not return TYPES#3 among its top 5. The topic is reached only in round 2, as a topic whose passage encloses the precise hit HEB 8:2. By then the fact cap of 80 is almost full: round 1 creates 69 facts, many of them reverse-topic facts whose seed was refused, so they carry links but no route. Round 2 asks for 37 new facts, and TYPES#3 is the 14th, after the 11 free slots are gone. HEB 8:2 and HEB 9:24 are in the evidence either way. There is also a check defect. The fact line writes the id as the IRI tail, `TYPES%233`, but the replay's topic check and the must-reach text item look for `TYPES#3`. So the replay would report "not in the facts" even when the fact is there, and an answer that copies the id from the fact line would not match.
+
+#### 15.14.3 The fix: a model phase after round 2, with its own slots
+
+The model items leave round 1. They run in a model phase after round 2, with their own candidates, verse slots and fact slots. The code gather (round 1 and round 2) then runs exactly as with no items, so its verses and facts are the same with and without the items. The fact line also writes the node id percent-decoded (`TYPES#3`, not `TYPES%233`; section 15.14.6, item 4). That changes the fact text of every id that holds `#`, with or without items. So a fallback gives today's evidence except for that decoded id text: the same verses, the same facts and the same routes.
+
+1. **Names through the graph.** Each model name goes to `lookup_name` (4 calls, as now). It keeps at most 2 new seeds, in this order: search topics first, then Nave's sub-topics (an id with `#`), then other nodes, then persons last, because a person has no passages. Names are not searched in the text. The code names keep the bridge through the text.
+2. **Phrases through the text.** The 6 model `search_text` calls go to the phrases only, in order. Phrases with hits are bridged to topics with the model phase's own allowance of store queries (the prototype used the 80 of `GATHER_BRIDGE_QUERIES`).
+3. **Topics through the retriever.** The 3 `semantic_search` calls run after the names, so they only take the model seeds that the names left. The model seed cap stays at 6 in all (`GATHER_MODEL_SEEDS`), shared by the names, the bridge of the phrases and the topics. Each name keeps at most 2, and the total never goes above 6. The seeds are taken in this order, which is the order the prototype used: the name lookups first, then the bridge of the phrase hits (after the phrase searches), then the topics, which only get what is left.
+4. **Passages and cross-references.** `node_passages` is called for the model seeds (6 calls). A new budget gives at most 4 `cross_references` calls on the model text hits. There are no reverse topics and no `describe_node` calls for model hits, as now.
+5. **Selection.** Candidates whose verses are already in the code evidence are skipped. The rest are ranked by the number of distinct model items that reach the verse, then by score, then by Bible order. The model phase fills its 20 verse slots in that order. There is no equal share, because agreement between items already ranks first. Every route starts with "suggested by the model".
+6. **Facts.** At most 6 facts of model seeds, in seed order, go after the code facts. A node that is already a code fact is not added again.
+7. **Session caps.** With an `ok` understanding, the verse cap of `gather_session` rises from 180 to 200 and the fact cap of `build_evidence` from 80 to 86. With a fallback or `--no-understanding`, they stay at 180 and 80. `GATHER_MAX_CALLS` rises from 269 to 273 for the 4 cross-reference calls, plus at most 20 more `read_verses` calls (293 in all, all local).
+8. **Character cap.** Over 60,000 characters, the model-phase verses are dropped first (fewest routes first, then the last in Bible order). Model facts go next. Only then does today's order apply (round 2, context, facts, verses). So the model phase can never push out a code verse or fact.
+
+#### 15.14.4 Offline measure of the prototype
+
+A throwaway prototype of section 15.14.3 was run on the 13 questions with the saved items. It ran the model phase in a second `Session` after the unchanged code gather. It counted must-reach items with the replay's own check and measured the evidence with `build_evidence`. The 14 items are the `read` and `any_read` items of section 9: one in each row, and two in row 6. The replay counts only verse items. TYPES#3 is a `text` item (the answer names it), so it is not one of the 14, and decoding the id changes none of the counts below. Row 7 is one item that needs all three verses (GEN 5:24, HEB 11:5 and 2KI 2:11). So it counts as missed whenever GEN 5:24 is missing, even when the other two are in the evidence, as section 15.14.2 says for the items of TASK-155. Items missed in each variant: without items, row 7 and row 8; with the items of TASK-155, rows 1, 7 and 8; with each model-phase variant, row 8 only.
+
+| Variant | Must-reach items | Rows lost against no items | Code verses displaced | Largest evidence |
+| --- | --- | --- | --- | --- |
+| no items (today's fallback) | 12 of 14 | none | 0 | 49,428 characters |
+| items as in TASK-155 (today) | 11 of 14 | row 1 | 802 | 53,656 characters |
+| model phase, 20 verse and 6 fact slots on top (recommended) | 13 of 14 | none | 0 | 55,599 characters (row 10), no drop |
+| model phase, 30 verse and 10 fact slots on top | 13 of 14 | none | 0 | 56,865 characters |
+| model phase, only the free slots under 180 verses and 80 facts | 13 of 14 | none | 0 | 50,370 characters |
+
+The variant with 30 slots was also measured with the equal-share selection of round 2 instead of the agreement ranking, with the same coverage. With the recommended variant, row 7 gains GEN 5:24 and keeps HEB 11:5 and 2KI 2:11. Row 1 keeps EXO 2:10. Row 8 is still a miss: it is the one item of the 14 that is not reached. Separately from the 14, TYPES#3 is still not in row 4's facts, in any variant. That is the fact cap of section 15.14.2, not the id check: the prototype found no fact with that IRI in the gather result. So row 4 may still fail after TASK-158, unless the owner settles open decision 3 of section 15.14.6. The prompt grows by up to about 6,200 characters over the no-item evidence, about 2,000 tokens at the 3 characters a token of section 14.4. The free-slots variant stays inside today's caps, but it has no room at all in rows 8, 11 and 13, where the code fills all 180 verses. Its 13 of 14 depends on row 7 happening to leave 11 free slots.
+
+#### 15.14.5 Tests and done-when of TASK-158
+
+TASK-158 is test-first, on invented data:
+
+- With an `ok` understanding, the code verses (their references and code routes) and the code facts are the same as with no understanding.
+- A fallback gives today's evidence except for the decoded id text of the facts (the same verses, facts and routes).
+- A verse reachable only from a model name (through a search topic that a lookup returns), a model phrase, or a model topic is in the evidence with its route.
+- A model name whose lookup returns a person and a search topic seeds the search topic first.
+- The 20 model slots and the 6 model facts stop at their caps.
+- The selection ranks a verse reached by two model items above a verse reached by one with a higher score.
+- Over the character cap, model verses go first, then model facts, before any code verse or fact.
+- Two runs give the same evidence.
+- The fact line writes the id percent-decoded, and the replay's topic check matches it.
+
+The offline replay with the saved files must reach at least 13 of the 14 must-reach items and must lose no item that the replay without items reaches.
+
+#### 15.14.6 Open decisions for the owner
+
+1. **Slots**: decided by the owner on 2026-12-24: 20 verses and 6 facts on top of the caps when the understanding is `ok` (the other options were 30 and 10, or only the free slots under today's caps).
+2. **Names not searched in the text** (only `lookup_name`), and person nodes seeded last. This is the Designer's reading of "all should be based in the knowledge graph". It is also what made row 7 work in the prototype.
+3. **Row 4's fact cap**: TYPES#3 needs at least 3 more fact slots in round 2 (worked out from the request order, not run). This is a code-route change outside the model phase. The options are to raise the fact cap, or to stop keeping reverse-topic facts that have no route. Either one changes today's evidence, so it is not part of TASK-158 unless the owner says so.
+4. **The id in the fact line**: decided by the owner on 2026-12-24: write the id decoded in the evidence (`TYPES#3`), and the replay check compares the decoded id. Decoding changes the evidence text of every id that holds `#`, so a test pins the new text.
+5. **The real run**: TASK-157 needs the owner's approval again after TASK-158.
+
+#### 15.14.7 Not verified
+
+- That a new real run gives the same items: temperature 0 does not promise it.
+- Answer quality, and the 7 of 13 pass count after the fix. Coverage is not a pass; row 7 also needs the answer.
+- The prototype's differences from the code TASK-158 will build: a second `Session` with its own call counters, an 80-query bridge allowance for the model phrases, and the model verses flagged as round 2 for the drop order. No drop happened, so that flag did not matter.
+- Whether the lookup ranking (search topic, Nave's sub-topic, other, person) holds for other questions.
+- Gather time and token counts.
