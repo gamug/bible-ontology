@@ -241,6 +241,16 @@ GATHER_BRIDGE_HITS = 20  # hit verses looked at per bridged pivot
 GATHER_BRIDGE_QUERIES = 80  # store queries of the bridge
 # local store queries of the plan-phase routes per question, outside GATHER_MAX_CALLS (design 5.1)
 ROUTE_STORE_QUERIES = 26
+GATHER_ROUTE_PART_QUERIES = 10  # route store queries of one literal part (an underlying theme makes none here)
+ROUTE_TRIBE_QUERIES = 2  # per part: one per person or group node
+ROUTE_PARENT_QUERIES = 1  # per part: one per person node
+ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` query per form
+ROUTE_FORMS = 3  # name forms read by the passages route
+ROUTE_MEMBERS = 10  # members of a tribe, parents of a person: rows and links kept
+ROUTE_FACTS = 2  # facts one route gives one part
+ROUTE_PASSAGE_WEIGHT = 15  # the weight of a verse the passages route found (a node passage seed has the same)
+_ROUTE_TRIBE_KINDS = frozenset({"person", "group"})
+_ROUTE_NODE_KINDS = frozenset({"person", "place", "group"})
 GATHER_BRIDGE_SHARE = 0.5  # share of the hit verses a person must occur in
 GATHER_BRIDGE_MIN_HITS = 2  # and at least this many
 GATHER_REVERSE_VERSES = 12  # verses whose topics are fetched, once per source
@@ -409,7 +419,7 @@ class _Gather:
         self.notes: list[str] = []
         self.used: dict[str, int] = {}
         self.queries = 0
-        self.routes = RouteAllowance()  # the route store queries of the question (the routes come in TASK-173 on)
+        self.routes = RouteAllowance()  # the route store queries of the question (TASK-173)
         self.hits: dict[str, list[int]] = {}  # pivot id -> first ordinals of its text hits, in order
         self.zero_windows: list[str] = []  # windows searched without a hit, longest first
         self.precise: list[tuple[str, int]] = []  # (pivot id, ordinal) of the hits of calls with 1 to 5 distinct verses
@@ -1117,6 +1127,9 @@ class _Gather:
         for text in part.item.names:
             result = self.model_call("lookup_name", text=text)
             rows = sorted((result or {}).get("nodes", []), key=lambda row: self._lookup_rank(row["iri"]))
+            for row in rows:
+                if _kind(row["iri"]) in _ROUTE_NODE_KINDS:
+                    _add_once(part.nodes, row["iri"])  # the routes read these nodes, held as seeds or not
             kept = 0
             for row in rows:
                 if kept >= GATHER_MODEL_NAME_SEEDS:
@@ -1249,6 +1262,149 @@ class _Gather:
             step()
         self.model_passages()
         self.model_cross()
+        self.model_routes()
+
+    # -- the subgraph routes (design section 5.1, TASK-173): code, direct store queries, no request, no new slot
+
+    def _route_query(self, route: str, cap: int, name: str, *arguments) -> list | None:
+        """One route store query inside the route's cap, the part's cap and the question's allowance; None if refused."""
+        part = self.cur
+        limit = GATHER_ROUTE_PART_QUERIES if part.item.layer == "literal" else 0
+        if part.route_queries.get(route, 0) >= cap:
+            return None
+        if sum(part.route_queries.values()) >= limit:
+            self.note(f"route queries of {part.item.id}: budget of {limit} reached")
+            return None
+
+        def query(*given) -> list:
+            try:
+                return getattr(self.store, name)(*given)
+            except Exception as error:  # noqa: BLE001 - sqlite3.Error and anything else the store raises
+                self.note(f"store: {name} failed: {type(error).__name__}")
+                return []
+
+        answer = self.routes.call(self.note, query, *arguments)
+        if answer is REFUSED:
+            return None
+        part.route_queries[route] = part.route_queries.get(route, 0) + 1
+        return answer
+
+    def _route_nodes(self, kinds: frozenset[str]) -> list[str]:
+        """The part's nodes of these kinds: its name lookups first, then its seeds, once each."""
+        part = self.cur
+        return [iri for iri in dict.fromkeys([*part.nodes, *part.seeds]) if _kind(iri) in kinds]
+
+    def _route_fact(self, iri: str, route: str, links: list[str], source: str | None) -> bool:
+        """Give the node a fact in the part's share, with the route text and the links; False when none is made.
+
+        A node the code gather already holds as a fact gets none (the code evidence stays as it is); at most
+        `ROUTE_FACTS` per route and part; the fact joins the part's own facts, so it takes no slot of another part.
+        """
+        part = self.cur
+        if iri in self.facts or not links or part.route_fact_count.get(route, 0) >= ROUTE_FACTS:
+            return False
+        fact = part.facts.get(iri)
+        if fact is None:
+            fact = part.facts[iri] = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+        _add_once(fact.routes, self._route(route))
+        for link in links:
+            _add_once(fact.links, link, ROUTE_MEMBERS)
+        self._source(fact, source)
+        _add_once(part.route_facts, iri)
+        part.route_fact_count[route] = part.route_fact_count.get(route, 0) + 1
+        return True
+
+    def _label(self, iri: str) -> str:
+        return self.store.label(iri) or _tail(iri)
+
+    def route_tribe(self) -> None:
+        """`memberOfTribe` read from a person (its tribe) or a group (at most 10 members); 1 query per node, 2 per part."""
+        for iri in self._route_nodes(_ROUTE_TRIBE_KINDS):
+            if _kind(iri) == "group":
+                rows = self._route_query(
+                    "tribe", ROUTE_TRIBE_QUERIES, "claims_to_node", iri, [BO_NS + "memberOfTribe"], ROUTE_MEMBERS
+                )
+                links = [f"member {self._label(c.subject)}" for c in rows or ()]
+            else:
+                rows = self._route_query(
+                    "tribe", ROUTE_TRIBE_QUERIES, "claims_from", iri, [BO_NS + "memberOfTribe"], ROUTE_MEMBERS
+                )
+                links = [f"memberOfTribe {self._label(c.object)}" for c in rows or () if c.object]
+            if rows is None:
+                return
+            self._route_fact(iri, "tribe", links, next((c.source for c in rows if c.source), None))
+
+    def route_parents(self) -> None:
+        """The parents of a person: the reverse of `parentOf`; 1 query per node, 1 per part."""
+        for iri in self._route_nodes(frozenset({"person"})):
+            rows = self._route_query(
+                "parents", ROUTE_PARENT_QUERIES, "claims_to_node", iri, [BO_NS + "parentOf"], ROUTE_MEMBERS
+            )
+            if rows is None:
+                return
+            links = [f"parent {self._label(c.subject)} (reverse of parentOf)" for c in rows]
+            self._route_fact(iri, "parents", links, next((c.source for c in rows if c.source), None))
+
+    def route_passages(self) -> None:
+        """The verses of a node through its name forms: `hasForm`, then `occursIn` of at most 3 forms (4 queries a part).
+
+        Verses are ranked by the number of forms that reach them, then Bible order; the best fill the part's share.
+        """
+        part = self.cur
+        kinds = frozenset({"place"}) if part.item.kind == "place" else _ROUTE_TRIBE_KINDS
+        for iri in self._route_nodes(kinds):
+            forms = self._route_query(
+                "passages", ROUTE_PASSAGE_QUERIES, "claims_from", iri, [BO_NS + "hasForm"], ROUTE_FORMS
+            )
+            if forms is None:
+                return
+            reached: dict[tuple[int, int], set[str]] = {}
+            for form in [c.object for c in forms[:ROUTE_FORMS] if c.object]:
+                rows = self._route_query(
+                    "passages", ROUTE_PASSAGE_QUERIES, "claims_from", form, [BO_NS + "occursIn"], 500
+                )
+                if rows is None:
+                    break
+                for row in rows:
+                    span = self.store.passage_range(row.object) if row.object else None
+                    if span:
+                        reached.setdefault(span, set()).add(form)
+            route = self._route("passages")
+            best = sorted(reached.items(), key=lambda item: (-len(item[1]), item[0]))[:GATHER_PLAN_VERSES]
+            for span, found in best:
+                cand = part.cands.setdefault(span, _Cand())
+                cand.routes[route] = max(cand.routes.get(route, 0), ROUTE_PASSAGE_WEIGHT)
+                cand.pivots |= {f"mroute:{form}" for form in found}
+            if best:
+                return  # the first node with a form that occurs fills the part's share; the other nodes are not read
+
+    def model_routes(self) -> None:
+        """Run the routes whose kinds fit the part; the fallback plan (no kind) and the themes run none."""
+        part = self.cur
+        kind = part.item.kind
+        if part.item.layer != "literal" or kind not in _ROUTE_NODE_KINDS:
+            return
+        routes = [
+            (self.route_tribe, "tribe", kind in _ROUTE_TRIBE_KINDS),
+            (self.route_parents, "parents", kind == "person"),
+            (self.route_passages, "passages", True),
+        ]
+        for run, name, fits in routes:
+            if not fits:
+                continue
+            before = (part.route_queries.get(name, 0), part.route_fact_count.get(name, 0))
+            run()
+            made, facts = part.route_queries.get(name, 0) - before[0], part.route_fact_count.get(name, 0) - before[1]
+            if made:
+                self.note(
+                    f"routes {part.item.id} {name}: {made} {'query' if made == 1 else 'queries'}, {facts} {'fact' if facts == 1 else 'facts'}"
+                )
+
+    @staticmethod
+    def _fact_order(run: "_PartRun") -> list[str]:
+        """The part's fact nodes: the route facts first (they answer "who" and "where"), then its topic facts."""
+        first = [iri for iri in run.route_facts if iri in run.facts]
+        return [*first, *(iri for iri in run.facts if iri not in first)]
 
     def _model_phase(self, taken: set[int]) -> tuple[tuple[Verse, ...], tuple[Fact, ...]]:
         self.session.max_verses += GATHER_PLAN_VERSES  # the 220 verses of an `ok` plan
@@ -1278,7 +1434,10 @@ class _Gather:
             routes |= self._route_lists(run.cands, mine, self._ordinals)
         verses = tuple(Verse(cite(o), o, texts[o], tuple(routes[o]), False, False, True) for o in sorted(texts))
         facts_kept = share_slots(
-            [list(r.facts) for r in literal], [list(r.facts) for r in themes], GATHER_PLAN_FACTS, GATHER_LITERAL_FACTS
+            [self._fact_order(r) for r in literal],
+            [self._fact_order(r) for r in themes],
+            GATHER_PLAN_FACTS,
+            GATHER_LITERAL_FACTS,
         )
         facts = tuple(
             Fact(iri, f.label, f.kind, f.parent, f.source, tuple(f.links), tuple(f.marks), tuple(f.routes), True)
@@ -1350,6 +1509,7 @@ class _PartItems(NamedTuple):
     phrases: tuple[str, ...] = ()
     topics: tuple[str, ...] = ()
     lone: bool = False  # the only part of the plan and literal: it takes the whole plan budget (design section 5)
+    kind: str = ""  # the kind of a literal part (`person`, `place`, ...); empty for a theme and the fallback plan
 
 
 class _PlanItems(NamedTuple):
@@ -1367,6 +1527,10 @@ class _PartRun:
     facts: dict[str, _Fact] = field(default_factory=dict)
     cands: dict[tuple[int, int], _Cand] = field(default_factory=dict)
     hits: dict[str, list[int]] = field(default_factory=dict)  # phrase pivot -> its text hits, in order
+    nodes: list[str] = field(default_factory=list)  # person, place and group nodes its name lookups found (routes)
+    route_queries: dict[str, int] = field(default_factory=dict)  # store queries of each route (design section 5.1)
+    route_facts: list[str] = field(default_factory=list)  # nodes with a route fact, in order: they rank first
+    route_fact_count: dict[str, int] = field(default_factory=dict)  # route facts of each route
 
 
 _CAP_NAMES = {
@@ -1481,6 +1645,7 @@ def _plan_items(found: Pivots, understanding, bible: Bible) -> _PlanItems:
             clean(part.names, found.names),
             clean(part.phrases, found.windows + found.quotes + found.words + found.names),
             clean(part.topics, ()),
+            kind=str(getattr(part, "kind", "") or "") if part.layer == "literal" else "",
         )
         for part in raw
     ]
