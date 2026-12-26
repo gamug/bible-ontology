@@ -712,6 +712,8 @@ class _Gather:
             pivots = self.cands[span].pivots
             for predicate, source_name in _TOPIC_PREDICATES.items():
                 for claim in self.safe("claims_to_range", *span, [BO_NS + predicate], GATHER_REVERSE_CLAIMS):
+                    if claim.subject in self.seeds or len(self.seeds) < GATHER_MAX_SEEDS:  # it will be seeded
+                        self._make_room(claim.subject)  # so the chunk below is built attached, not detached
                     self._topic_fact(claim, predicate, source_name, where)
                     self.seed(claim.subject, f"reverse topics of {where}", set(pivots))
 

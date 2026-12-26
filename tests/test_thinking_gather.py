@@ -1815,3 +1815,46 @@ def test_the_eviction_is_the_same_on_every_run(store, bible, monkeypatch):
         return list(worker.facts)
 
     assert once() == once() == ["x:r1", "x:r2"]
+
+
+@pytest.mark.parametrize("held", [79, 80, 81])
+def test_a_routed_reverse_topic_fact_keeps_its_links_parent_and_source_at_the_cap(store, bible, monkeypatch, held):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 80)
+    worker = _worker(store, bible)
+    for number in range(min(held, 80)):
+        worker.fact(f"x:u{number}").links.append("topicPassage GEN 1:1 (votes 1)")
+    claim = SimpleNamespace(subject="x:new", votes=7, score=None, source=None)
+    monkeypatch.setattr(worker, "anchors", lambda: [(1001001, 1001001)])
+    worker.cands[(1001001, 1001001)] = thinking_gather._Cand()
+    monkeypatch.setattr(
+        worker,
+        "safe",
+        lambda name, *a: (
+            [claim] if name == "claims_to_range" and a[2] == [thinking_gather.BO_NS + "topicPassage"]
+            else [SimpleNamespace(object="x:parent")] if name == "neighbours" else []
+        ),
+    )  # fmt: skip
+    monkeypatch.setattr(worker.store, "label", lambda iri: {"x:parent": "Parent label"}.get(iri))
+    worker.reverse()
+    made = worker.facts["x:new"]
+    assert made.routes and made.parent == "Parent label" and made.source == "Nave's topic"
+    assert any(link.startswith("topicPassage") and "votes 7" in link for link in made.links)
+    assert len(worker.facts) <= 80
+
+
+def test_a_node_that_will_not_be_seeded_evicts_nothing(store, bible, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 2)
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_SEEDS", 0)
+    worker = _worker(store, bible)
+    worker.fact("x:u1").links.append("a b")
+    worker.fact("x:u2").links.append("a b")
+    claim = SimpleNamespace(subject="x:new", votes=1, score=None, source=None)
+    monkeypatch.setattr(worker, "anchors", lambda: [(1001001, 1001001)])
+    worker.cands[(1001001, 1001001)] = thinking_gather._Cand()
+    monkeypatch.setattr(worker, "safe", lambda name, *a: [claim] if name == "claims_to_range" else [])
+    worker.reverse()
+    assert list(worker.facts) == ["x:u1", "x:u2"]
