@@ -10,10 +10,16 @@ from types import SimpleNamespace
 import pytest
 from test_thinking_answer import KEY, TOKEN, Scripted, fact, gathered, reply, verse
 
-from bible_ontology import evidence_section
+from bible_ontology import ask, evidence_section
 from bible_ontology.answer_labels import label
 from bible_ontology.bible_text import Bible
-from bible_ontology.evidence_section import RELATED_MAX, RELATED_QUERIES, build_section, related_topics
+from bible_ontology.evidence_section import (
+    RELATED_LOOKUPS,
+    RELATED_MAX,
+    RELATED_QUERIES,
+    build_section,
+    related_topics,
+)
 from bible_ontology.graph_store import Edge
 from bible_ontology.thinking_answer import answer_question, build_evidence
 from bible_ontology.thinking_plan import PlanPart
@@ -397,3 +403,59 @@ def test_no_seed_no_query():
 
 def test_the_evidence_is_still_built_the_same():
     assert build_evidence(result(), TOKEN).trace[0]["id"] == "F1"
+
+
+def test_unlabeled_candidates_cannot_cause_unbounded_reads():
+    many = {f"urn:test/id/topic/c{n}": None for n in range(200)}  # 200 children, none has a label
+    store = FakeStore(
+        edges={FAITH: [edge(FAITH, SEE, iri) for iri in many]},
+        incoming={FAITH: [(PARENT, iri) for iri in many]},
+        cross=[(f"urn:test/passage/{n}", 1) for n in range(200)],  # none has a range
+    )
+    found, _ = related(store, [fact("Faith", iri=FAITH, kind="topic", routes=("name",))])
+    assert found.items == ()
+    assert found.queries == store.structural <= RELATED_QUERIES
+    assert found.lookups == store.lookups <= RELATED_LOOKUPS
+    assert store.structural + store.lookups <= RELATED_QUERIES + RELATED_LOOKUPS
+
+
+def test_a_node_is_read_once_and_one_that_cannot_be_labeled_within_the_cap_is_skipped():
+    names = {f"urn:test/id/topic/c{n}": f"C{n}" for n in range(RELATED_LOOKUPS + 5)}
+    store = FakeStore(edges={FAITH: [edge(FAITH, SEE, iri) for iri in names]}, labels=names)
+    found, _ = related(store, [fact("Faith", iri=FAITH, kind="topic", routes=("name",))])
+    assert len(found.items) == RELATED_MAX and store.lookups <= RELATED_LOOKUPS
+    once = FakeStore(edges={FAITH: [edge(FAITH, SEE, GRACE), edge(FAITH, PARENT, GRACE)]}, labels={GRACE: "Grace"})
+    related(once, [fact("Faith", iri=FAITH, kind="topic", routes=("name",))])
+    assert once.lookups == 1
+
+
+def test_equal_votes_are_ordered_by_node_id_whatever_the_store_order():
+    ranges = {f"urn:test/passage/{c}": (1_010_000 + n, 1_010_000 + n) for n, c in enumerate("abc", 1)}
+    for order in (list(ranges), list(reversed(ranges))):
+        store = FakeStore(cross=[(iri, 5) for iri in order], ranges=ranges)
+        found, _ = related(store, [])
+        assert [t.label for t in found.items] == ["GEN 10:1", "GEN 10:2", "GEN 10:3"]
+
+
+def test_the_file_rows_hide_the_text_of_the_model_items_in_the_routes():
+    item = "SECRETITEM"
+    data = gathered(
+        [verse("GEN 4:8", SECRET, (f"suggested by the model: name lookup of {item}",), model=True)],
+        [fact("Cain", iri="x:/id/person/CAIN", routes=(f"bridge of the name {item}",))],
+        model_phase=True,
+    )
+    out = answer_question("Q", "Spanish", data, Scripted(reply("[V1] [F1]")), KEY, token=TOKEN)
+    console = json.dumps(out.section.row())
+    assert item in console  # the console row keeps them
+    raw = json.dumps(ask.file_section_row(out.section, lambda route: route.replace(item, "<item>")))
+    assert item not in raw and SECRET not in raw and "name lookup of <item>" in raw
+
+
+def test_a_store_without_the_later_routes_data_gives_no_error_and_no_related_topics():
+    facts = [
+        fact("Faith", iri=FAITH, kind="topic", routes=("name",)),
+        fact("Isaac", iri=ISAAC, kind="person", routes=("name",)),
+    ]
+    found, _ = related(FakeStore(), facts)  # no parent, sub-topic, family, tribe or cross-reference edge at all
+    assert found.items == () and found.queries <= RELATED_QUERIES
+    assert found.row()["topics"] == [] and found.lines("es") == []

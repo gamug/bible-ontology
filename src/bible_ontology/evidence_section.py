@@ -27,6 +27,7 @@ from bible_ontology.navigator_tools import span_ref
 RELATED_MAX = 8  # related topics in all (design section 9)
 RELATED_QUERIES = 6  # store queries for them, on top of the gather's
 RELATED_SHARES = (3, 2, 1)  # queries each read group may use before the next one: topics, persons, cross-references
+RELATED_LOOKUPS = 16  # label and passage reads of the candidates, a hard separate cap (each is read once)
 RELATED_CROSS = 3  # cross-reference targets at most
 RELATED_CROSS_LOOKED_AT = 6  # claims whose passage is looked up, at most
 SHOWN_ROUTES = 2  # routes of a chunk in its short form
@@ -172,7 +173,7 @@ class RelatedTopic:
 class RelatedTopics:
     items: tuple[RelatedTopic, ...]
     queries: int  # the capped store queries made (structure reads)
-    lookups: int  # label and passage reads of the nodes shown (one per candidate looked at, not capped)
+    lookups: int  # label and passage reads of the nodes shown (each once, at most RELATED_LOOKUPS)
 
     def row(self) -> dict:
         return {
@@ -208,6 +209,7 @@ class _Reads:
 
     def __init__(self, store) -> None:
         self.store, self.used, self.lookups, self.cap = store, 0, 0, 0
+        self.seen: dict[tuple, object] = {}
 
     def open(self, group: int) -> None:
         self.cap = min(RELATED_QUERIES, sum(RELATED_SHARES[:group]))
@@ -221,8 +223,14 @@ class _Reads:
         return getattr(self.store, name)(*args, **kwargs)
 
     def lookup(self, name: str, *args):
+        """A label or passage read, once per node and at most `RELATED_LOOKUPS` in all; past the cap: None (skipped)."""
+        if (name, *args) in self.seen:
+            return self.seen[(name, *args)]
+        if self.lookups >= RELATED_LOOKUPS:
+            return None
         self.lookups += 1
-        return getattr(self.store, name)(*args)
+        self.seen[(name, *args)] = found = getattr(self.store, name)(*args)
+        return found
 
 
 def related_topics(store, result, evidence, section: EvidenceSection | None, parts: Iterable = ()) -> RelatedTopics:
@@ -234,7 +242,7 @@ def related_topics(store, result, evidence, section: EvidenceSection | None, par
     reads = _Reads(store)
     items: list[RelatedTopic] = []
     kept = {c.node for c in evidence.chunks if c.node}
-    cited_nodes = {n for p in (section.parts if section else ()) for n in p.nodes if n}
+    # every node the answer cites is a chunk of the evidence, so `kept` already leaves out the cited nodes
     seen = set(kept)
 
     def full() -> bool:
@@ -242,7 +250,7 @@ def related_topics(store, result, evidence, section: EvidenceSection | None, par
 
     def add(group: int, iri: str, name: str | None = None, kind: str | None = None) -> None:
         node = fact_id(iri)
-        if full() or node in cited_nodes or node in seen:
+        if full() or node in seen:
             return
         name = name if name is not None else reads.lookup("label", iri)
         if not name:

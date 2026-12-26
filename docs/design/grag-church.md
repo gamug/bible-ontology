@@ -347,7 +347,7 @@ Code, no model. From the seeds of the gather and the plan phase, in this order, 
 3. the targets of the strongest cross-references of the cited verses that are not in the evidence (most votes first, at most 3);
 4. graph nodes that a theme's topics reached through `semantic_search` but whose passages were not kept.
 
-A node whose facts the answer already cites is left out. The labels are graph content (English, user-voted for OpenBible search topics, so marked as such); they are offered as directions for the next question, never as an answer. They need at most 6 more local store queries (proposal; the sub-topic, parent and tribe reads included), counted in the trace with the 10 alignment notes of section 8.
+A node whose facts the answer already cites is left out. The labels are graph content (English, user-voted for OpenBible search topics, so marked as such); they are offered as directions for the next question, never as an answer. They need at most 6 more local structure queries (the sub-topic, parent and tribe reads included), counted in the trace with the 10 alignment notes of section 8, plus at most 16 label and passage-range lookups (each node read once, a candidate past the cap is skipped, never guessed), reported separately as `lookups`. The bound is 22 reads.
 
 ## 10. Citation by evidence id (folded from WI-039)
 
