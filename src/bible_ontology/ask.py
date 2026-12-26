@@ -17,7 +17,7 @@ from bible_ontology import (  # no Strands on this path (adr-039)
     disambiguate,
     thinking_answer,
     thinking_gather,
-    thinking_understand,
+    thinking_plan,
 )
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
@@ -267,13 +267,13 @@ def _print_navigator(result, bible_books, out, trace: bool) -> None:
 
 
 def _show_understand_transport(transport, out):
-    """Print the exact understanding request (the fixed prompt and the question) before it is sent."""
+    """Print the exact plan request (the fixed prompt and the question) before it is sent."""
 
     def shown(request: dict, key: str) -> dict:
-        print("\nUnderstanding request sent to DeepSeek:", file=out)
+        print("\nPlan request sent to DeepSeek:", file=out)
         for message in request["messages"]:
             print(f"--- {message['role']}\n{message['content']}", file=out)
-        print("--- end of the understanding request", file=out)
+        print("--- end of the plan request", file=out)
         return transport(request, key)
 
     return shown
@@ -333,7 +333,7 @@ def understand_row(understanding, *, for_file: bool) -> dict:
     keys = ("about", "names", "topics", "phrases")
     row = {
         "tool": "understand",
-        "model": thinking_understand.UNDERSTAND_MODEL,
+        "model": thinking_plan.PLAN_MODEL,
         "status": understanding.status,
         "finish_reason": understanding.finish_reason,
         "cache_hit_tokens": understanding.cache_hit_tokens,
@@ -343,6 +343,8 @@ def understand_row(understanding, *, for_file: bool) -> dict:
         "counts": {key: len(getattr(understanding, key)) for key in keys},
         "about": list(understanding.about),
     }
+    if getattr(understanding, "parts", None):  # a plan: the id, layer and kind of each part, never its text or reason
+        row["parts"] = [{"id": p.id, "layer": p.layer, "kind": p.kind} for p in understanding.parts]
     if understanding.error_type:
         row["error_type"] = understanding.error_type
     if not for_file:
@@ -602,7 +604,7 @@ def main(
                 print(f"ask: {error}", file=sys.stderr)
                 return 1
         send = transport or thinking_answer.urllib_transport  # looked up now: the tests replace it
-        understand_with = transport or thinking_understand.urllib_understand_transport
+        understand_with = transport or thinking_plan.urllib_plan_transport
         use_understanding = thinking and not args.no_understanding
         if args.show_evidence:
             if thinking:
@@ -640,7 +642,7 @@ def main(
                     started = time.monotonic()
                     understanding = None
                     if use_understanding:
-                        understanding = thinking_understand.understand(question, understand_with, key, books)
+                        understanding = thinking_plan.plan(question, understand_with, key, books)
                     pivots = thinking_gather.question_pivots(question, books)
                     gathered = thinking_gather.gather(
                         pivots, thinking_gather.gather_session(store, bible, retriever), retriever,

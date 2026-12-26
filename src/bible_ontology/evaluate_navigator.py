@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from bible_ontology import ask, disambiguate, thinking_answer, thinking_gather, thinking_understand
+from bible_ontology import ask, disambiguate, thinking_answer, thinking_gather, thinking_plan
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import BibleTextError, load_bible
@@ -59,7 +59,7 @@ EVAL_WARNINGS = {
         "model turns (adr-038). The run files go to --out, outside the repository, and may quote verses."
     ),
 }
-UNDERSTAND_INPUT_TOKENS = 600  # the fixed prompt (about 350 tokens) and a question of up to 1,000 characters (15.6)
+UNDERSTAND_INPUT_TOKENS = 800  # the fixed plan prompt and a question of up to 1,000 characters (design 4.6)
 PROMPT_ALLOWANCE_TOKENS = 3_000  # the fixed system prompt and the question, on top of the evidence cap (a bound)
 OUTPUT_TOKENS = 2_000  # per navigator question, for the estimate only
 NAVIGATOR_PRICE_MODEL = "deepseek-flash"  # navigator_strands.NAVIGATOR_MODEL, not imported: it would load Strands
@@ -110,9 +110,9 @@ def estimate_cost(questions: int, agent: str = "thinking", understanding: bool =
         "models": models,
     }
     if understanding and agent == "thinking":
-        model = thinking_understand.UNDERSTAND_MODEL
+        model = thinking_plan.PLAN_MODEL
         extra_in = questions * UNDERSTAND_INPUT_TOKENS
-        extra_out = questions * thinking_understand.UNDERSTAND_MAX_TOKENS
+        extra_out = questions * thinking_plan.plan_max_tokens()
         for key, period in (("off_peak_usd", "off_peak"), ("peak_usd", "peak")):
             table = PRICE[model][period]
             added = (extra_in * table["input_miss"] + extra_out * table["output"]) / 1_000_000
@@ -442,10 +442,11 @@ def understanding_record(understanding) -> dict:
         return {"status": "off"}
     record = {
         "status": understanding.status,
-        "model": thinking_understand.UNDERSTAND_MODEL,
+        "model": thinking_plan.PLAN_MODEL,
         "finish_reason": understanding.finish_reason,
         "counts": {key: len(getattr(understanding, key)) for key in UNDERSTAND_COUNTS},
         "about": list(understanding.about),
+        "parts": [{"id": p.id, "layer": p.layer, "kind": p.kind} for p in getattr(understanding, "parts", ())],
         "cache_hit_tokens": understanding.cache_hit_tokens,
         "cache_miss_tokens": understanding.cache_miss_tokens,
         "completion_tokens": understanding.completion_tokens,
@@ -692,13 +693,13 @@ def _run(args, run, retriever, make_encoder, out) -> int:
             # only the type name is printed, and KeyboardInterrupt is not an Exception, so it still gives 130
             agent_errors = (Exception,)
 
-            send_understand = run.transport or thinking_understand.urllib_understand_transport
+            send_understand = run.transport or thinking_plan.urllib_plan_transport
 
             def ask_one(question: str, number: int) -> dict | None:
                 started = time.monotonic()
                 understanding = None
                 if run.understand:
-                    understanding = thinking_understand.understand(question, send_understand, run.key, books)
+                    understanding = thinking_plan.plan(question, send_understand, run.key, books)
                     save_understanding(run.out_dir, number, understanding)
                 pivots = thinking_gather.question_pivots(question, books)
                 gathered = thinking_gather.gather(

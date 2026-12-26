@@ -672,7 +672,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - **AC-FR027-11:**
 
   ```gherkin
-  SCENARIO: One small call to understand the question, before the gather (the WI-038 record; superseded by `AC-FR027-12` when WI-040 TASK-163 is merged)
+  SCENARIO: One small call to understand the question, before the gather (the WI-038 record; superseded by `AC-FR027-12`, the plan call of WI-040 TASK-163, which replaces this call)
     GIVEN an invented question and a scripted transport
     WHEN the agent asks with `--agent thinking`
     THEN the first request holds only the fixed prompt and the question, with thinking disabled, no `tools` and no verse text, and the second request is the one of `AC-FR027-08`

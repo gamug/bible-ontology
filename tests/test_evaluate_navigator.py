@@ -608,19 +608,19 @@ def test_a_navigator_failure_writes_no_file(keyed, queries, monkeypatch):
 
 from urllib.error import URLError
 
-from test_ask_thinking import ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, is_understanding, understanding_reply
+from test_ask_thinking import ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, is_understanding, plan_json, understanding_reply
 
-from bible_ontology import gather_replay, thinking_understand
+from bible_ontology import gather_replay, thinking_plan
 
 
 def test_the_estimate_with_understanding_adds_the_flash_call_to_both_models():
     plain = ev.estimate_cost(13, "thinking")
     both = ev.estimate_cost(13, "thinking", understanding=True)
     extra = both["understanding"]
-    assert extra["questions"] == 13 and extra["model"] == thinking_understand.UNDERSTAND_MODEL
-    assert extra["output_tokens"] == 13 * thinking_understand.UNDERSTAND_MAX_TOKENS
+    assert extra["questions"] == 13 and extra["model"] == thinking_plan.PLAN_MODEL
+    assert extra["output_tokens"] == 13 * thinking_plan.plan_max_tokens()
     assert extra["input_tokens"] == 13 * ev.UNDERSTAND_INPUT_TOKENS
-    price = ev.PRICE[thinking_understand.UNDERSTAND_MODEL]
+    price = ev.PRICE[thinking_plan.PLAN_MODEL]
     for name in plain["models"]:
         for peak, table in (("off_peak_usd", price["off_peak"]), ("peak_usd", price["peak"])):
             added = (extra["input_tokens"] * table["input_miss"] + extra["output_tokens"] * table["output"]) / 1e6
@@ -636,7 +636,7 @@ def test_the_dry_run_estimate_covers_both_calls_unless_it_is_off(queries, tmp_pa
     _, without, _ = evaluate([*argv, "--no-understanding"], model=Boom(), transport=Boom())
     assert ev.format_estimate(ev.estimate_cost(3, "thinking", understanding=True), "thinking") in with_it
     assert ev.format_estimate(ev.estimate_cost(3, "thinking"), "thinking") in without
-    assert "plus the understanding call (deepseek-flash, up to 600 input and 800 output tokens" in with_it
+    assert "plus the understanding call (deepseek-flash, up to 800 input and 8,000 output tokens" in with_it
     assert "plus the understanding call" not in without
 
 
@@ -667,12 +667,16 @@ def test_the_run_file_records_status_counts_and_about_but_no_item_text(keyed, qu
     record = data["understanding"]
     assert record["status"] == "ok" and record["finish_reason"] == "stop"
     assert record["counts"] == {"about": 1, "names": 1, "topics": 1, "phrases": 1} and record["about"] == ["person"]
+    assert record["parts"] == [
+        {"id": "L1", "layer": "literal", "kind": "person"},
+        {"id": "T1", "layer": "underlying", "kind": "moral"},
+    ]
     assert record["cache_hit_tokens"] == 2 and record["completion_tokens"] == 4
     assert data["pivots"]["counts"].keys() >= {"references", "names"}
     assert data["stop_reason"] == "answer"
     prompt = transport.requests[0]["messages"][0]["content"]
     raw = (keyed / "runs" / "q01.json").read_text(encoding="utf-8")
-    for secret in (ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, prompt[:60], KEY, VERSE.upper()):
+    for secret in (ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, prompt[:60], KEY, VERSE.upper(), "PLANTEXT", "PLANREASON"):
         assert secret.lower() not in raw.lower(), secret
     assert any(call["tool"] == "search_text" for call in data["tool_calls"])
     off = go(keyed, queries, Transport(reply(GOOD)), "--only", "1", "--force")
@@ -729,6 +733,6 @@ def test_an_empty_gather_still_records_the_understanding_and_sends_one_request(k
 
 
 def test_the_default_book_table_is_the_one_of_the_bible_file(keyed, queries):
-    content = json.dumps({"about": [], "names": ["Alfa 2:5", ITEM_NAME], "topics": [], "phrases": []})
+    content = plan_json(names=["Alfa 2:5", ITEM_NAME], topics=(), phrases=())
     go(keyed, queries, Transport(understanding_reply(content), reply(GOOD)), "--only", "1", understand=True)
     assert load(keyed)["understanding"]["counts"]["names"] == 1
