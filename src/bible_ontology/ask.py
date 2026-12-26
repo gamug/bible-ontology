@@ -22,7 +22,16 @@ from bible_ontology import (  # no Strands on this path (adr-039)
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import USFM, BibleTextError, load_bible
-from bible_ontology.grag_agent import ChatFn, GragError, answer, default_books, make_chats, parse_references
+from bible_ontology.grag_agent import (  # noqa: F401  (language_name is re-exported)
+    LANGUAGES,
+    ChatFn,
+    GragError,
+    answer,
+    default_books,
+    language_name,
+    make_chats,
+    parse_references,
+)
 from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore, GraphStoreError, build_index, fold
 from bible_ontology.navigator_tools import Session, span_ref
 from bible_ontology.retrieval_rows import DEFAULT_OUT
@@ -52,12 +61,6 @@ THINKING_WARNING_OFF = (
     "DeepSeek in one call per question, with no understanding call (--no-understanding, adr-039). "
     "Do not type anything private."
 )
-LANGUAGES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German", "it": "Italian"}
-
-
-def language_name(code: str) -> str:
-    """The full language name the navigator prompt needs; an unknown code stays as it is."""
-    return LANGUAGES.get(code.strip().lower(), code)
 
 
 def check_citations(answer_text: str, read: Iterable[str], books: dict[str, int] | None = None) -> list[str]:

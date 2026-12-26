@@ -26,7 +26,7 @@ WI-039 (the unread-citation rule, the fact cap of question 4 and the question 8 
   - The owner answers the decisions of `docs/design/grag-church.md` section 17 (1 to 20, answered on 2026-12-25); the design is updated with the answers and the audit; the acceptance criteria of WI-040 are added to `FR-027` in `.sdd/SPEC.md`, including the amendment or replacement of `AC-FR027-08` and `AC-FR027-11`; the format of the owner's theme file in `validation/` is agreed; the owner edits the `CLAUDE.md` sentence on what goes to DeepSeek.
   - Done when: decisions 1 to 20 are answered and recorded, the amendment of `adr-037` that decision 20 requires was written in `adr.md` (the owner accepted it on 2026-12-25 after this task), the acceptance criteria are in the SPEC and the SDD validation passes.
 
-- [ ] **TASK-162** (WI-040; `AC-FR027-16`) The language name of the pipeline prompt and the remaining citation parser cases (design sections 10.2 and 10.3). Depends on TASK-161.
+- [x] **TASK-162** (WI-040; `AC-FR027-16`) The language name of the pipeline prompt and the remaining citation parser cases (design sections 10.2 and 10.3). Depends on TASK-161.
   - Tests first: the pipeline prompt says "Answer in Spanish" for the code `es` (today "Answer in es"); `1.º Juan 5:16` reads as `1JN 5:16`; `tengo 3 Juan 5:16` reads as `JHN 5:16` because `3JN` has one chapter; `compré 2 Juan 3 libros` reads as no reference; the WI-038 case `vimos 1 Juan 5:16` stays `1JN 5:16`; invented book names only.
   - Done when: the tests pass and no other reading changes on the existing parser tests.
 
