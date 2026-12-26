@@ -8,8 +8,8 @@ is what the trace file and the run file hold. `related_topics` offers at most 8 
 question, read with at most 6 more local store queries that it counts.
 
 TODO(TASK-176): the TVTMS note "numbered X in other Bibles" of a cited verse run (label `numbering`) is not built yet.
-TODO(TASK-173, TASK-174): the family, tribe and sub-topic reads here use the store tools that exist today; the routes
-of those tasks may replace them.
+The sub-topics of a topic seed that the gather's sub-topic route (TASK-174) already read come with the gather result
+(`result.subtopics`) and cost no query here; the other reads (parent, `seeAlso`, family, tribe) are made here.
 
 This module imports nothing of `thinking_answer`: the evidence is read through its `chunks`, `trace` and
 `verse_ordinals` fields, so `thinking_answer` can build the section after an answer.
@@ -270,14 +270,15 @@ def related_topics(store, result, evidence, section: EvidenceSection | None, par
         items.append(RelatedTopic(group, kind, _cut(name), node, kind == "searchtopic"))
 
     seeds = [f for f in result.facts if fact_id(f.iri) in kept]
+    known = dict(getattr(result, "subtopics", ()) or ())  # topic node -> sub-topics the gather read
     # 1. topic seeds: the parent, the sub-topics (the reverse of parentTopic) and the seeAlso neighbours
     reads.open(1)
     for seed in (f for f in seeds if f.kind in ("topic", "searchtopic")):
         if full() or not reads.room:
             break
         edges = reads.query("neighbours", seed.iri, [PARENT, SEE_ALSO])
-        children = []
-        if not full() and reads.room:
+        children = list(known.get(seed.iri, ()))  # read by the gather's sub-topic route: no query here
+        if seed.iri not in known and not full() and reads.room:  # a parent read with no child is not read again
             children = [c.subject for c in reads.query("claims_to_node", seed.iri, [PARENT], 50)]
         for iri in (
             *(e.object for e in edges if e.predicate == PARENT), *children,

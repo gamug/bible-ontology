@@ -498,3 +498,30 @@ def test_the_theme_head_shows_the_plan_text_in_the_console_but_the_file_row_does
     assert section.parts[1].title == "la envidia" and section.parts[0].title == ""
     assert "Tema de fondo T1: la envidia" in "\n".join(section.lines("es"))
     assert "la envidia" not in json.dumps(section.row())
+
+
+def test_the_subtopics_the_gather_already_read_cost_no_query_here():
+    import dataclasses
+
+    store = FakeStore(edges={FAITH: [edge(FAITH, PARENT, GRACE)]}, labels={GRACE: "Grace", LAW: "Law", HOPE: "Hope"})
+    data = dataclasses.replace(
+        gathered([verse("GEN 4:8", SECRET)], [fact("Faith", iri=FAITH, kind="topic", routes=("name",))]),
+        subtopics=((FAITH, (LAW, HOPE)),),
+    )
+    found, _ = related(store, [], data=data)
+    assert [t.label for t in found.items] == ["Grace", "Law", "Hope"]
+    assert found.queries == store.structural == 2  # the parent read and the cited verse run; no sub-topic read
+
+
+def test_a_parent_the_gather_read_with_no_children_is_not_read_again_and_an_unknown_parent_is():
+    store = FakeStore(incoming={FAITH: [(PARENT, LAW)]}, labels={LAW: "Law"})
+    fact_faith = fact("Faith", iri=FAITH, kind="topic", routes=("name",))
+    base = gathered([verse("GEN 4:8", SECRET)], [fact_faith])
+    read_empty = dataclasses.replace(base, subtopics=((FAITH, ()),))
+    found, _ = related(store, [], data=read_empty)
+    assert (
+        found.items == () and found.queries == store.structural == 2
+    )  # neighbours and the verse run, no sub-topic read
+    store = FakeStore(incoming={FAITH: [(PARENT, LAW)]}, labels={LAW: "Law"})
+    found, _ = related(store, [], data=dataclasses.replace(base, subtopics=((GRACE, ()),)))
+    assert [t.label for t in found.items] == ["Law"] and found.queries == store.structural == 3

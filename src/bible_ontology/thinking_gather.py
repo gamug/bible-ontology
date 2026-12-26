@@ -244,6 +244,9 @@ ROUTE_STORE_QUERIES = 26
 # route store queries of one literal part (an underlying theme makes none here). A documented ceiling of design 5.1:
 # the route caps below add up to 2 + 1 + 4 = 7, so today it never binds; it guards a later route or a raised cap.
 GATHER_ROUTE_PART_QUERIES = 10
+GATHER_ROUTE_THEME_QUERIES = 2  # an underlying theme: its sub-topic reads only
+ROUTE_SUBTOPIC_QUERIES = 2  # per part: one `parentTopic` reverse read per topic seed (TASK-174)
+ROUTE_SUBTOPIC_KIDS = 10  # sub-topics read per topic seed
 ROUTE_TRIBE_QUERIES = 2  # per part: one per person or group node
 ROUTE_PARENT_QUERIES = 1  # per part: one per person node
 ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` query per form
@@ -253,6 +256,75 @@ ROUTE_FACTS = 2  # facts one route gives one part
 ROUTE_PASSAGE_WEIGHT = 15  # the weight of a verse the passages route found (a node passage seed has the same)
 _ROUTE_TRIBE_KINDS = frozenset({"person", "group"})
 _ROUTE_NODE_KINDS = frozenset({"person", "place", "group"})
+_SUBTOPIC_KINDS = frozenset({"topic", "event"})  # the literal kinds that read sub-topics (every theme does)
+_TOPIC_NODE_KINDS = frozenset({"topic", "searchtopic"})
+_PARENT_TOPIC = BO_NS + "parentTopic"
+# The `TBox` hint table (design section 5.1): the local name of the ontology term a `semantic_search` hit names -> the
+# routes it turns on for the part. `location` and `alignment` are the routes of TASK-175 and TASK-176: they do not
+# exist yet, so those two entries turn nothing on until those routes are built.
+TBOX_ROUTES = {
+    "memberOfTribe": ("tribe",),
+    "parentOf": ("parents",),
+    "Person": ("passages",),
+    "Place": ("passages",),
+    "Group": ("tribe", "passages"),
+    "hasLocation": ("location",),
+    "alignsTo": ("alignment",),
+}
+# Token sharing of the sub-topic rule: lowercase, split on non-letters, tokens of fewer than 3 characters and these
+# Spanish and English stop words ignored; a sub-topic whose label shares one token with an item of the part is a seed.
+_STOP_WORDS = frozenset(
+    [
+        "the",
+        "and",
+        "for",
+        "with",
+        "from",
+        "that",
+        "this",
+        "into",
+        "over",
+        "under",
+        "about",
+        "not",
+        "are",
+        "was",
+        "were",
+        "his",
+        "her",
+        "their",
+        "its",
+        "our",
+        "your",
+        "you",
+        "who",
+        "whom",
+        "los",
+        "las",
+        "del",
+        "una",
+        "uno",
+        "unos",
+        "unas",
+        "con",
+        "por",
+        "para",
+        "que",
+        "como",
+        "sus",
+        "sobre",
+        "entre",
+        "hacia",
+        "desde",
+        "muy",
+        "mas",
+        "pero",
+        "sin",
+        "son",
+        "fue",
+        "ser",
+    ]
+)
 GATHER_BRIDGE_SHARE = 0.5  # share of the hit verses a person must occur in
 GATHER_BRIDGE_MIN_HITS = 2  # and at least this many
 GATHER_REVERSE_VERSES = 12  # verses whose topics are fetched, once per source
@@ -334,6 +406,7 @@ class GatherResult:
         tuple[str, int], ...
     ] = ()  # round 2 only: calls per tool, `new_seeds`, `precise_hits`, `verses_added`
     model_phase: bool = False  # the understanding was `ok`: the evidence may hold 200 verses and 86 facts
+    subtopics: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (topic node, its sub-topics) read by the sub-topic route
 
 
 @dataclass
@@ -372,6 +445,16 @@ def _tail(iri: str | None) -> str:
 def _kind(iri: str) -> str:
     rest = iri.split("/id/", 1)[1] if "/id/" in iri else ""
     return rest.split("/", 1)[0] if "/" in rest else "other"
+
+
+def _tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[^\W\d_]+", text.lower()) if len(t) >= 3 and t not in _STOP_WORDS}
+
+
+def shares_token(label: str, items) -> bool:
+    """True when the label shares a token (see `_STOP_WORDS`) with at least one of the items."""
+    mine = _tokens(label)
+    return any(mine & _tokens(item) for item in items)
 
 
 def _add_once(items: list[str], value: str, limit: int | None = None) -> None:
@@ -422,6 +505,7 @@ class _Gather:
         self.used: dict[str, int] = {}
         self.queries = 0
         self.routes = RouteAllowance()  # the route store queries of the question (TASK-173)
+        self.subtopics: dict[str, tuple[str, ...]] = {}  # topic node -> its sub-topics, for the related topics
         self.hits: dict[str, list[int]] = {}  # pivot id -> first ordinals of its text hits, in order
         self.zero_windows: list[str] = []  # windows searched without a hit, longest first
         self.precise: list[tuple[str, int]] = []  # (pivot id, ordinal) of the hits of calls with 1 to 5 distinct verses
@@ -1191,13 +1275,50 @@ class _Gather:
                 if part.used.get("semantic_search", 0) < _part_cap(part.item, "semantic_search"):
                     self.note("model semantic_search: call failed")
                 break
-            for rows in result.values():
+            self._tbox(result.get("TBox", ()))
+            for name, rows in result.items():
+                if name == "TBox":
+                    continue  # an ontology term only chooses routes: never a seed, never evidence
                 for row in rows[:GATHER_SEMANTIC_SEEDS]:
                     route = self._route(f"semantic search of topic {topic}")
                     if self.store.label(row["iri"]) is not None and not self._model_seed(
                         row["iri"], route, f"mtopic:{topic}"
                     ):
                         return
+
+    def _tbox(self, rows) -> None:
+        """Turn on the routes of the `TBox` terms the part's own semantic search hit (a fixed table, 0 extra queries)."""
+        for row in rows:
+            term = str(row.get("iri", "")).rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+            self.cur.hints.update(TBOX_ROUTES.get(term, ()))
+
+    def model_subtopics(self) -> None:
+        """The sub-topics of the part's topic seeds (the reverse of `parentTopic`), at most 2 queries a part.
+
+        A sub-topic whose label shares a token with the part's items becomes a seed inside the part's seed cap, so it
+        fills only this part's shares (a theme's never takes a literal slot); the others, and those the cap refuses,
+        are kept for the related topics of the answer.
+        """
+        part = self.cur
+        if part.item.layer == "literal" and part.item.kind not in _SUBTOPIC_KINDS:
+            return
+        items = [*part.item.names, *part.item.phrases, *part.item.topics]
+        for parent in [iri for iri in part.seeds if _kind(iri) in _TOPIC_NODE_KINDS]:
+            rows = self._route_query(
+                "subtopics", ROUTE_SUBTOPIC_QUERIES, "claims_to_node", parent, [_PARENT_TOPIC], ROUTE_SUBTOPIC_KIDS
+            )
+            if rows is None:
+                break
+            children = tuple(dict.fromkeys(c.subject for c in rows))
+            # every parent read is recorded, even with no child, so the related topics never read it again; no cap is
+            # needed: the reads are at most 2 per part and 26 in all (the route allowance)
+            self.subtopics.setdefault(parent, children)
+            route = self._route(f"sub-topic of {self._label(parent)}")
+            for child in children:
+                if shares_token(self._label(child), items):
+                    for pivot in sorted(part.seeds[parent].pivots) or [f"msub:{parent}"]:
+                        if not self._model_seed(child, route, pivot):
+                            break
 
     def model_passages(self) -> None:
         part = self.cur
@@ -1262,6 +1383,7 @@ class _Gather:
         )  # a theme reaches the graph through topics first, a literal part through names first
         for step in steps:
             step()
+        self.model_subtopics()
         self.model_passages()
         self.model_cross()
         self.model_routes()
@@ -1271,7 +1393,7 @@ class _Gather:
     def _route_query(self, route: str, cap: int, name: str, *arguments) -> list | None:
         """One route store query inside the route's cap, the part's cap and the question's allowance; None if refused."""
         part = self.cur
-        limit = GATHER_ROUTE_PART_QUERIES if part.item.layer == "literal" else 0
+        limit = GATHER_ROUTE_PART_QUERIES if part.item.layer == "literal" else GATHER_ROUTE_THEME_QUERIES
         if part.route_queries.get(route, 0) >= cap:
             return None
         if sum(part.route_queries.values()) >= limit:
@@ -1381,18 +1503,21 @@ class _Gather:
                 return  # the first node with a form that occurs fills the part's share; the other nodes are not read
 
     def model_routes(self) -> None:
-        """Run the routes whose kinds fit the part; the fallback plan (no kind) and the themes run none."""
+        """Run the routes whose kinds fit the part, or that a `TBox` hint turned on; the fallback plan (no kind) runs none."""
         part = self.cur
         kind = part.item.kind
-        if part.item.layer != "literal" or kind not in _ROUTE_NODE_KINDS:
+        if part.item.layer != "literal" or not kind:
             return
         routes = [
             (self.route_tribe, "tribe", kind in _ROUTE_TRIBE_KINDS),
             (self.route_parents, "parents", kind == "person"),
-            (self.route_passages, "passages", True),
+            (self.route_passages, "passages", kind in _ROUTE_NODE_KINDS),
         ]
+        hinted = [name for _, name, fits in routes if name in part.hints and not fits]
+        if hinted:
+            self.note(f"tbox {part.item.id}: {', '.join(hinted)}")
         for run, name, fits in routes:
-            if not fits:
+            if not (fits or name in part.hints):
                 continue
             before = (part.route_queries.get(name, 0), part.route_fact_count.get(name, 0))
             run()
@@ -1498,7 +1623,14 @@ class _Gather:
             ("verses_added", sum(v.round_two for v in verses)),
         )
         return GatherResult(
-            verses, facts, tuple(self.notes), tuple(self.session.trace), counts, round_two, self.plan.active
+            verses,
+            facts,
+            tuple(self.notes),
+            tuple(self.session.trace),
+            counts,
+            round_two,
+            self.plan.active,
+            tuple(self.subtopics.items()),
         )
 
 
@@ -1533,6 +1665,7 @@ class _PartRun:
     route_queries: dict[str, int] = field(default_factory=dict)  # store queries of each route (design section 5.1)
     route_facts: list[str] = field(default_factory=list)  # nodes with a route fact, in order: they rank first
     route_fact_count: dict[str, int] = field(default_factory=dict)  # route facts of each route
+    hints: set[str] = field(default_factory=set)  # routes a `TBox` hit of the part's semantic searches turned on
 
 
 _CAP_NAMES = {
