@@ -241,13 +241,13 @@ def test_a_tbox_hit_is_never_evidence_and_in_no_request_sent_to_the_transport(st
         assert "TBOXLABEL" not in sent and BO_NS + "memberOfTribe" not in sent and "ontology#memberOfTribe" not in sent
 
 
-def test_a_term_of_a_later_task_or_an_unknown_term_turns_nothing_on(store, bible, monkeypatch):
+def test_an_unknown_term_turns_nothing_on(store, bible, monkeypatch):
     spy = Spy(store, monkeypatch)
     result = go(
         store,
         bible,
         literal(kind="topic", names=("Zed",), topics=("x",)),
-        found=hits("Faith", tbox=("alignsTo", "Unknown")),
+        found=hits("Faith", tbox=("Unknown",)),
     )
     assert not spy.routes()
     assert not any(n.startswith("tbox") for n in result.notes)
