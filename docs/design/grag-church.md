@@ -442,7 +442,7 @@ The existing pass rule of the 13 questions (the must-reach items, the stop reaso
 
 ### 15.3 The precision check (offline first)
 
-Precision answers the risk of section 4.7: the share of the model's underlying themes that match some owner theme (section 15.2), and, for information, the share of theme-tagged verses that are items of any owner theme. Before any real run it is measured offline with plan files written by hand (to measure the routes) and, after an approved run, with the evaluator's saved plan files (to measure the model). Decided on 2026-12-25 (decision 9): precision under 0.5 lowers the theme cap to 2 and tightens the prompt, as a review rule; the measure is reported, not a gate of the pass rule.
+Precision answers the risk of section 4.7: the share of the model's underlying themes that match some owner theme (section 15.2), and, for information, the share of theme-tagged verses that are items of any owner theme. A range item (for example one passage of three verses) counts as reached only when every verse of it is in the evidence, and a single verse inside a range is not an item for recall or for the matching, but it is counted by the informational verse share. Before any real run it is measured offline with plan files written by hand (to measure the routes) and, after an approved run, with the evaluator's saved plan files (to measure the model). Decided on 2026-12-25 (decision 9): precision under 0.5 lowers the theme cap to 2 and tightens the prompt, as a review rule; the measure is reported, not a gate of the pass rule.
 
 ### 15.4 Real runs
 
