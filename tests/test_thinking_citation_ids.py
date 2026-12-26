@@ -96,3 +96,38 @@ def test_the_prompt_asks_for_ids_not_references():
     prompt = build_system_prompt()
     assert "[V3]" in prompt and "[F7]" in prompt and "evidence id" in prompt
     assert "Cite only references of verses" not in prompt
+
+
+def test_an_unindented_line_after_a_direct_point_does_not_launder_it():
+    out = run(f"Dato ({DIRECT}) EXO 2:10.\nOtro punto con [V1].")
+    assert out.unread_citations == ("EXO 2:10",)
+
+
+def test_a_blank_line_ends_the_point():
+    out = run(f"- Dato ({DIRECT})\n\n  EXO 2:10 [V1]")
+    assert out.unread_citations == ()
+
+
+def test_lower_case_ids_map_like_upper_case():
+    out = run("Caín [v1] y [f1] y [v1-v2].")
+    assert out.unread_citations == () and "v1" not in out.content and "GEN 4:25" in out.content
+    assert run("Solo [v9] y [V1].").unread_citations == ("V9",)
+
+
+def test_an_id_inside_a_code_span_is_left_as_written():
+    out = run("Caín [V1] y el texto `[V1]` literal.")
+    assert out.content.endswith("`[V1]` literal.") and "GEN 4:8-9" in out.content
+    assert run("Solo `[V1]`.").stop_reason == "uncited"
+
+
+def test_a_huge_range_is_limited_and_fast():
+    import time
+
+    start = time.perf_counter()
+    out = run("Punto [V1-V999999999].")
+    assert time.perf_counter() - start < 1
+    assert out.unread_citations == ("V999999999",)
+
+
+def test_read_plain_references_in_a_direct_point_without_ids_are_uncited():
+    assert run(f"- Dato ({DIRECT}) GEN 4:8").stop_reason == "uncited"

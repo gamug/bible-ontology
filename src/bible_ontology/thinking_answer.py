@@ -355,7 +355,8 @@ def think(messages: list[dict[str, str]], transport: Transport, key: str) -> Thi
 # ---- citation by evidence id (design section 10.1) -----------------------------------------------------------------
 
 _ID_GROUP = re.compile(r"\[([^\[\]]*)\]")
-_ID_ITEM = re.compile(r"^([VF])(\d+)(?:\s*[-\u2013\u2014]\s*(?:\1)?(\d+))?$")
+_ID_ITEM = re.compile(r"^([VvFf])(\d+)(?:\s*[-\u2013\u2014]\s*(?:\1)?(\d+))?$", re.IGNORECASE)
+_CODE_SPAN = re.compile(r"(`[^`]*`)")
 _BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s")
 
 
@@ -376,17 +377,18 @@ def _group_ids(group: str) -> list[tuple[str, int, int]] | None:
         if not found:
             return None
         first = int(found.group(2))
-        items.append((found.group(1), first, int(found.group(3) or first)))
+        items.append((found.group(1).upper(), first, int(found.group(3) or first)))
     return items or None
 
 
 def _points(text: str) -> list[str]:
-    """The points of an answer: a bullet or a numbered line starts one; a blank line ends it; other lines continue."""
+    """The points of an answer: a bullet, a numbered line or an unindented line starts one; a blank line ends it; an
+    indented non-bullet line continues the previous point."""
     points: list[list[str]] = []
     for line in text.splitlines():
         if not line.strip():
             points.append([])
-        elif _BULLET.match(line) or not points:
+        elif _BULLET.match(line) or not points or not points[-1] or not line[0].isspace():
             points.append([line])
         else:
             points[-1].append(line)
@@ -418,7 +420,12 @@ def check_evidence_citations(text: str, evidence: Evidence, checker: Checker | N
             return found.group(0)
         shown: list[str] = []
         for letter, first, last in items:
-            for number in range(first, max(first, last) + 1):
+            top = max((int(i[1:]) for i in rows if i[0] == letter), default=0)
+            for edge in sorted({first, last}):
+                if edge > top and f"{letter}{edge}" not in unknown:
+                    unknown.append(f"{letter}{edge}")
+                    shown.append(f"{letter}{edge}")
+            for number in range(first, min(max(first, last), top) + 1):
                 id_ = f"{letter}{number}"
                 if id_ in rows:
                     if id_ not in valid:
@@ -430,7 +437,7 @@ def check_evidence_citations(text: str, evidence: Evidence, checker: Checker | N
                     shown.append(id_)
         return "[" + "; ".join(shown) + "]"
 
-    content = _ID_GROUP.sub(expand, text)
+    content = "".join(part if i % 2 else _ID_GROUP.sub(expand, part) for i, part in enumerate(_CODE_SPAN.split(text)))
     outside = list(check(text, list(evidence.verse_refs))) if text.strip() else []
     violations: list[str] = []
     direct = CONFIDENCE_LABELS["direct"].casefold()
@@ -440,7 +447,7 @@ def check_evidence_citations(text: str, evidence: Evidence, checker: Checker | N
         has_id = any(
             (items := _group_ids(g))
             and any(letter == "V" and f"V{n}" in rows for letter, a, b in items for n in range(a, b + 1))
-            for g in _ID_GROUP.findall(point)
+            for g in _ID_GROUP.findall(_CODE_SPAN.sub("", point))
         )
         unread = check(point, list(evidence.verse_refs))
         everything = check(point, [])
