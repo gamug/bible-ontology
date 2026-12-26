@@ -41,7 +41,7 @@ WI-039 (the unread-citation rule, the fact cap of question 4 and the question 8 
   - Before building the same-label seed of the design section 3.4 (question 8), measure it offline: `gather_replay` on all 13 questions, with and without the saved items, with and without the seed (a patched or flagged bridge step used only in the replay), comparing the evidence (verse, fact and seed counts, the seeds that gave way) and the must-reach coverage; counts, ids and references only, no question text. The owner decided on 2026-12-25 (decision 16) to build it, counted with the reserved seed slots, only if no must-reach item is lost; JHN 12:6 is left to the per-part share and the weight of two routes is not built.
   - Done when: the tests pass and the offline replay of the 13 questions without a plan gives today's evidence.
 
-- [ ] **TASK-165** (WI-040; folded from WI-039; `AC-FR027-14`) The evidence filtering stage (design section 6), with the fact cap of question 4. Depends on TASK-164.
+- [x] **TASK-165** (WI-040; folded from WI-039; `AC-FR027-14`) The evidence filtering stage (design section 6), with the fact cap of question 4. Depends on TASK-164.
   - A pure function over the gather result and the plan: part tags, unrouted reverse-topic facts dropped first (decided on 2026-12-25, decision 3), theme chunks dropped before literal and code chunks down to their quota, the `filter` trace row with counts, ids and references only.
   - Tests first: each drop rule and its order; a theme never pushes out a literal or code chunk; the trace holds no text.
   - Done when: the tests pass and the offline replay reports whether `TYPES#3` is in the facts of question 4.

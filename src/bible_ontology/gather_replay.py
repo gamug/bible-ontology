@@ -139,7 +139,14 @@ def plan_parts(gathered) -> dict[str, int]:
     return dict(sorted(parts.items()))
 
 
-def question_row(number: int, gathered, evidence, books, table) -> dict:
+def _items(evidence, number: int, books, table) -> list[dict]:
+    verdict = check_must_reach(number, "", evidence.verse_refs, (), stop_reason="answer", books=books, table=table)
+    return [
+        {"item": row["item"], "in_evidence": row["in_evidence"]} for row in verdict["items"] if "in_evidence" in row
+    ]
+
+
+def question_row(number: int, gathered, evidence, books, table, layers=None) -> dict:
     """One report row: counts, size and, per read or any_read item, whether it is in the evidence. No text.
 
     `in_evidence` is the evidence with round 2; `in_round_one` is the same check on the round 1 verses alone.
@@ -153,6 +160,7 @@ def question_row(number: int, gathered, evidence, books, table) -> dict:
         for row in verdict["items"]
         if "in_evidence" in row
     ]
+    bare = thinking_answer.build_evidence(gathered, TOKEN, layers, unrouted_first=False)  # without rule 2 (design 6)
     return {
         "question_number": number,
         "verses": evidence.verse_count,
@@ -164,6 +172,10 @@ def question_row(number: int, gathered, evidence, books, table) -> dict:
         "notes": len(gathered.notes),
         "items": items,
         "topics": topics_in_facts(evidence, table[number]),
+        "unrouted_dropped": evidence.filter_row["reasons"]["unrouted"]["count"],
+        "facts_without_rule2": bare.fact_count,
+        "items_without_rule2": _items(bare, number, books, table),
+        "topics_without_rule2": topics_in_facts(bare, table[number]),
     }
 
 
@@ -197,6 +209,10 @@ def build_report(rows: list[dict]) -> dict:
             "items_in_evidence": sum(item["in_evidence"] for item in items),
             "items_in_round_one": sum(item["in_round_one"] for item in items),
             "largest_evidence_chars": max((row["evidence_chars"] for row in rows), default=0),
+            "unrouted_dropped": sum(row["unrouted_dropped"] for row in rows),
+            "items_in_evidence_without_rule2": sum(
+                item["in_evidence"] for row in rows for item in row["items_without_rule2"]
+            ),
         },
     }
     if any("understanding" in row for row in rows):
@@ -333,8 +349,9 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
                 else:
                     items, label = read_understanding(supplied, number, books) if supplied else (None, "")
                 gathered = thinking_gather.gather(found, session, retriever, question=question, understanding=items)
-                evidence = thinking_answer.build_evidence(gathered, TOKEN)
-                row = question_row(number, gathered, evidence, books, table)
+                layers = thinking_answer.plan_layers(items)
+                evidence = thinking_answer.build_evidence(gathered, TOKEN, layers)
+                row = question_row(number, gathered, evidence, books, table, layers)
                 if supplied is not None or planned is not None:
                     row["understanding"] = label
                 if items is not None and planned is not None:
@@ -362,6 +379,11 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
                 f"{totals['items_in_evidence_without']} without it: routes measured with {what} (no model was called)",
                 file=out,
             )
+        print(
+            f"{totals['unrouted_dropped']} unrouted facts dropped; {totals['items_in_evidence_without_rule2']} of "
+            f"{totals['items']} must-reach items in the evidence without that rule",
+            file=out,
+        )
         print(
             f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence "
             f"({totals['items_in_round_one']} after round 1); "

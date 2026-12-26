@@ -363,8 +363,9 @@ def understand_row(understanding, *, for_file: bool) -> dict:
 
 def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool, redact=None) -> list[dict]:
     """The stage rows after the gather rows: pivots, evidence (ids, kinds, references, routes) and think; no text."""
-    rows = [_pivot_row(pivots, for_file=for_file)]
     evidence = outcome.evidence
+    rows = [dict(evidence.filter_row)] if evidence.filter_row else []  # the filtering stage, before the evidence rows
+    rows.append(_pivot_row(pivots, for_file=for_file))
     rows.append(
         {
             "tool": "evidence",
@@ -431,6 +432,12 @@ def _print_thinking_trace(rows: list[dict], out) -> None:
                 print(line, file=out)
             for key, items in row.get("items", {}).items():
                 print(f"       {key}: {json.dumps(items, ensure_ascii=False)}", file=out)
+        elif tool == "filter":
+            reasons = " ".join(f"{name}={body['count']}" for name, body in row["reasons"].items())
+            print(f"  {number}. filter: kept {row['facts']} facts, {row['verses']} verses; dropped {reasons}", file=out)
+            for name, body in row["reasons"].items():
+                for part, info in body["parts"].items():
+                    print(f"       {name} {part}: {', '.join(info['ids'])}", file=out)
         elif tool == "round 2":
             fields = " ".join(f"{name}={value}" for name, value in row.items() if name != "tool")
             print(f"  {number}. round 2: {fields}", file=out)
@@ -663,6 +670,7 @@ def main(
                     outcome = thinking_answer.answer_question(
                         question, language_name(args.language), gathered, send, key,
                         citations_checker=lambda text, read: check_citations(text, read, books),
+                        layers=thinking_answer.plan_layers(understanding),
                     )  # fmt: skip
                     elapsed = time.monotonic() - started
                     if outcome.stop_reason == "error":

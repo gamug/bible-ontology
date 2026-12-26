@@ -10,14 +10,14 @@ header and nowhere else: not in the request body, an exception text, a repr or a
 
 import json
 import secrets
-import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from bible_ontology.answer_labels import ANSWER_LABELS, CONFIDENCE_LABELS
 from bible_ontology.bible_text import USFM
 from bible_ontology.disambiguate import URL
+from bible_ontology.evidence_filter import fact_id, filter_evidence
 from bible_ontology.grag_agent import parse_references
 from bible_ontology.navigator_tools import span_ref
 from bible_ontology.thinking_gather import Fact, GatherResult, Verse
@@ -76,6 +76,7 @@ class Evidence:
     dropped_verses: int
     notes: tuple[str, ...]
     trace: tuple[dict, ...]
+    filter_row: dict = field(default_factory=dict)  # the `filter` stage row: counts, ids and references, no text
 
 
 @dataclass(frozen=True)
@@ -100,11 +101,6 @@ def _clean(text: str, token: str) -> str:
     while token in text:
         text = text.replace(token, "")
     return text
-
-
-def fact_id(iri: str) -> str:
-    """The node id of a fact line: the IRI tail, percent-decoded (`TYPES%233` is written `TYPES#3`)."""
-    return urllib.parse.unquote(iri.rsplit("/", 1)[-1])
 
 
 def _fact_line(number: int, fact: Fact, token: str) -> str:
@@ -149,58 +145,61 @@ def _body(fact_lines: list[str], verses: list[Verse], token: str) -> str:
     return "\n".join([*fact_lines, *_verse_blocks(verses, token)])
 
 
-def build_evidence(result: GatherResult, token: str) -> Evidence:
+def plan_layers(plan: object) -> dict[str, str] | None:
+    """The layer of each part id of a plan (`literal` or `underlying`); None when there are no parts. No text."""
+    parts = getattr(plan, "parts", ()) or ()
+    return {str(p.id): str(p.layer) for p in parts} or None
+
+
+def build_evidence(
+    result: GatherResult, token: str, layers: Mapping[str, str] | None = None, *, unrouted_first: bool = True
+) -> Evidence:
     """The fenced evidence: facts first, then the verses in Bible order with consecutive verses together.
 
-    Caps (design sections 3.4 and 5): `MAX_FACTS` chunks (`MAX_FACTS + MAX_MODEL_FACTS` with an `ok` plan),
-    `MAX_FACT_CHARS` characters each, `MAX_EVIDENCE_CHARS` in all. Over the total, the lowest priority goes first: the
-    model phase's verses (fewest routes, last in Bible order), then its facts from the end, then round 2 verses (fewest
-    routes, last in Bible order), context verses (last in Bible order first), then facts from the end, then the verses
-    with the fewest routes. Every drop and cut is counted in the notes.
+    The filtering is its own stage (`evidence_filter.filter_evidence`, design section 6): it tags the chunks, drops the
+    duplicates and the unrouted facts, then drops over the caps (`MAX_FACTS` chunks, `MAX_FACTS + MAX_MODEL_FACTS` with
+    an `ok` plan, `MAX_EVIDENCE_CHARS` characters in all) themes first, then literal plan-phase chunks, then today's
+    order: the model phase's verses (fewest routes, last in Bible order), its facts from the end, round 2 verses,
+    context verses, facts from the end, the verses with the fewest routes. This function renders what is kept: facts cut
+    to `MAX_FACT_CHARS` characters. Every drop and cut is counted in the notes and in the `filter` row.
     """
     notes: list[str] = []
     cap = MAX_FACTS + MAX_MODEL_FACTS if result.model_phase else MAX_FACTS
-    facts = list(result.facts[:cap])
-    dropped_facts = len(result.facts) - len(facts)
-    if dropped_facts:
-        notes.append(f"{dropped_facts} fact chunks dropped over the cap of {cap}")
-    lines = [_fact_line(n, f, token) for n, f in enumerate(facts, 1)]
+
+    def lines_of(facts: list[Fact]) -> list[str]:
+        return [_fact_line(n, f, token) for n, f in enumerate(facts, 1)]
+
+    def size(facts: list[Fact], verses: list[Verse]) -> int:
+        cut = [
+            line if len(line) <= MAX_FACT_CHARS else line[: MAX_FACT_CHARS - 1] + "\u2026" for line in lines_of(facts)
+        ]
+        return len(_body(cut, verses, token))
+
+    out = filter_evidence(
+        result, layers, fact_cap=cap, max_chars=MAX_EVIDENCE_CHARS, size=size, unrouted_first=unrouted_first
+    )
+    row = out.row()
+    for reason, text in (
+        ("unrouted", "{n} unrouted fact chunks dropped"),
+        ("duplicate", "{n} duplicate chunks dropped"),
+        ("cap", "{n} fact chunks dropped over the cap of " + str(cap)),
+    ):
+        if count := row["reasons"][reason]["count"]:
+            notes.append(text.format(n=count))
+    facts, verses = list(out.facts), list(out.verses)
+    lines = lines_of(facts)
     cut = sum(len(line) > MAX_FACT_CHARS for line in lines)
     lines = [line if len(line) <= MAX_FACT_CHARS else line[: MAX_FACT_CHARS - 1] + "\u2026" for line in lines]
     if cut:
         notes.append(f"{cut} fact chunks cut to {MAX_FACT_CHARS} characters")
-    verses = sorted(result.verses, key=lambda v: v.ordinal)
-    total = len(verses)
-    dropped_over_total = 0
-    while len(_body(lines, verses, token)) > MAX_EVIDENCE_CHARS and (lines or verses):
-        second = [v for v in verses if v.round_two]
-        context = [v for v in verses if v.context]
-        chosen = [v for v in verses if v.model]
-        if chosen:  # the model phase goes before everything the code gather found
-            verses.remove(min(reversed(chosen), key=lambda v: len(v.routes)))
-        elif facts and facts[-1].model:
-            lines.pop()
-            facts.pop()
-            dropped_facts += 1
-            dropped_over_total += 1
-        elif second:  # round 2 goes first: the fewest routes, then the last in Bible order
-            verses.remove(min(reversed(second), key=lambda v: len(v.routes)))
-        elif context:
-            verses.remove(context[-1])
-        elif lines:
-            lines.pop()
-            facts.pop()
-            dropped_facts += 1
-            dropped_over_total += 1
-        else:
-            verses.remove(min(reversed(verses), key=lambda v: len(v.routes)))
-    dropped_verses = total - len(verses)
-    if dropped_over_total:
-        notes.append(
-            f"{dropped_over_total} fact chunks dropped over the evidence cap of {MAX_EVIDENCE_CHARS} characters"
-        )
-    if dropped_verses:
-        notes.append(f"{dropped_verses} verses dropped over the evidence cap of {MAX_EVIDENCE_CHARS} characters")
+    dropped_facts = len(result.facts) - len(facts)
+    dropped_verses = len(result.verses) - len(verses)
+    chars_facts = len({d.id for d in out.drops if d.reason == "chars" and d.kind == "fact"})
+    chars_verses = len({d.id for d in out.drops if d.reason == "chars" and d.kind == "verse"})
+    if chars_facts:
+        notes.append(f"{chars_facts} fact chunks dropped over the evidence cap of {MAX_EVIDENCE_CHARS} characters")
+    if chars_verses:
+        notes.append(f"{chars_verses} verses dropped over the evidence cap of {MAX_EVIDENCE_CHARS} characters")
     body = _clean(_body(lines, verses, token), token)
     text = f"<<<DATA-{token}\n{body}\nDATA-{token}>>>"
     trace = [
@@ -226,6 +225,7 @@ def build_evidence(result: GatherResult, token: str) -> Evidence:
         dropped_verses,
         tuple(notes),
         tuple(trace),
+        row,
     )
 
 
@@ -366,10 +366,11 @@ def answer_question(
     *,
     citations_checker: Checker | None = None,
     token: str | None = None,
+    layers: Mapping[str, str] | None = None,
 ) -> AnswerResult:
     """Evidence, one call, stop reason (design section 8). An empty gather sends nothing."""
     token = token or secrets.token_hex(8)
-    evidence = build_evidence(result, token)
+    evidence = build_evidence(result, token, layers)
     notes = list(evidence.notes)
     if evidence.fact_count == 0 and evidence.verse_count == 0:
         notes.append("nothing was found in the graph or the text; no request was sent")

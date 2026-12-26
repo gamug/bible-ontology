@@ -389,6 +389,9 @@ def test_one_run_file_per_question_with_the_documented_fields_and_no_text(keyed,
     assert data["pivots"]["counts"]["references"] == 1
     evidence = data["evidence"]
     assert evidence["verses"] == 1 and evidence["references"] == ["GEN 1:1"]
+    assert evidence["filter"]["tool"] == "filter" and set(evidence["filter"]["reasons"]) == {
+        "unrouted", "cap", "chars", "duplicate",
+    }  # fmt: skip
     assert {"id", "kind", "references", "routes"} <= set(evidence["chunks"][0])
     assert any(chunk["kind"] == "verse" and chunk["references"] == ["GEN 1:1"] for chunk in evidence["chunks"])
     assert data["usage"]["cache_hit_tokens"] == 7 and data["usage"]["cache_miss_tokens"] == 11
