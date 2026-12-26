@@ -470,9 +470,8 @@ def test_a_stop_reason_other_than_answer_fails_the_question(keyed, queries, scri
 
 
 def test_an_empty_gather_sends_no_thinking_request_only_the_clarification_and_fails_the_question(keyed, queries):
-    transport = (
-        Transport()
-    )  # the one request is the clarification (TASK-170); its reply is missing, so code builds the list
+    # the one request is the clarification (TASK-170); its reply is missing, so code builds the list
+    transport = Transport()
     code, _, _ = go(keyed, queries, transport, "--only", "3", retriever=EmptyRetriever())
     data = load(keyed, "q03.json")
     assert code == 0 and len(transport.requests) == 1

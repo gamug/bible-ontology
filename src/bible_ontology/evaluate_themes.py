@@ -253,12 +253,12 @@ def _verse_ordinals(references: Sequence[str], books: Mapping[str, int]) -> set[
     return {first for ref in references for first, last in parse_references(ref, books) if first == last}
 
 
-def must_reach_reacher(number: int, table, books) -> Callable[[Sequence[str]], set[str]]:
-    """The must-reach items (read and any_read) that a list of references reaches, by their description."""
+def must_reach_reacher(number: int, table, books) -> Callable[[Sequence[str]], set[int]]:
+    """The numbers (1-based, in table order) of the must-reach items that a list of references reaches."""
 
-    def reached(references: Sequence[str]) -> set[str]:
+    def reached(references: Sequence[str]) -> set[int]:
         verdict = check_must_reach(number, "", references, (), stop_reason="answer", books=books, table=table)
-        return {row["item"] for row in verdict["items"] if row.get("in_evidence")}
+        return {number for number, row in enumerate(verdict["items"], 1) if row.get("in_evidence")}
 
     return reached
 
@@ -267,7 +267,7 @@ def question_report(
     view: RunView,
     owner: Sequence[OwnerTheme],
     books: Mapping[str, int],
-    reached: Callable[[Sequence[str]], set[str]] | None = None,
+    reached: Callable[[Sequence[str]], set[int]] | None = None,
 ) -> dict:
     themes = [pid for pid, layer in view.plan if layer == "underlying"]
     by_id = {c.id: c for c in view.chunks}
@@ -366,7 +366,7 @@ def _row_line(row: dict) -> str:
     safety = row["literal_safety"]
     line += (
         f"  literal {safety['kept']}/{safety['reached_without_plan']}"
-        + (f" lost {','.join(safety['lost'])}" if safety["lost"] else "")
+        + (f" lost {','.join(map(str, safety['lost']))}" if safety["lost"] else "")
         if safety
         else "  literal n/a"
     )

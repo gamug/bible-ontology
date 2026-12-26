@@ -141,8 +141,8 @@ def view(**extra):
     return th.RunView(**(base | extra))
 
 
-def reached(references):  # an invented must-reach table: three items, each a verse
-    table = {"i1": "GEN 1:1", "i2": "GEN 7:7", "i3": "GEN 3:1"}
+def reached(references):  # an invented must-reach table: three items (numbered 1 to 3), each a verse
+    table = {1: "GEN 1:1", 2: "GEN 7:7", 3: "GEN 3:1"}
     return {name for name, ref in table.items() if ref in references}
 
 
@@ -174,7 +174,7 @@ def test_coverage_cited_is_none_when_there_is_no_answer_to_read():
 
 def test_literal_safety_counts_what_the_plan_less_gather_reached_and_the_plan_lost():
     safety = hand_report()["literal_safety"]
-    assert safety == {"reached_without_plan": 3, "kept": 2, "lost": ["i2"]}
+    assert safety == {"reached_without_plan": 3, "kept": 2, "lost": [2]}
 
 
 def test_literal_safety_is_none_without_a_plan_less_gather():
@@ -214,6 +214,29 @@ def test_the_review_rule_line_flags_a_precision_under_one_half_and_is_never_a_ga
     high = th.format_deep_report(th.build_deep_report([hand_report()]))
     assert "REVIEW RULE" in high and "under 0.5" not in high and "0.67" in high
     assert th.PRECISION_REVIEW_THRESHOLD == 0.5
+
+
+def _precision_report(matched, themes):
+    """A report whose precision is exactly matched/themes, built from the totals (no run needed)."""
+    row = hand_report()
+    row["precision"] = {"themes": themes, "matched": matched, "tagged_verses": 0, "tagged_verses_in_items": 0}
+    return th.build_deep_report([row])
+
+
+def test_a_precision_of_exactly_one_half_prints_no_review_flag_and_just_under_does():
+    half = th.format_deep_report(_precision_report(1, 2))
+    assert "under 0.5" not in half and "REVIEW RULE" in half and "0.50" in half
+    assert th.build_deep_report([hand_report()])["review_rule"]["review"] is False
+    assert _precision_report(1, 2)["review_rule"]["review"] is False
+    under = th.format_deep_report(_precision_report(49, 100))
+    assert "under 0.5" in under and _precision_report(49, 100)["review_rule"]["review"] is True
+
+
+def test_the_reacher_gives_the_numbers_of_the_must_reach_items_not_their_text():
+    table = {1: (ev.read("GEN 1:1"), ev.read("GEN 7:7"), ev.text("word"))}
+    reach = th.must_reach_reacher(1, table, BOOKS)
+    assert reach(["GEN 7:7"]) == {2}
+    assert reach(["GEN 1:1", "GEN 7:7"]) == {1, 2}
 
 
 def _themes_no_match():
@@ -451,6 +474,21 @@ def test_the_offline_report_reads_hand_written_plans_and_sends_nothing(keyed, qu
 def test_the_offline_report_without_a_theme_file_is_skipped(keyed, queries):
     code, out, _ = offline(keyed, queries, "--plans", str(hand_plan(keyed)), "--only", "1")
     assert code == 0 and "skipped" in out
+
+
+def test_the_offline_report_refuses_an_out_folder_inside_the_repository_alone(keyed, queries, monkeypatch):
+    monkeypatch.chdir(ev.ROOT)
+    plans = hand_plan(keyed)
+    code, _, err = offline(keyed, queries, "--plans", str(plans), "--only", "1")
+    assert code == 0, err  # the plans folder and the default out are outside: accepted
+    argv = ["--out", "docs/../docs/themes-out", "--plans", str(plans), "--queries", str(queries)]
+    out, err = io.StringIO(), io.StringIO()
+    from bible_ontology.evaluate_themes import main
+
+    with contextlib.redirect_stderr(err):
+        code = main(argv, retriever=FakeRetriever(), table=TABLE, out=out)
+    assert code == 2 and "--out" in err.getvalue() and "inside the repository" in err.getvalue()
+    assert not (ev.ROOT / "docs" / "themes-out").exists()
 
 
 def test_the_offline_report_refuses_a_plans_folder_inside_the_repository(keyed, queries):
