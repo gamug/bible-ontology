@@ -60,7 +60,7 @@ WI-039 (the unread-citation rule, the fact cap of question 4 and the question 8 
   - Tests first: the section is built from the ledger and the fact lines only, by part, cited ids first; verse text only in the console; at most 8 related topics in the order of section 9, cited nodes left out, the store queries counted.
   - Done when: the tests pass and the trace file and the run file hold the structure without verse text.
 
-- [ ] **TASK-169** (WI-040; `AC-FR027-20`, `AC-FR027-21`, `AC-FR027-22`, `AC-FR027-24`) The clarification call, its fallback and the cost guard (design sections 11 and 12). Depends on TASK-168.
+- [x] **TASK-169** (WI-040; `AC-FR027-20`, `AC-FR027-21`, `AC-FR027-22`, `AC-FR027-24`) The clarification call, its fallback and the cost guard (design sections 11 and 12). Depends on TASK-168.
   - The call only on an empty gather (no thinking call) or a literal part marked `not-found`; the request of section 11.2; validation of section 11.3; the code-built fallback; `--no-clarify`; the console warning for three calls; the cost guard before every call at 0.08 US dollars, with the stop reason `error` when it blocks the thinking call (decision 5).
   - Tests first: the trigger cases, at most three requests per question in every path, no verse text in the request, `focus` only from the given labels, each fallback reason, a scripted large request not sent, the key never shown.
   - Done when: the tests pass and the README documents the new flag if its command table lists the `ask` flags.

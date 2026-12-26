@@ -14,6 +14,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from bible_ontology import (  # no Strands on this path (adr-039)
+    clarify,
+    cost_guard,
     disambiguate,
     evidence_section,
     thinking_answer,
@@ -53,15 +55,20 @@ NAVIGATOR_WARNING = (
     "Warning: with --agent navigator the question, the graph facts and the verse text the agent reads are sent to "
     "DeepSeek over several model turns (adr-038). Do not type anything private."
 )
+CLARIFY_NOTE = (
+    "a third small call, only when nothing is found or a part of the question is not found, sends the question, the "
+    "part texts and up to 12 graph topic labels, never verse text, to suggest how to focus the next question "
+    "(--no-clarify skips it)"
+)
 THINKING_WARNING = (
-    "Warning: with --agent thinking every question goes to DeepSeek in two calls (adr-039): first the question alone "
-    "(--no-understanding skips it), then the question with the graph facts and the verse text found for it. "
-    "Do not type anything private."
+    "Warning: with --agent thinking every question goes to DeepSeek in up to three calls (adr-039): first the "
+    "question alone (--no-understanding skips it), then the question with the graph facts and the verse text found "
+    f"for it; {CLARIFY_NOTE}. Do not type anything private."
 )
 THINKING_WARNING_OFF = (
     "Warning: with --agent thinking the question, the graph facts and the verse text found for it are sent to "
-    "DeepSeek in one call per question, with no understanding call (--no-understanding, adr-039). "
-    "Do not type anything private."
+    "DeepSeek in one call per question, with no understanding call (--no-understanding, adr-039); "
+    f"{CLARIFY_NOTE}. Do not type anything private."
 )
 
 
@@ -281,6 +288,19 @@ def _show_understand_transport(transport, out):
     return shown
 
 
+def _show_clarify_transport(transport, out):
+    """Print the exact clarification request (the fixed prompt, the question, the parts and the labels) before it is sent."""
+
+    def shown(request: dict, key: str) -> dict:
+        print("\nClarification request sent to DeepSeek:", file=out)
+        for message in request["messages"]:
+            print(f"--- {message['role']}\n{message['content']}", file=out)
+        print("--- end of the clarification request", file=out)
+        return transport(request, key)
+
+    return shown
+
+
 def _show_transport(transport, out):
     """Print the exact messages of the one thinking call before they are sent."""
 
@@ -402,7 +422,7 @@ def file_section_row(section, redact: Callable[[str], str] | None = None) -> dic
 
 
 def _thinking_rows(
-    gathered, pivots, outcome, elapsed: float, *, for_file: bool, understanding=None, related=None
+    gathered, pivots, outcome, elapsed: float, *, for_file: bool, understanding=None, related=None, clarification=None
 ) -> list[dict]:
     second = [{"tool": "round 2", **dict(gathered.round_two)}] if gathered.round_two else []
     first = [understand_row(understanding, for_file=for_file)] if understanding is not None else []
@@ -418,6 +438,7 @@ def _thinking_rows(
         *second,
         *shown,
         *_stage_rows(pivots, outcome, elapsed, for_file=for_file, redact=redact),
+        *([clarification.row(for_file=for_file)] if clarification is not None else []),
     ]
 
 
@@ -466,6 +487,12 @@ def _print_thinking_trace(rows: list[dict], out) -> None:
             print(f"  {number}. related: queries={row['queries']}/{row['cap']} topics={len(row['topics'])}", file=out)
             for topic in row["topics"]:
                 print(f"       {topic['group']} {topic['kind']} {topic['label']}", file=out)
+        elif tool == "clarify":
+            skip = ("tool", "items")
+            fields = " ".join(f"{name}={value}" for name, value in row.items() if name not in skip)
+            print(f"  {number}. clarify: {fields}", file=out)
+            for item in row.get("items", []):
+                print(f"       {item}", file=out)
         elif tool == "round 2":
             fields = " ".join(f"{name}={value}" for name, value in row.items() if name != "tool")
             print(f"  {number}. round 2: {fields}", file=out)
@@ -487,19 +514,23 @@ def _count(value) -> str:
 
 def _print_thinking(
     outcome, pivots, rows: list[dict], elapsed: float, out, trace: bool, understanding=None, *,
-    bible=None, column: str = "es", related=None,
+    bible=None, column: str = "es", related=None, clarification=None,
 ) -> None:  # fmt: skip
     """The answer, then the notes: the stop reason, the evidence notes, the citations outside it, counts and tokens."""
     if outcome.stop_reason == "empty":
         tried = [f"{kind}={len(getattr(pivots, kind))}" for kind in PIVOT_KINDS if getattr(pivots, kind)]
         print("\nNothing was found in the graph or the text; no request was sent.", file=out)
         print("Pivots tried: " + (", ".join(tried) or "none"), file=out)
+        if clarification is not None and clarification.lines(column):
+            print("\n" + "\n".join(clarification.lines(column)), file=out)
     else:
         print(f"\n{outcome.content}", file=out)
         if outcome.section is not None:  # the evidence section and the related topics: code only, the verse text here
             for block in (outcome.section.lines(column, bible), related.lines(column) if related else []):
                 if block:
                     print("\n" + "\n".join(block), file=out)
+        if clarification is not None and clarification.lines(column):
+            print("\n" + "\n".join(clarification.lines(column)), file=out)
         if outcome.stop_reason != "answer":
             print(f"Note: stop reason: {outcome.stop_reason}", file=out)
         for note in outcome.notes:
@@ -582,6 +613,10 @@ def main(
         "--no-understanding", action="store_true",
         help="thinking: skip the understanding call before the gather (default: one small call per question)",
     )  # fmt: skip
+    parser.add_argument(
+        "--no-clarify", action="store_true",
+        help="thinking: no clarification call when nothing or a part is not found (the code-built list is printed)",
+    )  # fmt: skip
     parser.add_argument("--no-progress", action="store_true", help="no progress bar while the index is built")
     args = parser.parse_args(argv)
     out = out if out is not None else sys.stdout
@@ -659,11 +694,13 @@ def main(
                 return 1
         send = transport or thinking_answer.urllib_transport  # looked up now: the tests replace it
         understand_with = transport or thinking_plan.urllib_plan_transport
+        clarify_with = transport or clarify.urllib_clarify_transport
         use_understanding = thinking and not args.no_understanding
         if args.show_evidence:
             if thinking:
                 send = _show_transport(send, out)
                 understand_with = _show_understand_transport(understand_with, out)
+                clarify_with = _show_clarify_transport(clarify_with, out)
             else:
                 answer_chat = _show(answer_chat, out)
         warning = THINKING_WARNING if use_understanding else THINKING_WARNING_OFF
@@ -694,23 +731,34 @@ def main(
             try:
                 if thinking:
                     started = time.monotonic()
+                    guard = cost_guard.CostGuard()  # one account per question: the cap and at most three requests
+                    plan_send, think_send, clarify_send = (
+                        cost_guard.guarded(call, guard) for call in (understand_with, send, clarify_with)
+                    )
                     understanding = None
                     if use_understanding:
-                        understanding = thinking_plan.plan(question, understand_with, key, books)
+                        understanding = thinking_plan.plan(question, plan_send, key, books)
                     pivots = thinking_gather.question_pivots(question, books)
                     gathered = thinking_gather.gather(
                         pivots, thinking_gather.gather_session(store, bible, retriever), retriever,
                         question=question, understanding=understanding,
                     )  # fmt: skip
                     outcome = thinking_answer.answer_question(
-                        question, language_name(args.language), gathered, send, key,
+                        question, language_name(args.language), gathered, think_send, key,
                         citations_checker=lambda text, read: check_citations(text, read, books),
                         layers=thinking_answer.plan_layers(understanding),
                         parts=thinking_answer.plan_parts(understanding),
                     )  # fmt: skip
                     elapsed = time.monotonic() - started
                     if outcome.stop_reason == "error":
-                        print(f"ask: the agent failed ({outcome.error_type}); ask it again", file=sys.stderr)
+                        if outcome.error_type == "CostBlocked":
+                            print(
+                                f"ask: this question would pass the cost cap of {cost_guard.MAX_QUESTION_COST} US "
+                                "dollars; no request was sent for it. Ask something shorter",
+                                file=sys.stderr,
+                            )
+                        else:
+                            print(f"ask: the agent failed ({outcome.error_type}); ask it again", file=sys.stderr)
                         continue
                     related = (
                         evidence_section.related_topics(
@@ -723,14 +771,19 @@ def main(
                         if outcome.section is not None
                         else None
                     )
+                    clarification = clarify.run(
+                        question, language_name(args.language), thinking_answer.plan_parts(understanding), outcome,
+                        related, clarify_send, key, enabled=not args.no_clarify, books=books,
+                    )  # fmt: skip
                     _print_thinking(
                         outcome, pivots,
                         _thinking_rows(
                             gathered, pivots, outcome, elapsed, for_file=False, understanding=understanding,
-                            related=related,
+                            related=related, clarification=clarification,
                         ),
                         elapsed, out, args.trace, understanding,
                         bible=bible, column=label_column(args.language), related=related,
+                        clarification=clarification,
                     )  # fmt: skip
                     if trace_path:
                         with trace_path.open("a", encoding="utf-8", newline="\n") as handle:
@@ -742,6 +795,7 @@ def main(
                                 for_file=True,
                                 understanding=understanding,
                                 related=related,
+                                clarification=clarification,
                             ):
                                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
                     continue

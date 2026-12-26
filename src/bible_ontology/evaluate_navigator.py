@@ -29,7 +29,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from bible_ontology import ask, disambiguate, evidence_section, thinking_answer, thinking_gather, thinking_plan
+from bible_ontology import (
+    ask,
+    cost_guard,
+    disambiguate,
+    evidence_section,
+    thinking_answer,
+    thinking_gather,
+    thinking_plan,
+)
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import BibleTextError, load_bible
@@ -65,18 +73,7 @@ OUTPUT_TOKENS = 2_000  # per navigator question, for the estimate only
 NAVIGATOR_PRICE_MODEL = "deepseek-flash"  # navigator_strands.NAVIGATOR_MODEL, not imported: it would load Strands
 MODELS = {"thinking": (thinking_answer.THINKING_MODEL, "deepseek-v4-pro"), "navigator": (NAVIGATOR_PRICE_MODEL,)}
 
-# read from api-docs.deepseek.com on 2026-12-24, US dollars per million tokens: input cache miss, input cache hit,
-# output; peak is 01:00-04:00 and 06:00-10:00 UTC on weekdays. Read the prices again before a run.
-PRICE = {
-    "deepseek-flash": {
-        "off_peak": {"input_miss": 0.15, "input_hit": 0.003, "output": 0.60},
-        "peak": {"input_miss": 0.30, "input_hit": 0.006, "output": 1.20},
-    },
-    "deepseek-v4-pro": {
-        "off_peak": {"input_miss": 0.66, "input_hit": 0.022, "output": 1.98},
-        "peak": {"input_miss": 1.32, "input_hit": 0.044, "output": 3.96},
-    },
-}
+PRICE = cost_guard.PRICE  # the one price table (read on 2026-12-24; read the prices again before a run)
 
 
 def estimate_cost(questions: int, agent: str = "thinking", understanding: bool = False) -> dict:
