@@ -13,6 +13,12 @@ a model reply (`thinking_understand.validate_items`); a bad file, or one saved a
 alone. The report then holds the coverage with and without the items and says "routes measured with the supplied
 items": a hand-written file measures the routes, not the model. Nothing is sent anywhere.
 
+With `--plan <folder>` the gather gets, for each question that has a `<number>.json` there (the saved plan: `{"parts": [...]}`
+and an optional `status`), the plan validated by the rules of the plan call (`thinking_plan.validate_plan`), so the plan
+phase runs once per part; a bad file, or one saved after a fallback, gives the code pivots alone. The folder holds part
+texts and reasons, so it must be outside the repository; the report holds only the ids and the count of plan verses of
+each part. It is not combined with `--understanding`. Nothing is sent anywhere.
+
 Where things go. `replay.json` in `--out` holds, per question, only its number, the counts, the size and, per item, the
 table entry and whether it is in the evidence. The question text and the verse text are never written or printed.
 `--out` must be OUTSIDE the repository, as for the evaluator. The run is cheap and deterministic: a rerun overwrites.
@@ -43,10 +49,12 @@ from bible_ontology.graph_store import DEFAULT_DB, DEFAULT_ONTOLOGY, GraphStore,
 from bible_ontology.retrieval_rows import DEFAULT_OUT
 from bible_ontology.retrieval_search import Retriever, SearchError
 from bible_ontology.retrieval_vectors import DEFAULT_MODEL_DIR, OnnxEncoder, VectorError
+from bible_ontology.thinking_plan import Plan, validate_plan
 from bible_ontology.thinking_understand import Understanding, validate_items
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_FILE_BYTES = 64 * 1024  # a saved understanding is far smaller: four lists of at most 6 short items
+MAX_PLAN_BYTES = 128 * 1024  # a saved plan holds at most 5 parts of short texts
 TOKEN = "REPLAY"  # the fence token of the evidence text; only the size of the text is kept
 
 
@@ -93,6 +101,42 @@ def read_understanding(folder: Path, number: int, books) -> tuple[Understanding 
     if checked.status != "ok":
         return None, f"rejected:{checked.status.removeprefix('fallback:')}"
     return checked, "used"
+
+
+def read_plan(folder: Path, number: int, books) -> tuple[Plan | None, str]:
+    """The plan of `<number>.json` and a label: `used`, `none`, `fallback` or `rejected:<reason>` (as `read_understanding`).
+
+    The file is a saved plan: the `parts` list and an optional `status`; the parts go through the validation of a plan
+    reply. A status that is not `ok` is the fallback of that run. No file text is kept in the label.
+    """
+    path = folder / f"{number}.json"
+    if not path.is_file():
+        return None, "none"
+    try:
+        if path.stat().st_size > MAX_PLAN_BYTES:
+            return None, "rejected:size"
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+        return None, "rejected:json"
+    if not isinstance(data, dict):
+        return None, "rejected:json"
+    status = data.pop("status", "ok")
+    if not isinstance(status, str) or status.startswith("fallback"):
+        return None, "fallback"
+    checked = validate_plan(data, books)
+    if checked.status != "ok":
+        return None, f"rejected:{checked.status.removeprefix('fallback:')}"
+    return checked, "used"
+
+
+def plan_parts(gathered) -> dict[str, int]:
+    """The plan verses of each part (the part id of the first route) by count: ids and numbers only."""
+    parts: dict[str, int] = {}
+    for verse in gathered.verses:
+        if verse.model and verse.routes:
+            part = verse.routes[0].partition(":")[0].rpartition(" ")[2]
+            parts[part] = parts.get(part, 0) + 1
+    return dict(sorted(parts.items()))
 
 
 def question_row(number: int, gathered, evidence, books, table) -> dict:
@@ -181,6 +225,15 @@ def _parser() -> argparse.ArgumentParser:
         "--understanding",
         help="a folder of <number>.json files of saved model items; adds them to the gather (no model call)",
     )
+    parser.add_argument(
+        "--plan",
+        help="a folder (outside the repository) of <number>.json saved plans; runs the plan phase per part (no model call)",
+    )
+    parser.add_argument(
+        "--same-label-seed",
+        action="store_true",
+        help="measure only: also seed the search topic of the same label as a bridged person (design section 3.4)",
+    )
     parser.add_argument("--no-progress", action="store_true", help="no progress bar")
     return parser
 
@@ -218,6 +271,18 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
     if supplied is not None and not supplied.is_dir():
         print(f"replay: the understanding folder {args.understanding} does not exist", file=sys.stderr)
         return 2
+    planned = Path(args.plan) if args.plan else None
+    if planned is not None and supplied is not None:
+        print("replay: pass --plan or --understanding, not both", file=sys.stderr)
+        return 2
+    if planned is not None and _inside_repository(planned):
+        print(
+            f"replay: --plan {args.plan} is inside the repository; use a folder outside the repository", file=sys.stderr
+        )
+        return 2
+    if planned is not None and not planned.is_dir():
+        print(f"replay: the plan folder {args.plan} does not exist", file=sys.stderr)
+        return 2
     load_model = retriever is None
     if retriever is None:
         try:
@@ -237,6 +302,7 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         print("replay: interrupted; run it again", file=sys.stderr)
         return 130
     try:
+        thinking_gather.SAME_LABEL_SEED = args.same_label_seed  # the replay's own switch, reset when it ends
         try:
             bible = load_bible(Path(args.bible))
         except BibleTextError as error:
@@ -262,12 +328,17 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
                 question = questions[number - 1]
                 found = thinking_gather.question_pivots(question, books)
                 session = thinking_gather.gather_session(store, bible, retriever)
-                items, label = read_understanding(supplied, number, books) if supplied else (None, "")
+                if planned is not None:
+                    items, label = read_plan(planned, number, books)
+                else:
+                    items, label = read_understanding(supplied, number, books) if supplied else (None, "")
                 gathered = thinking_gather.gather(found, session, retriever, question=question, understanding=items)
                 evidence = thinking_answer.build_evidence(gathered, TOKEN)
                 row = question_row(number, gathered, evidence, books, table)
-                if supplied is not None:
+                if supplied is not None or planned is not None:
                     row["understanding"] = label
+                if items is not None and planned is not None:
+                    row["parts"] = plan_parts(gathered)
                 if items is not None:  # the same question on the code pivots alone, for the coverage without the items
                     plain = thinking_gather.gather(
                         found, thinking_gather.gather_session(store, bible, retriever), retriever, question=question
@@ -284,11 +355,11 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         write_atomic(out_dir / "replay.json", report)
         totals = report["totals"]
         print(format_table(rows), file=out)
-        if supplied is not None:
+        if supplied is not None or planned is not None:
+            what = "the supplied plan" if planned is not None else "the supplied items"
             print(
-                f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence with the supplied "
-                f"items, {totals['items_in_evidence_without']} without them: routes measured with the supplied items "
-                "(no model was called)",
+                f"{totals['items_in_evidence']} of {totals['items']} must-reach items in the evidence with {what}, "
+                f"{totals['items_in_evidence_without']} without it: routes measured with {what} (no model was called)",
                 file=out,
             )
         print(
@@ -299,6 +370,7 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         )
         return 0
     finally:
+        thinking_gather.SAME_LABEL_SEED = False
         store.close()
 
 

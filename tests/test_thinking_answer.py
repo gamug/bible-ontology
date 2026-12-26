@@ -529,13 +529,13 @@ def test_the_fact_line_writes_the_node_id_percent_decoded_with_its_exact_text():
     assert "[Cain]" in build_evidence(gathered(facts=[plain], verses=[verse("GEN 4:8")]), TOKEN).text
 
 
-def test_the_fact_cap_is_86_with_an_ok_understanding_and_80_otherwise():
-    facts = [fact(f"Name{i}", iri=f"x:{i}") for i in range(90)]
+def test_the_fact_cap_is_92_with_an_ok_plan_and_80_otherwise():
+    facts = [fact(f"Name{i}", iri=f"x:{i}") for i in range(100)]
     plain = build_evidence(gathered(facts=facts, verses=[verse("GEN 4:8")]), TOKEN)
     assert plain.fact_count == 80
     ok = build_evidence(gathered(facts=facts, verses=[verse("GEN 4:8")], model_phase=True), TOKEN)
-    assert ok.fact_count == 86 == thinking_answer.MAX_FACTS + thinking_answer.MAX_MODEL_FACTS
-    assert "Name85" in ok.text and "Name86" not in ok.text and ok.dropped_facts == 4
+    assert ok.fact_count == 92 == thinking_answer.MAX_FACTS + thinking_answer.MAX_MODEL_FACTS
+    assert "Name91" in ok.text and "Name92" not in ok.text and ok.dropped_facts == 8
 
 
 def test_over_the_total_cap_model_verses_go_first_then_model_facts_then_the_code_order(monkeypatch):
