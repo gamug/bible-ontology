@@ -122,7 +122,7 @@ def make_store(tmp_path: Path, *, matches: bool = True, ai: bool = True) -> Grap
     if matches:
         shard(build, "place-match", "match-0001.ttl", match_ttl("m1", "77", "Matcha@Gen.1.1", "name-match"))
     if ai:
-        shard(build, "place-match-ai", "match-0001.ttl", match_ttl("m2", "88", "Aia@Gen.1.1", "ai-suggested"))
+        shard(build, "place-match-ai", "match-0001.ttl", match_ttl("m2", "88", "Aia@Gen.1.1", "name-match"))
     ontology = tmp_path / "ontology"
     ontology.mkdir(exist_ok=True)
     (ontology / "edges.ttl").write_text(ONTOLOGY, encoding="utf-8")
@@ -174,7 +174,7 @@ def go(store, bible, *parts: PlanPart, status="ok") -> GatherResult:
 class Spy:
     """The store queries of the location route, by method name, with the arguments."""
 
-    NAMES = ("claims_from", "location", "locations_by_tag", "place_match_locations", "place_match_count")
+    NAMES = ("claims_from", "location", "locations_by_tag", "place_match_locations")
 
     def __init__(self, store, monkeypatch) -> None:
         self.rows: list[tuple[str, tuple]] = []
@@ -235,7 +235,7 @@ def test_geocoded_locations_of_the_same_tag_are_other_identifications_with_their
 def test_a_place_match_gives_the_coordinates_marked_as_matched_by_the_same_name_only(store, bible):
     fact = only(go(store, bible, literal(names=("Matcha",))))
     assert fact.links == ("matched by the same name only: coordinates 5.5, 6.5 (confidence 400)",)
-    assert fact.source == "OpenBible geocoding"
+    assert fact.source == "OpenBible geocoding; Place match"
 
 
 def test_a_place_with_no_location_no_tag_partner_and_no_match_gets_no_fact(store, bible):
@@ -279,8 +279,9 @@ def test_with_no_place_match_claim_the_step_is_skipped_and_the_trace_says_so(bar
     spy = Spy(bare, monkeypatch)
     result = go(bare, bible, literal(names=("Matcha",)))
     assert not location_facts(result)
-    assert not spy.of("place_match_locations")
+    assert len(spy.of("place_match_locations")) == 1  # the one counted query of the step: it found 0 claims
     assert "routes L1 place-match: skipped, 0 claims" in result.notes
+    assert "routes L1 location: 3 queries, 0 facts" in result.notes  # and it is one of the 3 of the part
 
 
 def test_a_place_that_has_coordinates_never_reaches_the_place_match_step(bare, bible):
@@ -292,14 +293,15 @@ def test_the_place_match_ai_source_is_never_read(store, bible, monkeypatch):
     spy = Spy(store, monkeypatch)
     result = go(store, bible, literal(names=("Aia",)))
     assert not location_facts(result)
-    seen = [x for out in spy.returned for x in (out if isinstance(out, list) else [out])]
-    assert not any("openbible-88" in str(getattr(x, "iri", "")) for x in seen)
-    assert store.place_match_count() == 1  # the one claim of `place-match`; the AI claim is not counted
-    assert store.place_match_locations(f"{ID}place/Aia%40Gen.1.1") == []
+    assert "openbible-88" not in repr(spy.returned)
+    # the AI shard holds a claim with the same method `name-match`: only its folder keeps it out
+    found = store.place_match_locations(f"{ID}place/Aia%40Gen.1.1")
+    assert found.claims == 0 and found.locations == []
+    assert store.place_match_locations(f"{ID}place/Matcha%40Gen.1.1").claims == 1
 
 
 def test_with_only_the_ai_source_in_the_index_the_step_is_skipped(bare, bible):
-    assert bare.place_match_count() == 0
+    assert bare.place_match_locations(f"{ID}place/Aia%40Gen.1.1").claims == 0
     result = go(bare, bible, literal(names=("Aia",)))
     assert not location_facts(result) and "routes L1 place-match: skipped, 0 claims" in result.notes
 
@@ -396,3 +398,48 @@ def test_a_failing_store_gives_a_note_and_no_crash(store, bible, monkeypatch):
 def test_two_runs_give_the_same_evidence(store, bible):
     first = go(store, bible, literal(names=("Tipa", "Geoa")))
     assert first == go(store, bible, literal(names=("Tipa", "Geoa")))
+
+
+# --- one counted call is one SQL statement; the sources of a matched fact
+
+
+def many_matches_ttl() -> str:
+    lines = [PRE + HEAD]
+    for n in range(1, 7):
+        lines.append(match_ttl(f"mm{n}", f"5{n}", "Matcha@Gen.1.1", "name-match").replace(PRE + HEAD, ""))
+        lines.append(
+            f'loc:openbible-5{n}-0-0 a bo:Location ; bo:latitude "{n}.5"^^xsd:decimal ; '
+            f'bo:longitude "{n}.6"^^xsd:decimal ; bo:confidence "{n}00"^^xsd:decimal .\n'
+        )
+    return "".join(lines)
+
+
+def test_the_place_match_query_is_one_sql_statement_whatever_the_number_of_subjects(tmp_path):
+    build = tmp_path / "build"
+    shard(build, "alpha", "all-0001.ttl", PRE + HEAD + "\n".join(place_lines()) + "\n")
+    shard(build, "place-match", "match-0001.ttl", many_matches_ttl())
+    shard(build, "geocoding", "location-0001.ttl", geo_ttl())
+    ontology = tmp_path / "ontology"
+    ontology.mkdir()
+    (ontology / "edges.ttl").write_text(ONTOLOGY, encoding="utf-8")
+    graph_store.build_index(build, tmp_path / "index.sqlite", ontology, progress=False)
+    opened = GraphStore(tmp_path / "index.sqlite")
+    try:
+        statements: list[str] = []
+        opened._db.set_trace_callback(statements.append)
+        found = opened.place_match_locations(f"{ID}place/Matcha%40Gen.1.1", 3)
+        opened._db.set_trace_callback(None)
+    finally:
+        opened.close()
+    assert len(statements) == 1
+    assert found.claims == 5  # six subjects: the cap of 5 geocoded places
+    assert [w.confidence for w in found.locations] == [500.0, 400.0, 300.0]  # most confident first, limited to 3
+
+
+def test_a_matched_fact_cites_the_geocoding_source_and_the_place_match_source(store, bible):
+    fact = only(go(store, bible, literal(names=("Matcha",))))
+    assert fact.source == "OpenBible geocoding; Place match"
+
+
+def test_a_geocoded_fact_cites_the_geocoding_source_alone(store, bible):
+    assert only(go(store, bible, literal(names=("Geoa",)))).source == "OpenBible geocoding"

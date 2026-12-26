@@ -17,7 +17,6 @@ from contextlib import closing
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import quote, unquote
 
 import rdflib
 from rdflib import RDF, RDFS, URIRef
@@ -140,6 +139,13 @@ class Location:
     longitude: float
     confidence: float | None
     tipnr_tag: str | None
+
+
+@dataclass(frozen=True)
+class PlaceMatches:
+    claims: int  # the `place-match` claims that name the place (at most 5 are read)
+    locations: list[Location]
+    source: str | None  # the source IRI of those claims
 
 
 def _placeholders(count: int) -> str:
@@ -727,41 +733,28 @@ class GraphStore:
         ).fetchall()
         return [Location(*row) for row in rows]
 
-    def place_match_count(self) -> int:
-        """The number of `PlaceMatch` claims of the local `place-match` source (never `place-match-ai`)."""
-        return self._db.execute(
-            "SELECT count(DISTINCT iri) FROM claim WHERE kind = 'PlaceMatch' AND method = 'name-match' "
-            "AND shard LIKE 'place-match/%'"
-        ).fetchone()[0]
-
-    def place_match_locations(self, place: str, limit: int = 3) -> list[Location]:
+    def place_match_locations(self, place: str, limit: int = 3) -> "PlaceMatches":
         """The coordinates of the geocoded places that the `place-match` claims name this TIPNR place for.
 
-        A claim runs from the geocoded place (its id is the end of the subject IRI) to the TIPNR place, which is why it
-        is read through the object; the geocoded locations are the `openbible-<id>-...` nodes. Most confident first,
-        then by IRI; `limit` 1..10. Only claims of the `place-match` source with method `name-match` count.
+        One SQL statement. A claim runs from the geocoded place (its id is the end of the subject IRI) to the TIPNR
+        place, which is why it is read through the object; the geocoded locations are the `openbible-<id>-...` nodes.
+        `claims` is the number of claims read (at most 5), 0 when the index holds none for this place; the locations are
+        the most confident first, then by IRI (`limit` 1..10); `source` is the source IRI of the claims. Only claims of
+        the `place-match` folder with method `name-match` count, so `place-match-ai` is never read.
         """
         limit = max(1, min(10, _whole(limit, 3)))
-        subjects = [
-            row[0]
-            for row in self._db.execute(
-                "SELECT DISTINCT subject FROM claim WHERE kind = 'PlaceMatch' AND method = 'name-match' "
-                "AND shard LIKE 'place-match/%' AND object = ? ORDER BY subject LIMIT 5",
-                (place,),
-            )
-        ]
-        found: dict[str, Location] = {}
-        for subject in subjects:
-            ident = unquote(subject.rsplit("/", 1)[-1])
-            start = subject.split("/id/", 1)[0] + "/id/location/" + quote(f"openbible-{ident}-", safe="")
-            for row in self._db.execute(
-                "SELECT iri, latitude, longitude, confidence, tipnr_tag FROM location WHERE iri >= ? AND iri < ? "
-                "GROUP BY iri",
-                (start, start + "\uffff"),
-            ):
-                found.setdefault(row[0], Location(*row))
-        ranked = sorted(found.values(), key=lambda loc: (loc.confidence is None, -(loc.confidence or 0), loc.iri))
-        return ranked[:limit]
+        rows = self._db.execute(
+            "WITH m AS (SELECT replace(subject, '/id/geocoded-place/', '/id/location/openbible-') || '-' AS p, "
+            "min(source) AS src FROM claim WHERE kind = 'PlaceMatch' AND method = 'name-match' "
+            "AND shard LIKE 'place-match/%' AND object = ? GROUP BY p ORDER BY p LIMIT 5) "
+            "SELECT DISTINCT (SELECT count(*) FROM m), (SELECT min(src) FROM m), "
+            "l.iri, l.latitude, l.longitude, l.confidence, l.tipnr_tag "
+            "FROM (SELECT 1) LEFT JOIN m LEFT JOIN location l ON l.iri >= m.p AND l.iri < m.p || char(65535) "
+            "ORDER BY l.confidence IS NULL, l.confidence DESC, l.iri LIMIT ?",
+            (place, limit),
+        ).fetchall()
+        found = [Location(*row[2:]) for row in rows if row[2] is not None]
+        return PlaceMatches(rows[0][0] if rows else 0, found, rows[0][1] if rows else None)
 
     def location_source(self, iri: str) -> Source | None:
         """The `Source` of the folder (`geocoding`, `tipnr`) whose shard holds this location, or None."""

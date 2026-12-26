@@ -18,7 +18,7 @@ from typing import NamedTuple
 
 from bible_ontology.bible_text import Bible, cite
 from bible_ontology.grag_agent import _REFERENCE, BO_NS, default_books, parse_references
-from bible_ontology.graph_store import GraphStore, Location, fold
+from bible_ontology.graph_store import GraphStore, Location, PlaceMatches, fold
 from bible_ontology.navigator_tools import STOPWORDS, Session, make_tools, span_ref
 from bible_ontology.text_search import _NUMBER
 
@@ -516,7 +516,6 @@ class _Gather:
         self.used: dict[str, int] = {}
         self.queries = 0
         self.routes = RouteAllowance()  # the route store queries of the question (TASK-173)
-        self.place_matches: int | None = None  # the `place-match` claims in the index, read once (TASK-175)
         self.subtopics: dict[str, tuple[str, ...]] = {}  # topic node -> its sub-topics, for the related topics
         self.hits: dict[str, list[int]] = {}  # pivot id -> first ordinals of its text hits, in order
         self.zero_windows: list[str] = []  # windows searched without a hit, longest first
@@ -1522,17 +1521,7 @@ class _Gather:
         confidence = "" if where.confidence is None else f" (confidence {where.confidence:g})"
         return f"{mark}: {self._coordinates(where)}{confidence}"
 
-    def _place_matches_exist(self) -> bool | None:
-        """Whether the index holds `place-match` claims (asked once per question, no allowance: a count, not a read)."""
-        if self.place_matches is None:
-            try:
-                self.place_matches = self.store.place_match_count()
-            except Exception as error:  # noqa: BLE001 - sqlite3.Error and anything else the store raises
-                self.note(f"store: place_match_count failed: {type(error).__name__}")
-                return None
-        return self.place_matches > 0
-
-    def _location_links(self, iri: str) -> tuple[list[str], str | None] | None:
+    def _location_links(self, iri: str) -> tuple[list[str], str | None, str | None] | None:
         """The coordinates of a place and the source IRI, by the three cases in order; None when a query is refused."""
         read = lambda *args: self._route_query("location", ROUTE_LOCATION_QUERIES, *args)
         claims = read("claims_from", iri, [BO_NS + "hasLocation"], 2)
@@ -1543,26 +1532,29 @@ class _Gather:
             if where is None:
                 return None
             if isinstance(where, Location):
-                return [self._coordinates(where)], held.source
+                return [self._coordinates(where)], held.source, None
         tag = _unquoted(_tail(iri))
         found = read("locations_by_tag", tag, ROUTE_LOCATIONS) if tag else []
         if found is None:
             return None
         if found:
             source = self.store.location_source(found[0].iri)
-            return [self._located(w, "other identification") for w in found], source.iri if source else None
-        exist = self._place_matches_exist()
-        if exist is False and not self.cur.place_match_told:
-            self.cur.place_match_told = True
-            self.note(f"routes {self.cur.item.id} place-match: skipped, 0 claims")
-        if not exist:
-            return [], None
+            return [self._located(w, "other identification") for w in found], source.iri if source else None, None
         matched = read("place_match_locations", iri, ROUTE_LOCATIONS)
-        if not matched:
-            return [], None
-        source = self.store.location_source(matched[0].iri)
-        links = [self._located(w, "matched by the same name only") for w in matched]
-        return links, source.iri if source else None
+        if matched is None:
+            return None
+        if not isinstance(matched, PlaceMatches):  # the store failed: the note says so
+            return [], None, None
+        if matched.claims == 0:  # the one counted query found no claim of the local `place-match` source
+            if not self.cur.place_match_told:
+                self.cur.place_match_told = True
+                self.note(f"routes {self.cur.item.id} place-match: skipped, 0 claims")
+            return [], None, None
+        if not matched.locations:
+            return [], None, None
+        source = self.store.location_source(matched.locations[0].iri)
+        links = [self._located(w, "matched by the same name only") for w in matched.locations]
+        return links, source.iri if source else None, matched.source
 
     def route_location(self) -> None:
         """The coordinates of a place: the TIPNR location, else the geocoded ones of its tag, else a place match.
@@ -1575,8 +1567,12 @@ class _Gather:
             built = self._location_links(iri)
             if built is None:
                 return
-            links, source = built
-            self._route_fact(iri, "location", links, source)
+            links, source, also = built
+            if self._route_fact(iri, "location", links, source) and also:
+                found = self.store.source(also)  # the matched fact cites the place-match source as well
+                fact = self.cur.facts[iri]
+                if found and found.name not in (fact.source or ""):
+                    fact.source = f"{fact.source}; {found.name}" if fact.source else found.name
 
     def model_routes(self) -> None:
         """Run the routes whose kinds fit the part, or that a `TBox` hint turned on; the fallback plan (no kind) runs none."""
