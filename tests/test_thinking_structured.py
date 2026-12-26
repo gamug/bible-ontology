@@ -277,3 +277,23 @@ def test_a_theme_heading_with_an_unknown_or_repeated_id_is_kept_and_noted():
     assert any("T1" in n and "heading" in n for n in out.notes) and any("T9" in n and "heading" in n for n in out.notes)
     clean, _ = run(FULL)
     assert not any("heading" in n for n in clean.notes)
+
+
+# ---- round 2 review -------------------------------------------------------------------------------------------------
+
+
+def test_a_reply_wrapped_in_a_code_fence_prints_no_fence_line():
+    fenced = "```markdown\n" + FULL + "```\n"
+    out, _ = run(fenced)
+    assert "```" not in out.content and out.content.startswith("Sobre la premisa de la pregunta")
+    assert dict(out.coverage)["L1"] == "supported"
+    plain, _ = run(FULL)
+    assert out.content == plain.content
+
+
+def test_a_heading_outside_the_contract_is_printed_as_plain_text():
+    text = "Respuesta\nA [V1]\n\n## Evidencia\nB [V1]\n\n**Otra cosa**\nC\n\nCOVERAGE L1=supported"
+    out, _ = run(text, parts=PARTS[:1])
+    assert "#" not in out.content and "**" not in out.content
+    assert "Evidencia\nB" in out.content and "Otra cosa\nC" in out.content
+    assert out.content.index("Respuesta") < out.content.index("Evidencia") < out.content.index("Cobertura")

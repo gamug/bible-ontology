@@ -520,6 +520,14 @@ def check_evidence_citations(text: str, evidence: Evidence, checker: Checker | N
 _COVERAGE_LINE = re.compile(r"^\s*COVERAGE((?:\s+[A-Za-z]\d+=[A-Za-z_-]+)+)\s*$")  # only the line the prompt asks for
 _COVERAGE_ENTRY = re.compile(r"([A-Za-z]\d+)\s*[=:]\s*([A-Za-z_-]+)")
 _MARKS = "#*_` "
+_FENCE_LINE = re.compile(r"^\s*```\w*\s*$")
+_MARKED = re.compile(r"^\s*(?:#{1,6}\s+(.*?)|(\*\*|__)(.+?)\2\s*:?)\s*$")
+
+
+def _unmarked(line: str) -> str:
+    """A heading-style line the contract does not know, as plain text: the model's text is never a heading."""
+    found = _MARKED.match(line)
+    return (found.group(1) or found.group(3)).strip() if found else line
 
 
 def _fold(text: str) -> str:
@@ -584,7 +592,7 @@ def structure_answer(
     fixed not-covered line. Without a plan the reply is sectioned and relabelled but nothing is added.
     """
     t = lambda key: label(key, column)
-    body, entries = _split_coverage(reply)
+    body, entries = _split_coverage("\n".join(x for x in reply.splitlines() if not _FENCE_LINE.match(x)))
     notes: list[str] = []
     rows = {row["id"]: row for row in evidence.trace}
     themes = [p for p in parts if str(p.layer) == "underlying"]
@@ -613,7 +621,7 @@ def structure_answer(
                 if rest:
                     current.append(rest)
                 continue
-        (current if current is not None else pending).append(line)
+        (current if current is not None else pending).append(_unmarked(line))
     blocks: list[str] = []
     if not headed:
         if body.strip():
