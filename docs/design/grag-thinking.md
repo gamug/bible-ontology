@@ -325,6 +325,8 @@ The gather time with round 2; the prompt tokens with round 2 (estimated from the
 
 ## 15. Understanding the question before the gather
 
+> Superseded in code by the plan call of `grag-church.md` section 4 (WI-040 TASK-163): the plan replaces the understanding call and its items feed the gather the same way; this section records the WI-038 design.
+
 The owner decided on 2026-12-24 that the gather must know whether a question is about a person, a topic or another node of the graph, and chose to let the model identify it: one small DeepSeek call before the gather that sees only the question text and returns what the question is about. The owner answered the open decisions of this section on 2026-12-24 (section 15.12). This section designs that call (stage 0). It replaces open decision 4 of section 12, which recommended no feature call for the first run. Every number below is a proposal.
 
 ### 15.1 Why (verified in the second real run and the offline re-score)

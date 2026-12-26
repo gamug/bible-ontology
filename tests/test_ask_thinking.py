@@ -349,26 +349,40 @@ def test_an_unexpected_failure_in_the_gather_is_reported_by_type_and_the_loop_co
 
 from urllib.error import URLError
 
-from bible_ontology import thinking_gather, thinking_understand
+from bible_ontology import thinking_gather, thinking_plan, thinking_understand
 
 ITEM_NAME = "Zqx9"  # short on purpose: 12 characters or fewer used to survive the file forms
 ITEM_TOPIC = "ktr5m2"
 ITEM_PHRASE = "wqv7z"
 
 
+PLAN_TEXT = "PLANTEXT-SENTINEL"  # a part text and reason: shown and traced in the console only, never searched
+PLAN_REASON = "PLANREASON-SENTINEL"
+
+
+def plan_json(names=(ITEM_NAME,), topics=(ITEM_TOPIC,), phrases=(ITEM_PHRASE,)):
+    literal = {
+        "id": "L1", "layer": "literal", "text": PLAN_TEXT, "kind": "person", "reason": "",
+        "names": list(names), "topics": list(topics), "phrases": list(phrases),
+    }  # fmt: skip
+    theme = {
+        "id": "T1", "layer": "underlying", "text": PLAN_TEXT + "-2", "kind": "moral", "reason": PLAN_REASON,
+        "names": [], "topics": [], "phrases": [],
+    }  # fmt: skip
+    return json.dumps({"parts": [literal, theme]})
+
+
 def understanding_reply(content=None, finish="stop"):
-    if content is None:
-        content = json.dumps(
-            {"about": ["person"], "names": [ITEM_NAME], "topics": [ITEM_TOPIC], "phrases": [ITEM_PHRASE]}
-        )
+    """A scripted plan reply (the name is kept from the understanding call it replaced); it carries reasoning text."""
+    message = {"content": plan_json() if content is None else content, "reasoning_content": SECRET_THOUGHT}
     return {
-        "choices": [{"message": {"content": content}, "finish_reason": finish}],
+        "choices": [{"message": message, "finish_reason": finish}],
         "usage": {"prompt_cache_hit_tokens": 2, "prompt_cache_miss_tokens": 3, "completion_tokens": 4},
     }
 
 
 def is_understanding(request):
-    return request["model"] == thinking_understand.UNDERSTAND_MODEL and request["thinking"] == {"type": "disabled"}
+    return request["messages"][0]["content"] == thinking_plan.build_system_prompt()  # the answer call is flash too
 
 
 def test_the_understanding_call_is_on_by_default_one_request_then_one_thinking_request(keyed):
@@ -421,7 +435,7 @@ def test_the_gather_receives_the_validated_understanding(keyed, monkeypatch):
 
 def test_the_book_table_of_the_bible_file_reaches_the_understanding(keyed):
     # "Alfa 2:5" is a reference only through the book names of the CSV: the item is dropped, the rest is kept
-    content = json.dumps({"about": [], "names": ["Alfa 2:5", ITEM_NAME], "topics": [], "phrases": []})
+    content = plan_json(names=["Alfa 2:5", ITEM_NAME], topics=(), phrases=())
     code, out, _, _ = console(
         keyed, [QUESTION], "--trace", transport=Transport(understanding_reply(content), reply()), understand=True
     )
@@ -435,7 +449,7 @@ def test_the_book_table_of_the_bible_file_reaches_the_understanding(keyed):
         (URLError(KEY), "fallback:transport"),
         (understanding_reply("no es json"), "fallback:json"),
         (understanding_reply(finish="length"), "fallback:length"),
-        (understanding_reply(json.dumps({"about": [], "names": [], "topics": [], "phrases": []})), "fallback:empty"),
+        (understanding_reply(json.dumps({"parts": []})), "fallback:empty"),
     ],
 )
 def test_a_failed_understanding_still_answers_and_shows_only_type_names(keyed, scripted, status):
@@ -467,14 +481,14 @@ def test_a_failed_understanding_gives_the_evidence_of_no_call(keyed):
     assert normal(failed.requests[1]) == normal(plain.requests[0])
 
 
-def test_show_evidence_prints_the_exact_understanding_request_first(keyed):
+def test_show_evidence_prints_the_exact_plan_request_first(keyed):
     transport = Transport(understanding_reply(), reply())
     _, out, _, transport = console(keyed, [QUESTION], "--show-evidence", transport=transport, understand=True)
     sent = transport.requests[0]
-    assert "Understanding request sent to DeepSeek" in out
+    assert "Plan request sent to DeepSeek" in out
     for message in sent["messages"]:
         assert message["content"] in out
-    assert out.index("Understanding request sent") < out.index("Evidence sent to DeepSeek") < out.index(GOOD)
+    assert out.index("Plan request sent") < out.index("Evidence sent to DeepSeek") < out.index(GOOD)
 
 
 def test_the_console_trace_has_the_understand_row_with_items_cut_to_80_characters(keyed):
@@ -483,7 +497,7 @@ def test_the_console_trace_has_the_understand_row_with_items_cut_to_80_character
     )
     trace = out.split("Trace:")[1]
     row = next(line for line in trace.splitlines() if "understand:" in line)
-    assert "status=ok" in row and thinking_understand.UNDERSTAND_MODEL in row and "finish_reason=stop" in row
+    assert "status=ok" in row and thinking_plan.PLAN_MODEL in row and "finish_reason=stop" in row
     assert "names=1" in row and "topics=1" in row and "phrases=1" in row and "about=person" in row
     assert "cache_hit_tokens=2" in row and "cache_miss_tokens=3" in row and "completion_tokens=4" in row
     assert ITEM_NAME in trace and ITEM_PHRASE in trace and ITEM_TOPIC in trace
@@ -570,3 +584,84 @@ def test_a_long_model_topic_leaves_no_part_of_it_in_the_file_routes():
     route = thinking_gather._MODEL_ROUTE + f": semantic search of topic {topic}"
     shown = json.dumps(ask.file_chunk({"id": "F1", "routes": [route]}, hide))
     assert "harbours" not in shown and "copper" not in shown and topic[:40] not in shown
+
+
+# --- TASK-163: the plan call replaces the understanding call (design section 4)
+
+
+def test_the_plan_request_holds_only_the_prompt_and_the_question_and_thinking_is_enabled(keyed):
+    _, _, _, transport = console(
+        keyed, [QUESTION], transport=Transport(understanding_reply(), reply()), understand=True
+    )
+    first = transport.requests[0]
+    assert first == thinking_plan.build_request(QUESTION)
+    assert first["thinking"] == {"type": "enabled"} and first["reasoning_effort"] == "high"
+    assert "temperature" not in first and first["max_tokens"] == 8_000 and "tools" not in first
+    assert [m["role"] for m in first["messages"]] == ["system", "user"] and first["messages"][1]["content"] == QUESTION
+
+
+def test_the_plan_reasoning_text_is_never_printed_traced_or_saved(keyed):
+    path = keyed / "trace.jsonl"
+    _, out, err, _ = console(
+        keyed, [QUESTION], "--trace", "--trace-file", str(path),
+        transport=Transport(understanding_reply(), reply()), understand=True,
+    )  # fmt: skip
+    for text in (out, err, path.read_text(encoding="utf-8")):
+        assert SECRET_THOUGHT not in text
+
+
+def test_a_part_text_and_reason_never_reach_a_search_tool(keyed, monkeypatch):
+    sent = []
+    for name in ("call", "model_call"):
+        real = getattr(thinking_gather._Gather, name)
+
+        def spy(self, tool, *a, _real=real, **k):
+            sent.append((tool, a, k))
+            return _real(self, tool, *a, **k)
+
+        monkeypatch.setattr(thinking_gather._Gather, name, spy)
+    console(keyed, [QUESTION], transport=Transport(understanding_reply(), reply()), understand=True)
+    blob = json.dumps(sent, default=str)
+    assert ITEM_NAME in blob and "search_text" in blob  # the items are searched
+    assert PLAN_TEXT not in blob and PLAN_REASON not in blob
+
+
+def test_the_trace_file_holds_layers_and_kinds_but_no_part_text_or_reason(keyed):
+    path = keyed / "trace.jsonl"
+    _, _, _, transport = console(
+        keyed, [QUESTION], "--trace-file", str(path),
+        transport=Transport(understanding_reply(), reply()), understand=True,
+    )  # fmt: skip
+    raw = path.read_text(encoding="utf-8")
+    first = json.loads(raw.splitlines()[0])
+    assert first["parts"] == [
+        {"id": "L1", "layer": "literal", "kind": "person"},
+        {"id": "T1", "layer": "underlying", "kind": "moral"},
+    ]
+    for secret in (PLAN_TEXT, PLAN_REASON, KEY, transport.requests[0]["messages"][0]["content"][:60]):
+        assert secret not in raw
+
+
+def test_a_plan_with_only_part_texts_gives_the_evidence_of_no_plan(keyed):
+    empty_items = plan_json(names=(), topics=(), phrases=())
+    _, _, _, with_plan = console(
+        keyed, [QUESTION], transport=Transport(understanding_reply(empty_items), reply()), understand=True
+    )
+    _, _, _, without = console(keyed, [QUESTION])
+    token = re.compile(r"[0-9a-f]{16}")
+    assert token.sub("T", json.dumps(with_plan.requests[1])) == token.sub("T", json.dumps(without.requests[0]))
+
+
+def test_the_console_trace_prints_each_part_with_layer_kind_text_and_a_cut_reason(keyed):
+    long_reason = "R" * 150
+    content = json.loads(plan_json())
+    content["parts"][1]["reason"] = long_reason
+    _, out, _, _ = console(
+        keyed, [QUESTION], "--trace", transport=Transport(understanding_reply(json.dumps(content)), reply()),
+        understand=True,
+    )  # fmt: skip
+    trace = out.split("Trace:")[1]
+    assert f"L1 literal person: {PLAN_TEXT}" in trace
+    line = next(x for x in trace.splitlines() if x.strip().startswith("T1 underlying moral"))
+    assert f"{PLAN_TEXT}-2" in line and "(reason: " in line and long_reason not in line and "R" * 40 in line
+    assert KEY not in out and SECRET_THOUGHT not in out
