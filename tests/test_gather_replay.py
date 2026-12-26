@@ -386,6 +386,22 @@ def test_the_report_with_a_plan_holds_no_part_text(world, queries, plan_dir):
 def test_the_same_label_seed_switch_is_set_by_the_replay_option_only(world, queries, monkeypatch):
     from bible_ontology import thinking_gather
 
-    monkeypatch.setattr(thinking_gather, "SAME_LABEL_SEED", False)  # restored after the test
-    assert replayed(world, queries)[0] == 0 and thinking_gather.SAME_LABEL_SEED is False
-    assert replayed(world, queries, "--same-label-seed")[0] == 0 and thinking_gather.SAME_LABEL_SEED is True
+    monkeypatch.setattr(thinking_gather, "SAME_LABEL_SEED", False)
+    seen = []
+    real = thinking_gather.question_pivots
+    monkeypatch.setattr(
+        thinking_gather, "question_pivots", lambda *a: seen.append(thinking_gather.SAME_LABEL_SEED) or real(*a)
+    )
+    assert replayed(world, queries)[0] == 0
+    assert replayed(world, queries, "--same-label-seed")[0] == 0
+    assert seen[0] is False and seen[-1] is True and thinking_gather.SAME_LABEL_SEED is False
+
+
+def test_the_switch_is_reset_when_the_replay_ends_even_on_a_failure(world, queries, monkeypatch):
+    from bible_ontology import thinking_gather
+
+    monkeypatch.setattr(thinking_gather, "SAME_LABEL_SEED", False)
+    monkeypatch.setattr(thinking_gather, "question_pivots", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        replayed(world, queries, "--same-label-seed")
+    assert thinking_gather.SAME_LABEL_SEED is False

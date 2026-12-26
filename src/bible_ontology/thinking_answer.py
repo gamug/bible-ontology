@@ -152,7 +152,7 @@ def _body(fact_lines: list[str], verses: list[Verse], token: str) -> str:
 def build_evidence(result: GatherResult, token: str) -> Evidence:
     """The fenced evidence: facts first, then the verses in Bible order with consecutive verses together.
 
-    Caps (design sections 3.4 and 5): `MAX_FACTS` chunks (`MAX_FACTS + MAX_MODEL_FACTS` with an `ok` understanding),
+    Caps (design sections 3.4 and 5): `MAX_FACTS` chunks (`MAX_FACTS + MAX_MODEL_FACTS` with an `ok` plan),
     `MAX_FACT_CHARS` characters each, `MAX_EVIDENCE_CHARS` in all. Over the total, the lowest priority goes first: the
     model phase's verses (fewest routes, last in Bible order), then its facts from the end, then round 2 verses (fewest
     routes, last in Bible order), context verses (last in Bible order first), then facts from the end, then the verses

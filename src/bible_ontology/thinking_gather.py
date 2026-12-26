@@ -9,6 +9,7 @@ model and no Strands import: the only outside object is the retriever the caller
 """
 
 import copy
+import json
 import re
 import types
 import unicodedata
@@ -19,7 +20,7 @@ from typing import NamedTuple
 from bible_ontology.bible_text import Bible, cite
 from bible_ontology.grag_agent import _REFERENCE, BO_NS, default_books, parse_references
 from bible_ontology.graph_store import GraphStore, fold
-from bible_ontology.navigator_tools import STOPWORDS, Session, make_tools, span_ref
+from bible_ontology.navigator_tools import STOPWORDS, Session, _normalise, make_tools, span_ref
 from bible_ontology.text_search import _NUMBER
 
 MIN_WINDOW = 2  # words of the shortest content-word window (a proposal, design section 3.1)
@@ -351,6 +352,11 @@ class _Fact:
     routes: list[str] = field(default_factory=list)
 
 
+def _session_key(tool: str, arguments: dict) -> str:
+    """The key the `Session` duplicate guard uses for a call."""
+    return json.dumps([tool, {k: _normalise(v) for k, v in arguments.items()}], sort_keys=True, default=str)
+
+
 def _tail(iri: str | None) -> str:
     return re.split(r"[/#]", iri.rstrip("/"))[-1] if iri else ""
 
@@ -373,7 +379,7 @@ class _Gather:
         self.cur = _PartRun(
             _PartItems("", "literal")
         )  # the part being run; the plan phase never touches the code state
-        self.answers: dict[tuple, dict] = {}  # the plan phase's tool answers, so two parts never repeat a session call
+        self.answers: dict[tuple, dict] = {}  # answers of the plan phase's calls, shared by the parts that repeat one
         self.claimed: set[str] = set()  # nodes an earlier part already holds as a fact: one fact chunk per node
         self.store, self.bible = session.store, session.bible
         self.tools = make_tools(session)
@@ -422,15 +428,18 @@ class _Gather:
         if used.get(tool, 0) >= cap:
             self.note(f"model {tool}{f' of {part.item.id}' if part.item.id else ''}: budget of {cap} calls reached")
             return None
-        used[tool] = used.get(tool, 0) + 1  # the call counts against this part even when another part asked it first
+        used[tool] = used.get(tool, 0) + 1  # the call counts against this part even when it is not made
         key = (tool, tuple(sorted(arguments.items())))
-        if (
-            key not in self.answers
-        ):  # the same call of another part is answered from here: the session counts duplicates
+        if key not in self.answers:
+            if _session_key(tool, arguments) in self.session._seen:
+                # the code gather (or an earlier call) already made this exact call: the session would answer "duplicate"
+                # and count it toward the 10 that stop the whole phase, and the code evidence holds what it found
+                self.note(f"model {tool}: call already made by the code gather, skipped")
+                return None
             if used is not self.used_model:
                 self.used_model[tool] = self.used_model.get(tool, 0) + 1
             self.answers[key] = self.tools[tool](**arguments)
-        result = self.answers[key]
+        result = self.answers[key]  # a later part that asks the same call gets the shared answer, not a session call
         return None if "error" in result else result
 
     def add(self, span: tuple[int, int], route: str, weight: int, pivots: set[str], hit: bool = False) -> None:
@@ -1353,9 +1362,9 @@ def share_slots(literal: list[list], themes: list[list], total: int, guaranteed:
     to the literal parts first; routes add candidates to a part's list and so only fill that part's share. Pure and
     deterministic; returns the chosen candidates per part, in the order of `literal + themes`.
     """
+    if not literal:
+        raise ValueError("share_slots needs at least one literal part")
     parts = [*literal, *themes]
-    if not parts:
-        return []
     guaranteed = min(guaranteed, total)
     quota = (
         _split(total, len(literal))

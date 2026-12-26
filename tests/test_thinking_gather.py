@@ -1567,7 +1567,8 @@ def test_slots_a_part_cannot_fill_go_to_the_other_layer_first():
 def test_a_candidate_is_chosen_once_and_the_ranking_is_kept():
     chosen = share_slots([[3, 1, 2]], [[2, 9, 8]], 6, 3)
     assert chosen == [[3, 1, 2], [9, 8]]
-    assert share_slots([], [], 40, 20) == []
+    with pytest.raises(ValueError, match="literal part"):
+        share_slots([], [[1]], 40, 20)
 
 
 def test_the_fixed_budget_is_shared_across_parts_and_routes(store3, bible):
@@ -1723,3 +1724,28 @@ def test_the_literal_fact_floor_holds_against_a_theme_with_more_candidates(store
     facts = [f for f in with_model(store3, bible, pivots(), plan).facts if f.model]
     assert len(facts) == 2 and facts[0].routes[0].startswith("suggested by the model for L1")
     assert facts[1].routes[0].startswith("suggested by the model for T1")
+
+
+def test_the_production_constants_are_pinned():
+    t = thinking_gather
+    assert (t.GATHER_PLAN_VERSES, t.GATHER_LITERAL_VERSES) == (40, 20)
+    assert (t.GATHER_PLAN_FACTS, t.GATHER_LITERAL_FACTS) == (12, 6)
+    assert (t.GATHER_PLAN_CALLS, t.GATHER_MAX_CALLS, t.GATHER_PLAN_READ_BUDGET) == (43, 293, 40)
+
+
+def test_a_later_part_gets_the_shared_answer_and_a_duplicate_never_stops_the_phase(store3, bible):
+    parts = [literal(f"L{n}", names=("Ada",)) for n in (1, 2)] + [theme(f"T{n}", names=("Ada",)) for n in (1, 2, 3)]
+    result = with_model(store3, bible, pivots(), planned(*parts))
+    assert calls(result, "lookup_name") == 1  # one session call; the four later parts take its answer
+    assert not any("cut short" in note for note in result.notes)
+    assert owned(result, "L1") == ["GEN 3:1", "GEN 3:2"]
+    # the later parts hold the shared answer as their own seeds: one fact chunk per node, routed by the first part
+    assert len([f for f in result.facts if f.model]) == 2
+
+
+def test_a_plan_call_the_code_gather_already_made_is_skipped_and_counts_no_duplicate(store3, bible):
+    found = pivots(names=("Ada",))
+    parts = [literal(f"L{n}", names=("Ada",)) for n in (1, 2)] + [theme(f"T{n}", phrases=("Ada",)) for n in (1, 2, 3)]
+    session = gather_session(store3, bible, FakeRetriever(HITS))
+    result = gather(found, session, FakeRetriever(HITS), understanding=planned(*parts))
+    assert session.duplicates == 0 and not any("cut short" in n for n in result.notes)

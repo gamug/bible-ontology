@@ -271,7 +271,6 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
     if supplied is not None and not supplied.is_dir():
         print(f"replay: the understanding folder {args.understanding} does not exist", file=sys.stderr)
         return 2
-    thinking_gather.SAME_LABEL_SEED = args.same_label_seed  # the replay's own switch, set on every run
     planned = Path(args.plan) if args.plan else None
     if planned is not None and supplied is not None:
         print("replay: pass --plan or --understanding, not both", file=sys.stderr)
@@ -303,6 +302,7 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         print("replay: interrupted; run it again", file=sys.stderr)
         return 130
     try:
+        thinking_gather.SAME_LABEL_SEED = args.same_label_seed  # the replay's own switch, reset when it ends
         try:
             bible = load_bible(Path(args.bible))
         except BibleTextError as error:
@@ -370,6 +370,7 @@ def main(argv=None, *, retriever=None, make_encoder=None, out=None, table=None) 
         )
         return 0
     finally:
+        thinking_gather.SAME_LABEL_SEED = False
         store.close()
 
 
