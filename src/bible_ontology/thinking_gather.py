@@ -254,8 +254,7 @@ ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` 
 ROUTE_LOCATION_QUERIES = (
     3  # per part: `hasLocation`, then the location or the tag join, then the place match (TASK-175)
 )
-GATHER_DESCRIPTION_HITS = 2  # description hits a part keeps as seeds (TASK-177)
-ROUTE_DESCRIPTION_QUERIES = 2  # per part: one `described_node` query per kept description hit (TASK-177)
+GATHER_DESCRIPTION_HITS = 2  # description hits a part keeps as seeds, 1 `described_node` query each (TASK-177)
 ROUTE_ALIGNMENT_QUERIES = 2  # per part: `passages_in` then `claims_from(passage, alignsTo)` (TASK-176)
 ROUTE_LOCATIONS = 3  # geocoded locations or matched locations read for one place
 ROUTE_FORMS = 3  # name forms read by the passages route
@@ -1338,7 +1337,7 @@ class _Gather:
             if len(part.description_hits) >= GATHER_DESCRIPTION_HITS:
                 break
             before = part.route_queries.get("description", 0)
-            node = self._route_query("description", ROUTE_DESCRIPTION_QUERIES, "described_node", iri)
+            node = self._route_query("description", GATHER_DESCRIPTION_HITS, "described_node", iri)
             if part.route_queries.get("description", 0) == before:
                 return  # refused: the allowance or the part's budget is spent (the note says which)
             part.description_hits.append(iri)
@@ -1549,6 +1548,8 @@ class _Gather:
         """
         part = self.cur
         kinds = frozenset({"place"}) if part.item.kind == "place" else _ROUTE_TRIBE_KINDS
+        if part.item.kind != "place" and "location" in part.described:
+            kinds |= {"place"}  # a place a description hit led to runs the routes of its kind (TASK-177)
         for iri in self._route_nodes(kinds):
             forms = self._route_query(
                 "passages", ROUTE_PASSAGE_QUERIES, "claims_from", iri, [BO_NS + "hasForm"], ROUTE_FORMS

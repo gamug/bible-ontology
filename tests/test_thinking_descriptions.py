@@ -240,3 +240,66 @@ def test_two_runs_give_the_same_evidence(store, bible):
     first = go(store, bible, literal(kind="topic", topics=("a",)), found=hits("D1", "D2"))
     second = go(store, bible, literal(kind="topic", topics=("a",)), found=hits("D1", "D2"))
     assert first == second
+
+
+# --- round 1 review
+
+
+def test_the_only_cap_of_kept_hits_is_the_one_constant(store, bible, monkeypatch):
+    assert thinking_gather.GATHER_DESCRIPTION_HITS == 2
+    assert not hasattr(thinking_gather, "ROUTE_DESCRIPTION_QUERIES")  # one cap, not two that say the same
+    calls = watch(store, monkeypatch)
+    go(store, bible, literal(kind="topic", topics=("a",)), found=hits("D1", "D2", "D3", "D4"))
+    assert len(calls) == 2
+    monkeypatch.setattr(thinking_gather, "GATHER_DESCRIPTION_HITS", 3)
+    calls.clear()
+    go(store, bible, literal(kind="topic", topics=("a",)), found=hits("D1", "D2", "D3", "D4"))
+    assert len(calls) == 3  # the constant alone binds
+
+
+def walk(value):
+    """Every string inside a nested structure of dicts, lists, tuples, sets, dataclasses and named tuples."""
+    import dataclasses
+
+    if isinstance(value, str):
+        yield value
+    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+        for field in dataclasses.fields(value):
+            yield from walk(getattr(value, field.name))
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from walk(key)
+            yield from walk(item)
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for item in value:
+            yield from walk(item)
+    elif hasattr(value, "__dict__"):
+        yield from walk(vars(value))
+
+
+def test_the_shared_semantic_answer_holds_no_description_text(store, bible, monkeypatch):
+    seen = []
+    original = thinking_gather._Gather.run
+
+    def capture(self):
+        seen.append(self)
+        return original(self)
+
+    monkeypatch.setattr(thinking_gather._Gather, "run", capture)
+    result = go(store, bible, literal(kind="topic", topics=("a",)), theme("T1", topics=("b",)))
+    assert seen and seen[0].answers  # the semantic answers are held for the parts that repeat a call
+    semantic = [a for (tool, _), a in seen[0].answers.items() if tool == "semantic_search"]
+    assert semantic and any("AiDescription" in a for a in semantic)  # the class is there, as its IRIs only
+    assert not any(SECRET in text for text in walk(semantic))
+    held = {
+        k: v for k, v in vars(seen[0]).items() if k not in ("retriever", "session")
+    }  # the fake retriever owns the text
+    assert not any(SECRET in text for text in walk(held))
+    assert not any(SECRET in text for text in walk(result))
+
+
+def test_a_place_described_in_a_part_of_another_kind_runs_the_passages_route_too(store, bible, monkeypatch):
+    spy = Spy(store, monkeypatch)
+    result = go(store, bible, literal(kind="topic", topics=("ciudad",)), found=hits("D3"))
+    assert ("claims_from", f"{ID}place/Salem") in spy.of("hasForm")
+    assert any("for L1: passages" in r for v in result.verses for r in v.routes)
