@@ -42,6 +42,9 @@ def route_ttl() -> str:
         'group:Rho a bo:Group ; bo:labelEn "Rho" .',
         'group:Sig a bo:Group ; bo:labelEn "Sig" .',
         'place:Salem a bo:Place ; bo:labelEn "Salem" .',
+        'searchtopic:ZedTag a bo:SearchTopic ; rdfs:label "Zed search" .',
+        'searchtopic:SalemTag a bo:SearchTopic ; rdfs:label "Salem search" .',
+        'searchtopic:RhoTag a bo:SearchTopic ; rdfs:label "Rho search" .',
         *[f'person:M{n:02d} a bo:Person ; bo:labelEn "Member {n:02d}" .' for n in range(1, 13)],
         claim("t1", "person:Zed", "memberOfTribe", "group:Rho"),
         claim("t2", "person:Zam", "memberOfTribe", "group:Rho"),
@@ -338,8 +341,14 @@ def test_the_fixed_budget_is_shared_by_the_parts_and_the_routes(store, bible, mo
     assert len([f for f in result.facts if f.model]) <= thinking_gather.GATHER_PLAN_FACTS == 12
     assert len(owned(result, "L1")) + len(owned(result, "L2")) >= thinking_gather.GATHER_LITERAL_VERSES == 20
     assert len(owned(result, "L1")) >= 10 and len(owned(result, "L2")) >= 10  # two literal parts: 10 each
-    for part in ("L1", "L2"):  # each literal part keeps the facts it could fill (2 name seeds, with their route facts)
-        assert len([f for f in result.facts if f.model and any(f"for {part}:" in r for r in f.routes)]) == 2
+    for part in (
+        "L1",
+        "L2",
+    ):  # each literal part keeps the facts it could fill (name seeds and search topics, with their route facts)
+        assert (
+            len([f for f in result.facts if f.model and any(f"for {part}:" in r for r in f.routes)])
+            == {"L1": 3, "L2": 2}[part]
+        )
 
 
 def test_the_literal_parts_keep_20_verses_and_6_facts_when_routes_add_candidates():
@@ -353,12 +362,61 @@ def test_the_literal_parts_keep_20_verses_and_6_facts_when_routes_add_candidates
         assert all(item.startswith("a") for item in picked[0]) and all(item.startswith("b") for item in picked[1])
 
 
-def test_a_route_fact_ranks_before_the_topic_facts_of_the_part(store, bible, monkeypatch):
+@pytest.mark.parametrize(
+    ("kind", "name", "route"), [("person", "Zed", "tribe"), ("group", "Rho", "tribe"), ("place", "Salem", "passages")]
+)
+def test_a_route_fact_ranks_before_the_topic_facts_of_a_person_place_or_group_part(
+    store, bible, monkeypatch, kind, name, route
+):
+    # the search topic of the name is found first and seeded first: without the ranking it would take the one slot
     monkeypatch.setattr(thinking_gather, "GATHER_PLAN_FACTS", 1)
     monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_FACTS", 1)
-    result = go(store, bible, literal(names=("Zed", "Zam", "Zob")))
+    result = go(store, bible, literal(kind=kind, names=(name,)))
     kept = [f for f in result.facts if f.model]
-    assert len(kept) == 1 and any(r.endswith(("L1: tribe", "L1: parents")) for r in kept[0].routes)
+    if kind == "place":  # the passages route makes no fact: the topic fact keeps the slot (nothing to rank first)
+        assert [f.label for f in kept] == [f"{name} search"]
+        return
+    assert [f.label for f in kept] == [name]
+    assert f"suggested by the model for L1: {route}" in kept[0].routes
+
+
+def test_a_kind_that_runs_no_route_has_no_route_fact_to_rank(store, bible):
+    # the design ranks route facts after the topic facts for other kinds; no other kind runs a route that makes a fact
+    result = go(store, bible, literal(kind="topic", names=("Zed",)))
+    assert not [f for f in result.facts if any(r.endswith(("L1: tribe", "L1: parents")) for r in f.routes)]
+
+
+# --- the gates by the kind of the node
+
+
+def test_a_group_part_whose_lookup_finds_a_person_runs_no_parents_route(store, bible, monkeypatch):
+    spy = Spy(store, monkeypatch)
+    result = go(store, bible, literal(kind="group", names=("Zed",)))  # the lookup returns the person Zed
+    assert not spy.of("parentOf")  # the parents route needs a `person` part
+    assert spy.of("memberOfTribe") == [("claims_from", f"{ID}person/Zed")]  # the tribe route reads a person node
+    assert not route_facts(result, "L1", "parents")
+
+
+def test_a_person_part_with_a_group_node_reads_no_parents_for_it_but_its_members(store, bible, monkeypatch):
+    # rule: parents only for a person node of a person part; tribe for a person or group node of a person or group
+    # part; passages for a person or group node of a person or group part (a place node only in a place part)
+    spy = Spy(store, monkeypatch)
+    go(store, bible, literal(kind="person", names=("Rho",)))  # the lookup returns the group Rho only
+    assert not spy.of("parentOf")
+    assert spy.of("memberOfTribe") == [("claims_to_node", f"{ID}group/Rho")]
+
+
+def test_a_place_part_reads_no_person_or_group_node(store, bible, monkeypatch):
+    spy = Spy(store, monkeypatch)
+    go(store, bible, literal(kind="place", names=("Zed", "Rho")))
+    assert not spy.routes()
+
+
+def test_the_passages_route_reads_only_the_first_node_with_a_hit(store, bible, monkeypatch):
+    spy = Spy(store, monkeypatch)
+    go(store, bible, literal(names=("Zed", "Zam")))  # both nodes have forms that occur
+    assert spy.of("hasForm") == [("claims_from", f"{ID}person/Zed")]
+    assert not [row for row in spy.of("occursIn") if row[1].startswith(f"{ID}form/Y")]
 
 
 # --- trace and text

@@ -241,7 +241,9 @@ GATHER_BRIDGE_HITS = 20  # hit verses looked at per bridged pivot
 GATHER_BRIDGE_QUERIES = 80  # store queries of the bridge
 # local store queries of the plan-phase routes per question, outside GATHER_MAX_CALLS (design 5.1)
 ROUTE_STORE_QUERIES = 26
-GATHER_ROUTE_PART_QUERIES = 10  # route store queries of one literal part (an underlying theme makes none here)
+# route store queries of one literal part (an underlying theme makes none here). A documented ceiling of design 5.1:
+# the route caps below add up to 2 + 1 + 4 = 7, so today it never binds; it guards a later route or a raised cap.
+GATHER_ROUTE_PART_QUERIES = 10
 ROUTE_TRIBE_QUERIES = 2  # per part: one per person or group node
 ROUTE_PARENT_QUERIES = 1  # per part: one per person node
 ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` query per form

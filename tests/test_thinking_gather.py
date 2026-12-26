@@ -1257,7 +1257,12 @@ def test_about_does_not_change_the_evidence(store3, bible):
     assert with_model(store3, bible, pivots(), model(about=("topic",), **items)) == plain
     person = with_model(store3, bible, pivots(), model(about=("person",), **items))  # TASK-173: a kind selects routes
     assert (person.verses, person.facts, person.trace) == (plain.verses, plain.facts, plain.trace)
-    assert [n for n in person.notes if not n.startswith("routes ")] == list(plain.notes)
+    assert list(person.notes) == [
+        *plain.notes,
+        "routes L1 tribe: 1 query, 0 facts",
+        "routes L1 parents: 1 query, 0 facts",
+        "routes L1 passages: 1 query, 0 facts",
+    ]
 
 
 def test_a_model_item_equal_to_a_code_pivot_is_not_searched_twice(store3, bible):
