@@ -51,6 +51,11 @@ def alignment_ttl() -> str:
         alignment("a2", "GEN.4.1", "PSA.52.1"),
         alignment("a3", "GEN.4.2", "PSA.53.1"),
         passage_line("GEN.4.4", 1004004),
+        passage_line("GEN.4.5", 1004005),
+        *[passage_line(f"PSA.{c}.1", 19000000 + c * 1000 + 1) for c in (57, 58)],
+        alignment("d1", "GEN.4.5", "PSA.57.1"),
+        alignment("d2", "GEN.4.5", "PSA.57.1").replace("id:d2", "id:d2x"),
+        alignment("d3", "GEN.4.5", "PSA.58.1"),
         *[passage_line(f"PSA.{c}.1", 19000000 + c * 1000 + 1) for c in (54, 55, 56)],
         *[alignment(f"c{c}", "GEN.4.4", f"PSA.{c}.1") for c in (54, 55, 56)],  # GEN 4:3 has none
         *[alignment(f"b{n}", f"GEN.5.{n}", f"PSA.60.{n}") for n in range(1, 8)],
@@ -170,6 +175,11 @@ def test_a_part_makes_at_most_two_queries_even_with_several_references(store, bi
 def test_three_alignment_claims_show_only_two_references_in_the_fact(store, bible):
     (fact,) = aligned(go(store, bible, pivots((1004004, 1004004)), part()))
     assert fact.links == ("numbered PSA 54:1, PSA 55:1 in other Bibles",)
+
+
+def test_two_claims_to_the_same_other_reference_show_it_once(store, bible):
+    (fact,) = aligned(go(store, bible, pivots((1004005, 1004005)), part()))
+    assert fact.links == ("numbered PSA 57:1, PSA 58:1 in other Bibles",)
 
 
 def test_the_real_allowance_of_26_refuses_the_27th_query_with_one_note(store, bible, monkeypatch):
