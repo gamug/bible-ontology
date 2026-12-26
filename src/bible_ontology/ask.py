@@ -671,6 +671,7 @@ def main(
                         question, language_name(args.language), gathered, send, key,
                         citations_checker=lambda text, read: check_citations(text, read, books),
                         layers=thinking_answer.plan_layers(understanding),
+                        parts=thinking_answer.plan_parts(understanding),
                     )  # fmt: skip
                     elapsed = time.monotonic() - started
                     if outcome.stop_reason == "error":

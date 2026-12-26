@@ -98,12 +98,14 @@ def filter_evidence(
     max_chars: int,
     size: Size,
     unrouted_first: bool = True,
+    tags_out: dict[int, tuple[str, ...]] | None = None,
 ) -> FilterResult:
     """Tag, drop the duplicates and the unrouted facts, then drop over `fact_cap` and `max_chars` in the design order.
 
     `layers` maps a part id to `literal` or `underlying` (None: no plan, so every plan-phase chunk counts as literal);
     `size(facts, verses)` is the rendered size of the kept chunks. `unrouted_first=False` keeps the unrouted facts (the
-    offline replay compares both). Deterministic.
+    offline replay compares both). `tags_out`, when given, is filled with `id(chunk)` -> part tags before any cap
+    drop. Deterministic.
     """
     layers = layers or {}
     drops: list[Drop] = []
@@ -158,6 +160,8 @@ def filter_evidence(
         else:
             seen_verses.add(v.ordinal)
             verses.append(item)
+    if tags_out is not None:  # the part tags of the chunks held so far, for the renderer's `serves:` headers
+        tags_out.update({id(i.chunk): i.tags for i in (*facts, *verses)})
 
     def theme_only(item: _Item) -> bool:
         return item.model and all(layers.get(tag) == "underlying" for tag in item.tags)

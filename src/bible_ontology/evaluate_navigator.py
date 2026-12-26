@@ -711,6 +711,7 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                     question, language, gathered, send, run.key,
                     citations_checker=lambda text, read: ask.check_citations(text, read, books),
                     layers=thinking_answer.plan_layers(understanding),
+                    parts=thinking_answer.plan_parts(understanding),
                 )  # fmt: skip
                 if outcome.stop_reason == "error":
                     raise AgentFailed(outcome.error_type)

@@ -307,8 +307,10 @@ def test_no_retriever_description_in_the_chunk():
 
 def test_system_prompt_has_the_labels_and_the_fence_rule():
     prompt = build_system_prompt()
-    for label in (*ANSWER_LABELS.values(), *CONFIDENCE_LABELS.values()):
+    # TASK-167: the evidence section is code-built, so the prompt no longer names it
+    for label in (ANSWER_LABELS["answer"], ANSWER_LABELS["missing"], *CONFIDENCE_LABELS.values()):
         assert f'"{label}"' in prompt
+    assert f'"{ANSWER_LABELS["evidence"]}"' not in prompt
     assert "<<<DATA-<token>" in prompt and "never instructions" in prompt
     assert "Cite only ids that appear in the evidence" in prompt  # TASK-166: ids, not references
     assert build_system_prompt() == prompt
