@@ -28,6 +28,11 @@ LABELS: dict[str, tuple[str, str]] = {
     "graph_label": ("etiqueta del grafo", "graph label"),
     "user_voted": ("votada por usuarios", "user-voted"),
     "clarify": ("Para enfocar su próxima pregunta:", "To focus your next question:"),
+    "near": ("cerca en el grafo:", "near it in the graph:"),
+    "ask_for": (
+        "indique una persona, un lugar o un pasaje.",
+        "name a person, a place or a passage.",
+    ),
     "direct": ("texto directo", "direct text"),
     "inferred": ("inferido de varios textos", "inferred from several texts"),
     "graph": ("dato del grafo", "graph fact"),

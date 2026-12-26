@@ -279,9 +279,9 @@ def test_a_failed_question_prints_the_type_and_the_loop_continues(keyed):
 
 
 def test_an_empty_gather_says_so_lists_the_pivots_and_sends_nothing(keyed):
-    code, out, err, transport = console(keyed, ["zzzzqqq"], retriever=EmptyRetriever())
+    code, out, err, transport = console(keyed, ["zzzzqqq"], "--no-clarify", retriever=EmptyRetriever())
     assert code == 0, err
-    assert transport.requests == []
+    assert transport.requests == []  # with --no-clarify (TASK-169): the empty gather otherwise sends the third call
     assert "Nothing was found" in out and "Pivots tried:" in out
 
 
@@ -433,7 +433,9 @@ def test_the_understanding_call_is_on_by_default_one_request_then_one_thinking_r
 
 def test_every_question_costs_two_requests_and_none_without_understanding(keyed):
     transport = Transport(understanding_reply(), reply(), understanding_reply(), reply())
-    _, _, _, transport = console(keyed, ["uno Abraham", "dos Abraham"], transport=transport, understand=True)
+    _, _, _, transport = console(
+        keyed, ["uno Abraham", "dos Abraham"], "--no-clarify", transport=transport, understand=True
+    )  # the second answer cites no id, so without the flag a third request would follow (TASK-169)
     assert [is_understanding(r) for r in transport.requests] == [True, False, True, False]
     _, _, _, off = console(keyed, ["uno Abraham", "dos Abraham"], transport=Transport(reply(), reply()))
     assert len(off.requests) == 2 and not any(is_understanding(r) for r in off.requests)
@@ -444,9 +446,9 @@ def test_an_empty_question_sends_nothing(keyed):
     assert code == 0 and transport.requests == []
 
 
-def test_the_warning_says_two_calls_and_what_each_sends(keyed):
+def test_the_warning_says_up_to_three_calls_and_what_each_sends(keyed):
     _, out, _, _ = console(keyed, [QUESTION], transport=Transport(understanding_reply(), reply()), understand=True)
-    assert out.count("DeepSeek") == 1 and "two calls" in out and "adr-039" in out
+    assert out.count("DeepSeek") == 1 and "up to three calls" in out and "adr-039" in out
     assert "question alone" in out and "graph facts" in out and "verse text" in out
     assert "--no-understanding" in out
 
