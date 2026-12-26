@@ -18,7 +18,7 @@ from typing import NamedTuple
 
 from bible_ontology.bible_text import Bible, cite
 from bible_ontology.grag_agent import _REFERENCE, BO_NS, default_books, parse_references
-from bible_ontology.graph_store import GraphStore, fold
+from bible_ontology.graph_store import GraphStore, Location, PlaceMatches, fold
 from bible_ontology.navigator_tools import STOPWORDS, Session, make_tools, span_ref
 from bible_ontology.text_search import _NUMBER
 
@@ -250,6 +250,10 @@ ROUTE_SUBTOPIC_KIDS = 10  # sub-topics read per topic seed
 ROUTE_TRIBE_QUERIES = 2  # per part: one per person or group node
 ROUTE_PARENT_QUERIES = 1  # per part: one per person node
 ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` query per form
+ROUTE_LOCATION_QUERIES = (
+    3  # per part: `hasLocation`, then the location or the tag join, then the place match (TASK-175)
+)
+ROUTE_LOCATIONS = 3  # geocoded locations or matched locations read for one place
 ROUTE_FORMS = 3  # name forms read by the passages route
 ROUTE_MEMBERS = 10  # members of a tribe, parents of a person: rows and links kept
 ROUTE_FACTS = 2  # facts one route gives one part
@@ -260,8 +264,8 @@ _SUBTOPIC_KINDS = frozenset({"topic", "event"})  # the literal kinds that read s
 _TOPIC_NODE_KINDS = frozenset({"topic", "searchtopic"})
 _PARENT_TOPIC = BO_NS + "parentTopic"
 # The `TBox` hint table (design section 5.1): the local name of the ontology term a `semantic_search` hit names -> the
-# routes it turns on for the part. `location` and `alignment` are the routes of TASK-175 and TASK-176: they do not
-# exist yet, so those two entries turn nothing on until those routes are built.
+# routes it turns on for the part. `alignment` is the route of TASK-176: it does not exist yet, so that entry turns
+# nothing on until the route is built.
 TBOX_ROUTES = {
     "memberOfTribe": ("tribe",),
     "parentOf": ("parents",),
@@ -440,6 +444,13 @@ class _Fact:
 
 def _tail(iri: str | None) -> str:
     return re.split(r"[/#]", iri.rstrip("/"))[-1] if iri else ""
+
+
+def _unquoted(text: str) -> str:
+    """The text with its `%XX` escapes decoded (the tail of a TIPNR place IRI is its percent-encoded tag)."""
+    return re.sub(
+        r"(?:%[0-9A-Fa-f]{2})+", lambda m: bytes.fromhex(m.group().replace("%", "")).decode("utf-8", "replace"), text
+    )
 
 
 def _kind(iri: str) -> str:
@@ -1502,6 +1513,67 @@ class _Gather:
             if best:
                 return  # the first node with a form that occurs fills the part's share; the other nodes are not read
 
+    @staticmethod
+    def _coordinates(where: Location) -> str:
+        return f"coordinates {where.latitude}, {where.longitude}"
+
+    def _located(self, where: Location, mark: str) -> str:
+        confidence = "" if where.confidence is None else f" (confidence {where.confidence:g})"
+        return f"{mark}: {self._coordinates(where)}{confidence}"
+
+    def _location_links(self, iri: str) -> tuple[list[str], str | None, str | None] | None:
+        """The coordinates of a place and the source IRI, by the three cases in order; None when a query is refused."""
+        read = lambda *args: self._route_query("location", ROUTE_LOCATION_QUERIES, *args)
+        claims = read("claims_from", iri, [BO_NS + "hasLocation"], 2)
+        if claims is None:
+            return None
+        for held in [c for c in claims if c.object][:1]:
+            where = read("location", held.object)
+            if where is None:
+                return None
+            if isinstance(where, Location):
+                return [self._coordinates(where)], held.source, None
+        tag = _unquoted(_tail(iri))
+        found = read("locations_by_tag", tag, ROUTE_LOCATIONS) if tag else []
+        if found is None:
+            return None
+        if found:
+            source = self.store.location_source(found[0].iri)
+            return [self._located(w, "other identification") for w in found], source.iri if source else None, None
+        matched = read("place_match_locations", iri, ROUTE_LOCATIONS)
+        if matched is None:
+            return None
+        if not isinstance(matched, PlaceMatches):  # the store failed: the note says so
+            return [], None, None
+        if matched.claims == 0:  # the one counted query found no claim of the local `place-match` source
+            if not self.cur.place_match_told:
+                self.cur.place_match_told = True
+                self.note(f"routes {self.cur.item.id} place-match: skipped, 0 claims")
+            return [], None, None
+        if not matched.locations:
+            return [], None, None
+        source = self.store.location_source(matched.locations[0].iri)
+        links = [self._located(w, "matched by the same name only") for w in matched.locations]
+        return links, source.iri if source else None, matched.source
+
+    def route_location(self) -> None:
+        """The coordinates of a place: the TIPNR location, else the geocoded ones of its tag, else a place match.
+
+        At most 3 store queries and 2 facts per part; the place match step reads only the local `place-match` source.
+        """
+        for iri in self._route_nodes(frozenset({"place"})):
+            if self.cur.route_fact_count.get("location", 0) >= ROUTE_FACTS:
+                return
+            built = self._location_links(iri)
+            if built is None:
+                return
+            links, source, also = built
+            if self._route_fact(iri, "location", links, source) and also:
+                found = self.store.source(also)  # the matched fact cites the place-match source as well
+                fact = self.cur.facts[iri]
+                if found and found.name not in (fact.source or ""):
+                    fact.source = f"{fact.source}; {found.name}" if fact.source else found.name
+
     def model_routes(self) -> None:
         """Run the routes whose kinds fit the part, or that a `TBox` hint turned on; the fallback plan (no kind) runs none."""
         part = self.cur
@@ -1512,6 +1584,7 @@ class _Gather:
             (self.route_tribe, "tribe", kind in _ROUTE_TRIBE_KINDS),
             (self.route_parents, "parents", kind == "person"),
             (self.route_passages, "passages", kind in _ROUTE_NODE_KINDS),
+            (self.route_location, "location", kind == "place"),
         ]
         hinted = [name for _, name, fits in routes if name in part.hints and not fits]
         if hinted:
@@ -1665,6 +1738,7 @@ class _PartRun:
     route_queries: dict[str, int] = field(default_factory=dict)  # store queries of each route (design section 5.1)
     route_facts: list[str] = field(default_factory=list)  # nodes with a route fact, in order: they rank first
     route_fact_count: dict[str, int] = field(default_factory=dict)  # route facts of each route
+    place_match_told: bool = False  # the part's trace already says the place-match step was skipped
     hints: set[str] = field(default_factory=set)  # routes a `TBox` hit of the part's semantic searches turned on
 
 

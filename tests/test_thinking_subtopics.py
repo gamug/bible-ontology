@@ -247,10 +247,17 @@ def test_a_term_of_a_later_task_or_an_unknown_term_turns_nothing_on(store, bible
         store,
         bible,
         literal(kind="topic", names=("Zed",), topics=("x",)),
-        found=hits("Faith", tbox=("hasLocation", "alignsTo", "Unknown")),
+        found=hits("Faith", tbox=("alignsTo", "Unknown")),
     )
     assert not spy.routes()
     assert not any(n.startswith("tbox") for n in result.notes)
+
+
+def test_a_has_location_hit_turns_the_location_route_on_for_a_part_of_another_kind(store, bible):
+    result = go(
+        store, bible, literal(kind="topic", names=("Zed",), topics=("x",)), found=hits("Faith", tbox=("hasLocation",))
+    )
+    assert "tbox L1: location" in result.notes  # no place node in the part: the route reads nothing
 
 
 def test_a_tbox_hit_adds_no_request_and_no_store_query_beyond_its_route(store, bible):

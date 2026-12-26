@@ -141,6 +141,13 @@ class Location:
     tipnr_tag: str | None
 
 
+@dataclass(frozen=True)
+class PlaceMatches:
+    claims: int  # the `place-match` claims that name the place (at most 5 are read)
+    locations: list[Location]
+    source: str | None  # the source IRI of those claims
+
+
 def _placeholders(count: int) -> str:
     """The SQL placeholders for `count` bound values: "?,?,?"."""
     return ",".join(["?"] * count)
@@ -712,6 +719,53 @@ class GraphStore:
             (iri,),
         ).fetchone()
         return Location(*row) if row else None
+
+    def locations_by_tag(self, tag: str, limit: int = 3) -> list[Location]:
+        """The geocoded locations whose TIPNR tag equals this one (the exact-tag join of adr-022), the most confident
+        first, then by IRI; `limit` 1..10. A location with no tag is never returned."""
+        if not tag:
+            return []
+        limit = max(1, min(10, _whole(limit, 3)))
+        rows = self._db.execute(
+            "SELECT iri, latitude, longitude, confidence, tipnr_tag FROM location WHERE tipnr_tag = ? "
+            "GROUP BY iri ORDER BY confidence IS NULL, confidence DESC, iri LIMIT ?",
+            (tag, limit),
+        ).fetchall()
+        return [Location(*row) for row in rows]
+
+    def place_match_locations(self, place: str, limit: int = 3) -> "PlaceMatches":
+        """The coordinates of the geocoded places that the `place-match` claims name this TIPNR place for.
+
+        One SQL statement. A claim runs from the geocoded place (its id is the end of the subject IRI) to the TIPNR
+        place, which is why it is read through the object; the geocoded locations are the `openbible-<id>-...` nodes.
+        `claims` is the number of claims read (at most 5), 0 when the index holds none for this place; the locations are
+        the most confident first, then by IRI (`limit` 1..10); `source` is the source IRI of the claims. Only claims of
+        the `place-match` folder with method `name-match` count, so `place-match-ai` is never read.
+        """
+        limit = max(1, min(10, _whole(limit, 3)))
+        rows = self._db.execute(
+            "WITH m AS (SELECT replace(subject, '/id/geocoded-place/', '/id/location/openbible-') || '-' AS p, "
+            "min(source) AS src FROM claim WHERE kind = 'PlaceMatch' AND method = 'name-match' "
+            "AND shard LIKE 'place-match/%' AND object = ? GROUP BY p ORDER BY p LIMIT 5) "
+            "SELECT DISTINCT (SELECT count(*) FROM m), (SELECT min(src) FROM m), "
+            "l.iri, l.latitude, l.longitude, l.confidence, l.tipnr_tag "
+            "FROM (SELECT 1) LEFT JOIN m LEFT JOIN location l ON l.iri >= m.p AND l.iri < m.p || char(65535) "
+            "ORDER BY l.confidence IS NULL, l.confidence DESC, l.iri LIMIT ?",
+            (place, limit),
+        ).fetchall()
+        found = [Location(*row[2:]) for row in rows if row[2] is not None]
+        return PlaceMatches(rows[0][0] if rows else 0, found, rows[0][1] if rows else None)
+
+    def location_source(self, iri: str) -> Source | None:
+        """The `Source` of the folder (`geocoding`, `tipnr`) whose shard holds this location, or None."""
+        row = self._db.execute("SELECT shard FROM location WHERE iri = ? ORDER BY shard LIMIT 1", (iri,)).fetchone()
+        if not row:
+            return None
+        found = self._db.execute(
+            "SELECT iri, label, licence, attribution, url FROM source WHERE shard LIKE ? ORDER BY iri, shard LIMIT 1",
+            (row[0].split("/", 1)[0] + "/%",),
+        ).fetchone()
+        return Source(*found) if found else None
 
     def described_node(self, description: str) -> str | None:
         """The node a `bo:AiDescription` describes (its `bo:describes` link); the description text is not indexed."""
