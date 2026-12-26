@@ -51,7 +51,7 @@ WI-039 (the unread-citation rule, the fact cap of question 4 and the question 8 
   - Tests first: each case with scripted answers on invented evidence.
   - Done when: the tests pass and the existing `uncited` and unread-citation tests are updated to the new rule.
 
-- [ ] **TASK-167** (WI-040; `AC-FR027-17`, `AC-FR027-23`) The structured thinking prompt and the answer rendering (design sections 7 and 7.1). Depends on TASK-165 and TASK-166.
+- [x] **TASK-167** (WI-040; `AC-FR027-17`, `AC-FR027-23`) The structured thinking prompt and the answer rendering (design sections 7 and 7.1). Depends on TASK-165 and TASK-166.
   - The part list and `serves:` headers in the user message, without the theme reasons; the section contract (premise correction, direct answer first, then one section per theme, the not-covered line, readings side by side, the missing section); the `COVERAGE` line parsed and removed; any part, literal or underlying, whose section cites no evidence id set to `not-found` (decision 15); the fixed label table of section 7.1 in `answer_labels.py`, Spanish by default and English for `en` (decision 13).
   - Tests first: the prompt holds the contract and no verse text outside the fence; scripted replies with and without a valid coverage line; the order of the rendered sections; the readings block kept; every printed heading and coverage value comes from the table, whatever the reply writes.
   - Done when: the tests pass and the request is still the one thinking call with no tools and no temperature.

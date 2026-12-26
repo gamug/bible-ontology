@@ -653,7 +653,9 @@ def test_a_plan_with_only_part_texts_gives_the_evidence_of_no_plan(keyed):
     )
     _, _, _, without = console(keyed, [QUESTION])
     token = re.compile(r"[0-9a-f]{16}")
-    assert token.sub("T", json.dumps(with_plan.requests[1])) == token.sub("T", json.dumps(without.requests[0]))
+    listing = re.compile(r"Parts of the question:\n.*?\n\n", re.DOTALL)  # TASK-167: the part list is the one addition
+    sent = listing.sub("", json.dumps(with_plan.requests[1]).replace("\\n", "\n"))
+    assert token.sub("T", sent) == token.sub("T", json.dumps(without.requests[0]).replace("\\n", "\n"))
 
 
 def test_the_console_trace_prints_each_part_with_layer_kind_text_and_a_cut_reason(keyed):
