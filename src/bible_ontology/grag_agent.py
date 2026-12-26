@@ -158,6 +158,94 @@ _REFERENCE = re.compile(
 )
 
 
+_ORDINAL_MARK = re.compile(
+    r"(?<![\d\w])([1-3])\.?[\u00ba\u00b0](?=\s)"
+)  # "1.º Juan": the marker is not part of the name
+_LOWER_WORD = re.compile(r"\s+([^\W\d_A-Z]{2})")  # a lower-case word of two letters or more ("y", "o" join a list)
+LANGUAGES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German", "it": "Italian"}
+# Chapters per book, by USFM code (the reference system, not source text): a numbered-book reading with a chapter past
+# the end falls back to the unnumbered book ("tengo 3 Juan 5:16").
+CHAPTERS = dict(
+    zip(
+        USFM.values(),
+        (
+            50,
+            40,
+            27,
+            36,
+            34,
+            24,
+            21,
+            4,
+            31,
+            24,
+            22,
+            25,
+            29,
+            36,
+            10,
+            13,
+            10,
+            42,
+            150,
+            31,
+            12,
+            8,
+            66,
+            52,
+            5,
+            48,
+            12,
+            14,
+            3,
+            9,
+            1,
+            4,
+            7,
+            3,
+            3,
+            3,
+            2,
+            14,
+            4,
+            28,
+            16,
+            24,
+            21,
+            28,
+            16,
+            16,
+            13,
+            6,
+            6,
+            4,
+            4,
+            5,
+            3,
+            6,
+            4,
+            3,
+            1,
+            13,
+            5,
+            5,
+            3,
+            5,
+            1,
+            1,
+            1,
+            22,
+        ),
+        strict=False,
+    )
+)
+
+
+def language_name(code: str) -> str:
+    """The full language name a prompt needs; an unknown code stays as it is."""
+    return LANGUAGES.get(code.strip().lower(), code)
+
+
 def _normal(text: str) -> str:
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     words = re.findall(r"\d|[a-z]+", plain.lower())
@@ -279,6 +367,7 @@ def _exact_book(book: str, table: Mapping[str, int]) -> bool:
 def parse_references(text: str, books: Mapping[str, int]) -> list[tuple[int, int]]:
     """Ordinal ranges of the references in the text; a whole chapter ends at verse 999; unknown books are ignored."""
     table = {_normal(name): order for name, order in books.items()}
+    text = _ORDINAL_MARK.sub(r"\1", text)
     found: list[tuple[int, int]] = []
     position = 0
     while match := _REFERENCE.search(text, position):
@@ -297,6 +386,13 @@ def parse_references(text: str, books: Mapping[str, int]) -> list[tuple[int, int
                 order = _numbered_order(match["book"], table)
         if order is None:
             continue
+        tokens = [_normal(t) for t in re.findall(r"\d|[^\W\d_]+", match["book"])]
+        if re.match(r"[1-3]\s", match["book"]) and int(match["c1"]) > CHAPTERS.get(USFM.get(order), 999):
+            order = _lookup(tokens[1:], table)  # "3 Juan 5:16": 3JN has one chapter, so the book is Juan
+            if order is None:
+                continue
+        if not (match["v1"] or match["v2"]) and (word := _LOWER_WORD.match(text, match.end())) and word[1].islower():
+            continue  # "2 Juan 3 libros": a whole chapter followed by a lower-case word is a number in a sentence
         base = order * 1_000_000
         chapter, verse, end_chapter, end = (int(match[g]) if match[g] else None for g in ("c1", "v1", "c2", "v2"))
         if verse is None and end is not None:  # "Gen 1-3": chapters
@@ -657,7 +753,9 @@ def answer_prompt(evidence: Evidence, language: str, *, token: str | None = None
     lines.append(f"EVIDENCE-{token}>>>")
     if not evidence.facts and not evidence.verses:
         lines += ["", "Nothing was found for this question."]
-    system = ANSWER_RULES.format(language=language or "the language of the question", token=token)
+    system = ANSWER_RULES.format(
+        language=language_name(language) if language else "the language of the question", token=token
+    )
     return [{"role": "system", "content": system}, {"role": "user", "content": "\n".join(lines)}]
 
 

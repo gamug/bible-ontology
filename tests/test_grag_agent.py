@@ -704,8 +704,8 @@ def test_a_spaced_book_number_after_a_word_reads_the_numbered_book(bible):
     for text, book in (
         ("Ver 1 Juan 5:16", 62),
         ("el pasaje 1 Juan 5:16.", 62),
-        ("versículo 3 Juan 3:5", 64),
-        ("según 2 Juan 3:1", 63),
+        ("versículo 3 Juan 1:5", 64),
+        ("según 2 Juan 1:3", 63),
         ("ver 1 Corintios 13:4", 46),
         ("en 2 Pedro 1:3", 61),
         ("ver 1 Reyes 2:1", 11),
@@ -714,9 +714,35 @@ def test_a_spaced_book_number_after_a_word_reads_the_numbered_book(bible):
         assert [first // 1_000_000 for first, _ in parse_references(text, books)] == [book], text
     assert parse_references("Mt 3 Juan bautizaba", books) == [(40_003_001, 40_003_999)]
     assert parse_references("Mt 3 Juan 5:16", books) == [(40_003_001, 40_003_999), (43_005_016, 43_005_016)]
-    assert parse_references("compré 2 Juan 3 libros", books) == [(43_003_001, 43_003_999)]
+    assert parse_references("compré 2 Juan 3 libros", books) == []
     assert parse_references("tiene 2 Reyes 3 vacas", books) == []
     assert parse_references("verb 1 y Juan 5:16", books) == [(5_001_001, 5_001_999), (43_005_016, 43_005_016)]
     assert parse_references("verb 1 Xyz 5:16", books) == [(5_001_001, 5_001_999)]
     assert parse_references("Gn 1:2 y Juan 3:16", books) == [(1_001_002, 1_001_002), (43_003_016, 43_003_016)]
     assert parse_references("144.000 sellados", books) == []
+
+
+def test_an_ordinal_marker_before_a_book_reads_the_numbered_book():
+    books = {"juan": 43, "1 juan": 62, "2 juan": 63, "3 juan": 64}
+    assert parse_references("1.º Juan 5:16", books) == [(62_005_016, 62_005_016)]
+    assert parse_references("ver 2.º Juan 1:3", books) == [(63_001_003, 63_001_003)]
+
+
+def test_a_numbered_book_whose_chapter_does_not_exist_falls_back_to_the_plain_book():
+    books = {"juan": 43, "1 juan": 62, "2 juan": 63, "3 juan": 64}
+    assert parse_references("tengo 3 Juan 5:16", books) == [(43_005_016, 43_005_016)]
+    assert parse_references("vimos 1 Juan 5:16", books) == [(62_005_016, 62_005_016)]
+    assert parse_references("3 Juan 1:5", books) == [(64_001_005, 64_001_005)]
+
+
+def test_a_whole_chapter_followed_by_a_lower_case_word_is_not_a_reference():
+    books = {"juan": 43, "1 juan": 62, "2 juan": 63, "3 juan": 64}
+    assert parse_references("compré 2 Juan 3 libros", books) == []
+    assert parse_references("Juan 3 libros y 5:16", books) == []
+    assert parse_references("Juan 3. Luego", books) == [(43_003_001, 43_003_999)]
+
+
+def test_the_answer_prompt_names_the_language_in_full():
+    system = answer_prompt(Evidence("q?", (), (), (), ()), "es")[0]["content"]
+    assert "Answer in Spanish" in system
+    assert "Answer in xx" in answer_prompt(Evidence("q?", (), (), (), ()), "xx")[0]["content"]
