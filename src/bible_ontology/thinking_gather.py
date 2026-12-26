@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
+from bible_ontology.alignment_note import numbered_as
 from bible_ontology.bible_text import Bible, cite
 from bible_ontology.grag_agent import _REFERENCE, BO_NS, default_books, parse_references
 from bible_ontology.graph_store import GraphStore, Location, PlaceMatches, fold
@@ -253,6 +254,7 @@ ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` 
 ROUTE_LOCATION_QUERIES = (
     3  # per part: `hasLocation`, then the location or the tag join, then the place match (TASK-175)
 )
+ROUTE_ALIGNMENT_QUERIES = 2  # per part: `passages_in` then `claims_from(passage, alignsTo)` (TASK-176)
 ROUTE_LOCATIONS = 3  # geocoded locations or matched locations read for one place
 ROUTE_FORMS = 3  # name forms read by the passages route
 ROUTE_MEMBERS = 10  # members of a tribe, parents of a person: rows and links kept
@@ -264,8 +266,7 @@ _SUBTOPIC_KINDS = frozenset({"topic", "event"})  # the literal kinds that read s
 _TOPIC_NODE_KINDS = frozenset({"topic", "searchtopic"})
 _PARENT_TOPIC = BO_NS + "parentTopic"
 # The `TBox` hint table (design section 5.1): the local name of the ontology term a `semantic_search` hit names -> the
-# routes it turns on for the part. `alignment` is the route of TASK-176: it does not exist yet, so that entry turns
-# nothing on until the route is built.
+# routes it turns on for the part.
 TBOX_ROUTES = {
     "memberOfTribe": ("tribe",),
     "parentOf": ("parents",),
@@ -1513,6 +1514,25 @@ class _Gather:
             if best:
                 return  # the first node with a form that occurs fills the part's share; the other nodes are not read
 
+    def route_alignment(self) -> None:
+        """The numbering "numbered X in other Bibles" of the passage a reference of the question is (TVTMS).
+
+        `passages_in`, then `claims_from(passage, alignsTo)`: at most 2 queries and 1 fact per part, through the route
+        allowance. The first reference that has an alignment gives the fact; the passage is the node of the fact.
+        """
+        read = lambda name, *args: self._route_query("alignment", ROUTE_ALIGNMENT_QUERIES, name, *args)
+        lookup = lambda name, *args: getattr(self.store, name)(*args)
+        for first, last in self.pivots.references:
+            found = numbered_as(first, last, read, lookup)
+            if found is None:
+                if self.cur.route_queries.get("alignment", 0) >= ROUTE_ALIGNMENT_QUERIES:
+                    return
+                continue
+            links = [f"numbered {', '.join(found.references)} in other Bibles"]
+            if self._route_fact(found.subject, "alignment", links, found.source):
+                self.cur.facts[found.subject].label = span_ref(first, last)
+            return
+
     @staticmethod
     def _coordinates(where: Location) -> str:
         return f"coordinates {where.latitude}, {where.longitude}"
@@ -1585,6 +1605,7 @@ class _Gather:
             (self.route_parents, "parents", kind == "person"),
             (self.route_passages, "passages", kind in _ROUTE_NODE_KINDS),
             (self.route_location, "location", kind == "place"),
+            (self.route_alignment, "alignment", kind == "passage"),
         ]
         hinted = [name for _, name, fits in routes if name in part.hints and not fits]
         if hinted:

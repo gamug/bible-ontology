@@ -7,7 +7,9 @@ The structure holds no verse text: `lines` prints the text in the console only, 
 is what the trace file and the run file hold. `related_topics` offers at most 8 graph nodes as directions for the next
 question, read with at most 6 more local store queries that it counts.
 
-TODO(TASK-176): the TVTMS note "numbered X in other Bibles" of a cited verse run (label `numbering`) is not built yet.
+The TVTMS note "numbered X in other Bibles" of a cited verse run (label `numbering`, TASK-176) is read by
+`related_topics` after the related topics, with at most 10 more store queries of its own (so 16 structure reads in
+all), and printed in the console section by `lines`. It is never sent to a model, and the trace holds its counts only.
 The sub-topics of a topic seed that the gather's sub-topic route (TASK-174) already read come with the gather result
 (`result.subtopics`) and cost no query here; the other reads (parent, `seeAlso`, family, tribe) are made here.
 
@@ -18,6 +20,7 @@ This module imports nothing of `thinking_answer`: the evidence is read through i
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from bible_ontology.alignment_note import numbered_as
 from bible_ontology.answer_labels import label
 from bible_ontology.bible_text import cite
 from bible_ontology.evidence_filter import _plan_parts, fact_id
@@ -27,6 +30,8 @@ from bible_ontology.navigator_tools import span_ref
 RELATED_MAX = 8  # related topics in all (design section 9)
 RELATED_QUERIES = 6  # store queries for them, on top of the gather's
 RELATED_SHARES = (3, 2, 1)  # queries each read group may use before the next one: topics, persons, cross-references
+ALIGNMENT_QUERIES = 10  # store queries for the TVTMS notes of the cited verse runs (2 a run, so 5 runs)
+STRUCTURE_QUERIES = RELATED_QUERIES + ALIGNMENT_QUERIES  # the structure reads of the answer in all (design section 9)
 RELATED_LOOKUPS = 16  # label and passage reads of the candidates, a hard separate cap (each is read once)
 RELATED_CROSS = 3  # cross-reference targets at most
 RELATED_CROSS_LOOKED_AT = 6  # claims whose passage is looked up, at most
@@ -98,8 +103,12 @@ class EvidenceSection:
             ],
         }
 
-    def lines(self, column: str = "es", bible=None) -> list[str]:
-        """The section for the console. With the local Bible file each verse run is followed by its text (console only)."""
+    def lines(self, column: str = "es", bible=None, numbering: Iterable | None = None) -> list[str]:
+        """The section for the console. With the local Bible file each verse run is followed by its text (console only).
+
+        `numbering` is `RelatedTopics.numbering`: the TVTMS note of a verse run, printed under its reference.
+        """
+        noted = dict(numbering or ())
         out: list[str] = []
         for part in self.parts:
             if not (part.cited_ids or part.also_ids):
@@ -112,6 +121,8 @@ class EvidenceSection:
                 routes = _short(part.routes[number], None)
                 out.append(f"  - {reference}" + (f" | {routes}" if routes else ""))
                 first, last = part.spans[number]
+                if part.kinds[number] == "verse" and (first, last) in noted:
+                    out.append(f"      {label('numbering', column)}: {', '.join(noted[(first, last)])}")
                 if bible is not None and part.kinds[number] == "verse":
                     out.extend(f"      {cite(o)} {text}" for o, text in bible.range(first, last, VERSE_LINES))
             if part.also_ids:
@@ -184,12 +195,20 @@ class RelatedTopics:
     items: tuple[RelatedTopic, ...]
     queries: int  # the capped store queries made (structure reads)
     lookups: int  # label and passage reads of the nodes shown (each once, at most RELATED_LOOKUPS)
+    numbering: tuple[tuple[tuple[int, int], tuple[str, ...]], ...] = ()  # TVTMS notes: verse run -> its references X
+    alignment_queries: int = 0  # the capped store queries of those notes
 
     def row(self) -> dict:
+        """The trace row: counts and ids only; the notes themselves (graph content) are console only."""
         return {
             "tool": "related",
             "queries": self.queries,
             "cap": RELATED_QUERIES,
+            "alignment_queries": self.alignment_queries,
+            "alignment_cap": ALIGNMENT_QUERIES,
+            "reads": self.queries + self.alignment_queries,
+            "reads_cap": STRUCTURE_QUERIES,
+            "numbered": len(self.numbering),
             "lookups": self.lookups,
             "topics": [
                 {"group": t.group, "kind": t.kind, "label": t.label, "node": t.node, "voted": t.voted}
@@ -219,6 +238,7 @@ class _Reads:
 
     def __init__(self, store) -> None:
         self.store, self.used, self.lookups, self.cap = store, 0, 0, 0
+        self.aligned = 0  # store queries of the TVTMS notes, at most ALIGNMENT_QUERIES
         self.seen: dict[tuple, object] = {}
 
     def open(self, group: int) -> None:
@@ -231,6 +251,13 @@ class _Reads:
     def query(self, name: str, *args, **kwargs):
         self.used += 1
         return getattr(self.store, name)(*args, **kwargs)
+
+    def align(self, name: str, *args):
+        """One store query of the TVTMS notes, inside their own 10 (counted with the structure reads); None past it."""
+        if self.aligned >= ALIGNMENT_QUERIES:
+            return None
+        self.aligned += 1
+        return getattr(self.store, name)(*args)
 
     def lookup(self, name: str, *args):
         """A label or passage read, once per node and at most `RELATED_LOOKUPS` in all; past the cap: None (skipped)."""
@@ -327,4 +354,26 @@ def related_topics(store, result, evidence, section: EvidenceSection | None, par
         reached = any("semantic search" in r for r in fact.routes) and themes & set(_plan_parts(fact.routes))
         if fact.kind in ("topic", "searchtopic") and fact_id(fact.iri) not in kept and reached:
             add(4, fact.iri, fact.label, fact.kind)
-    return RelatedTopics(tuple(items), reads.used, reads.lookups)
+    notes = _numbering(reads, section)
+    return RelatedTopics(tuple(items), reads.used, reads.lookups, notes, reads.aligned)
+
+
+def _numbering(reads: _Reads, section: EvidenceSection | None) -> tuple[tuple[tuple[int, int], tuple[str, ...]], ...]:
+    """The TVTMS note of each cited verse run, in the order of the section, once per run (code, no model).
+
+    A run with no alignment, a store without the data or a failing read gives no note and no error.
+    """
+    runs = dict.fromkeys(
+        s for p in (section.parts if section else ()) for s, k in zip(p.spans, p.kinds) if k == "verse"
+    )
+    notes = []
+    for span in runs:
+        if reads.aligned >= ALIGNMENT_QUERIES:
+            break
+        try:
+            found = numbered_as(span[0], span[1], reads.align, reads.lookup)
+        except Exception:  # noqa: BLE001 - sqlite3.Error or a store without the reads: the answer is printed without
+            break
+        if found:
+            notes.append((span, found.references))
+    return tuple(notes)

@@ -484,7 +484,12 @@ def _print_thinking_trace(rows: list[dict], out) -> None:
                     file=out,
                 )
         elif tool == "related":
-            print(f"  {number}. related: queries={row['queries']}/{row['cap']} topics={len(row['topics'])}", file=out)
+            print(
+                f"  {number}. related: queries={row['queries']}/{row['cap']} "
+                f"alignment={row.get('alignment_queries', 0)}/{row.get('alignment_cap', 0)} numbered={row.get('numbered', 0)} "
+                f"topics={len(row['topics'])}",
+                file=out,
+            )
             for topic in row["topics"]:
                 print(f"       {topic['group']} {topic['kind']} {topic['label']}", file=out)
         elif tool == "clarify":
@@ -526,7 +531,8 @@ def _print_thinking(
     else:
         print(f"\n{outcome.content}", file=out)
         if outcome.section is not None:  # the evidence section and the related topics: code only, the verse text here
-            for block in (outcome.section.lines(column, bible), related.lines(column) if related else []):
+            numbering = related.numbering if related else None  # the TVTMS notes: console only, never sent
+            for block in (outcome.section.lines(column, bible, numbering), related.lines(column) if related else []):
                 if block:
                     print("\n" + "\n".join(block), file=out)
         if clarification is not None and clarification.lines(column):
