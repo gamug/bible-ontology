@@ -287,6 +287,35 @@ def test_an_over_long_question_is_dropped_not_cut():
     assert run(reply(items(("x" * 141, "")))).status == "fallback:empty"
 
 
+SPANISH_ONLY = {"juan": 43, "gn": 1}  # a Bible given with Spanish names only: the check must not depend on it
+
+
+@pytest.mark.parametrize(
+    "text", ["John 3:16", "Genesis 1:1-3", "Juan 3", "Jn 3:16", "Lea 1 Corintios 13:4", "Psalm 23"]
+)
+@pytest.mark.parametrize("books", [None, SPANISH_ONLY, {}])
+def test_an_item_that_reads_as_a_reference_is_dropped_in_every_language_and_book_table(text, books):
+    data = items((f"Quiere leer {text}?", "Zqx"), ("Bien?", ""))
+    kept, status = clarify.validate(data, LABELS, books)
+    assert status == "ok" and [i.question for i in kept] == ["Bien?"]
+
+
+def test_ordinary_questions_are_not_taken_for_references():
+    kept, _ = clarify.validate(items(("Habla de Juan el bautista?", ""), ("En 3 dias?", "")), LABELS, {})
+    assert len(kept) == 2
+
+
+def test_a_plan_of_only_themes_with_an_empty_gather_still_gets_the_fixed_line():
+    only_themes = (parts()[1],)
+    empty = outcome("empty", 0, 0, ())
+    assert clarify.should_clarify(empty, only_themes)
+    for column, fixed in (("es", label("ask_for", "es")), ("en", label("ask_for", "en"))):
+        built = clarify.fallback_items(QUESTION, only_themes, clarify.part_coverage(empty, only_themes), (), column)
+        assert len(built) == 1 and QUESTION in built[0].question and fixed in built[0].question
+    result = clarify.run(QUESTION, "Spanish", only_themes, empty, None, Fake(error=RuntimeError("x")), KEY)
+    assert result.lines("es")  # never nothing when the clarification was triggered
+
+
 def test_the_coverage_of_an_empty_gather_is_not_found_for_every_part():
     assert clarify.part_coverage(outcome("empty", 0, 0, ()), parts()) == {"L1": "not-found", "T1": "not-found"}
     assert clarify.part_coverage(outcome(), parts()) == {"L1": "not-found"}

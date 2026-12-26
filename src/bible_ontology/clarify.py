@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from bible_ontology.answer_labels import label, label_column
+from bible_ontology.bible_text import USFM
 from bible_ontology.cost_guard import CostBlocked
 from bible_ontology.disambiguate import URL
 from bible_ontology.grag_agent import _json_object, parse_references
@@ -37,6 +38,34 @@ NEAR_LABELS = 3  # labels of a part in the code-built list
 CONSOLE_CHARS = 80
 FENCE_MARKS = ("<<<", ">>>")
 ANSWERED = ("answer", "uncited")  # the stop reasons whose coverage is read
+
+
+# Full book names in the two answer languages, in the order of `USFM`: a question to the user must never read as a Bible
+# reference whatever Bible file is loaded (design 11.3), so these join the code tables and the Bible's own names.
+_NAMES = (
+    "Genesis|Génesis;Exodus|Éxodo;Leviticus|Levítico;Numbers|Números;Deuteronomy|Deuteronomio;Joshua|Josué;"
+    "Judges|Jueces;Ruth|Rut;1 Samuel|1 Samuel;2 Samuel|2 Samuel;1 Kings|1 Reyes;2 Kings|2 Reyes;"
+    "1 Chronicles|1 Crónicas;2 Chronicles|2 Crónicas;Ezra|Esdras;Nehemiah|Nehemías;Esther|Ester;Job;"
+    "Psalms|Psalm|Salmos|Salmo;Proverbs|Proverbios;Ecclesiastes|Eclesiastés;Song of Solomon|Song of Songs|Cantares|"
+    "Cantar de los Cantares;Isaiah|Isaías;Jeremiah|Jeremías;Lamentations|Lamentaciones;Ezekiel|Ezequiel;Daniel;"
+    "Hosea|Oseas;Joel;Amos|Amós;Obadiah|Abdías;Jonah|Jonás;Micah|Miqueas;Nahum|Nahúm;Habakkuk|Habacuc;"
+    "Zephaniah|Sofonías;Haggai|Hageo;Zechariah|Zacarías;Malachi|Malaquías;Matthew|Mateo;Mark|Marcos;Luke|Lucas;"
+    "John|Juan;Acts|Hechos;Romans|Romanos;1 Corinthians|1 Corintios;2 Corinthians|2 Corintios;Galatians|Gálatas;"
+    "Ephesians|Efesios;Philippians|Filipenses;Colossians|Colosenses;1 Thessalonians|1 Tesalonicenses;"
+    "2 Thessalonians|2 Tesalonicenses;1 Timothy|1 Timoteo;2 Timothy|2 Timoteo;Titus|Tito;Philemon|Filemón;"
+    "Hebrews|Hebreos;James|Santiago;1 Peter|1 Pedro;2 Peter|2 Pedro;1 John|1 Juan;2 John|2 Juan;3 John|3 Juan;"
+    "Jude|Judas;Revelation|Apocalipsis"
+)
+
+
+def _reference_books() -> dict[str, int]:
+    books = dict(BOOKS)
+    for order, group in zip(USFM, _NAMES.split(";"), strict=True):
+        books.update({name: order for name in group.split("|")})
+    return books
+
+
+REFERENCE_BOOKS = _reference_books()
 
 
 @dataclass(frozen=True)
@@ -196,8 +225,9 @@ def fallback_items(
 ) -> tuple[ClarifyItem, ...]:
     """For each literal part not found: its text and "near it in the graph:" with at most 3 labels, else a fixed line."""
     parts = tuple(parts)
-    if not parts:  # no plan: the question stands for the one part, and nothing was found for it
-        parts, coverage = (_Whole(question),), {"L1": "not-found"}
+    if not any(str(getattr(p, "layer", "")) == "literal" for p in parts):
+        # no plan, or a plan of themes only: the question stands for the one literal part, nothing found for it
+        parts, coverage = (*parts, _Whole(question)), {**coverage, "L1": "not-found"}
     near = [f'"{t.label}"' for t in usable_labels(labels, NEAR_LABELS)]
     tail = f"{label('near', column)} {', '.join(near)}" if near else label("ask_for", column)
     built = []
@@ -223,7 +253,7 @@ def validate(
     data: object, given: Iterable[TopicLabel], books: Mapping[str, int] | None = None
 ) -> tuple[tuple[ClarifyItem, ...], str]:
     """The items of a decoded reply and `ok`, or no item and the fallback reason (`keys`, `types` or `empty`)."""
-    books = BOOKS if books is None else books
+    books = REFERENCE_BOOKS | dict(books or {})  # the full tables, whatever Bible was loaded
     if not isinstance(data, dict) or set(data) != {"clarifications"}:
         return (), "keys"
     raws = data["clarifications"]
@@ -317,7 +347,7 @@ def _empty_gather(outcome: object) -> bool:
 
 def should_clarify(outcome: object, parts: Iterable) -> bool:
     """An empty gather, or a literal part marked `not-found` in an answer. Never after a thinking error."""
-    if outcome.stop_reason == "error":
+    if outcome.stop_reason == "error":  # defence in depth: `ask` never calls this after an error
         return False
     if _empty_gather(outcome):
         return True
