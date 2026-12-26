@@ -254,6 +254,8 @@ ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` 
 ROUTE_LOCATION_QUERIES = (
     3  # per part: `hasLocation`, then the location or the tag join, then the place match (TASK-175)
 )
+GATHER_DESCRIPTION_HITS = 2  # description hits a part keeps as seeds (TASK-177)
+ROUTE_DESCRIPTION_QUERIES = 2  # per part: one `described_node` query per kept description hit (TASK-177)
 ROUTE_ALIGNMENT_QUERIES = 2  # per part: `passages_in` then `claims_from(passage, alignsTo)` (TASK-176)
 ROUTE_LOCATIONS = 3  # geocoded locations or matched locations read for one place
 ROUTE_FORMS = 3  # name forms read by the passages route
@@ -275,6 +277,13 @@ TBOX_ROUTES = {
     "Group": ("tribe", "passages"),
     "hasLocation": ("location",),
     "alignsTo": ("alignment",),
+}
+_DESCRIPTION_CLASSES = ("AiDescription",)  # the class key of a description hit in the retrieval dataset (section 3.5)
+# The routes a node a description hit led to turns on for the part, by the kind of the node (design section 5.1).
+_DESCRIPTION_ROUTES = {
+    "person": ("tribe", "parents", "passages"),
+    "place": ("location", "passages"),
+    "group": ("tribe", "passages"),
 }
 # Token sharing of the sub-topic rule: lowercase, split on non-letters, tokens of fewer than 3 characters and these
 # Spanish and English stop words ignored; a sub-topic whose label shares one token with an item of the part is a seed.
@@ -1288,15 +1297,67 @@ class _Gather:
                     self.note("model semantic_search: call failed")
                 break
             self._tbox(result.get("TBox", ()))
+            descriptions = self._descriptions(result)
             for name, rows in result.items():
-                if name == "TBox":
-                    continue  # an ontology term only chooses routes: never a seed, never evidence
+                if name == "TBox" or name in _DESCRIPTION_CLASSES:
+                    continue  # an ontology term only chooses routes; a description is read by `_describe` alone
                 for row in rows[:GATHER_SEMANTIC_SEEDS]:
                     route = self._route(f"semantic search of topic {topic}")
                     if self.store.label(row["iri"]) is not None and not self._model_seed(
                         row["iri"], route, f"mtopic:{topic}"
                     ):
                         return
+            self._describe(descriptions)
+
+    @staticmethod
+    def _descriptions(result: dict) -> list[str]:
+        """The IRIs of the description hits of a semantic result, and nothing else: the text is dropped here.
+
+        The row of a description hit is replaced by its IRI alone in the shared answer, so no later step, part or
+        record can read, keep or send the description text (decision 18).
+        """
+        found: list[str] = []
+        for name in _DESCRIPTION_CLASSES:
+            if name in result:
+                found += [row["iri"] for row in result[name]]
+                result[name] = [{"iri": row["iri"]} for row in result[name]]
+        return found
+
+    def _describe(self, iris: list[str]) -> None:
+        """A description hit of a literal part is a seed of the node it describes: at most 2 hits and 1 query each.
+
+        The query goes through the route allowance; a description whose node is not found, or has no label, gives no
+        seed and no error. The seed keeps the node's own label and runs the routes of its kind (`_DESCRIPTION_ROUTES`).
+        """
+        part = self.cur
+        if part.item.layer != "literal" or not part.item.kind:
+            return
+        for iri in iris:
+            if iri in part.description_hits:
+                continue
+            if len(part.description_hits) >= GATHER_DESCRIPTION_HITS:
+                break
+            before = part.route_queries.get("description", 0)
+            node = self._route_query("description", ROUTE_DESCRIPTION_QUERIES, "described_node", iri)
+            if part.route_queries.get("description", 0) == before:
+                return  # refused: the allowance or the part's budget is spent (the note says which)
+            part.description_hits.append(iri)
+            if node is None or self.store.label(node) is None:
+                continue
+            if not self._model_seed(node, self._route("description"), f"mdescription:{iri}"):
+                break
+            part.described.update(_DESCRIPTION_ROUTES.get(_kind(node), ()))
+
+    def _describe_note(self) -> None:
+        """Counts only: `description L1: 2 hits, 1 seed`."""
+        part = self.cur
+        if not part.description_hits:
+            return
+        seeds = sum(1 for s in part.seeds.values() if any(r.endswith(": description") for r in s.routes))
+        hit_word = "hit" if len(part.description_hits) == 1 else "hits"
+        self.note(
+            f"description {part.item.id}: {len(part.description_hits)} {hit_word}, {seeds} {'seed' if seeds == 1 else 'seeds'}"
+        )
 
     def _tbox(self, rows) -> None:
         """Turn on the routes of the `TBox` terms the part's own semantic search hit (a fixed table, 0 extra queries)."""
@@ -1602,6 +1663,7 @@ class _Gather:
         kind = part.item.kind
         if part.item.layer != "literal" or not kind:
             return
+        self._describe_note()
         routes = [
             (self.route_tribe, "tribe", kind in _ROUTE_TRIBE_KINDS),
             (self.route_parents, "parents", kind == "person"),
@@ -1613,7 +1675,7 @@ class _Gather:
         if hinted:
             self.note(f"tbox {part.item.id}: {', '.join(hinted)}")
         for run, name, fits in routes:
-            if not (fits or name in part.hints):
+            if not (fits or name in part.hints or name in part.described):
                 continue
             before = (part.route_queries.get(name, 0), part.route_fact_count.get(name, 0))
             run()
@@ -1763,6 +1825,8 @@ class _PartRun:
     route_fact_count: dict[str, int] = field(default_factory=dict)  # route facts of each route
     place_match_told: bool = False  # the part's trace already says the place-match step was skipped
     hints: set[str] = field(default_factory=set)  # routes a `TBox` hit of the part's semantic searches turned on
+    described: set[str] = field(default_factory=set)  # routes the nodes of its description hits turned on (no note)
+    description_hits: list[str] = field(default_factory=list)  # description IRIs kept (at most 2): ids only, no text
 
 
 _CAP_NAMES = {
