@@ -20,7 +20,8 @@ KEY = "invented-" + "k" * 12 + "-value"
 SECRET_THOUGHT = "PRIVATE-THINKING-SENTINEL"
 VERSE = "verse one"  # the invented verse text of tests/test_ask.py (GEN 1:1)
 QUESTION = "¿Qué dice Alfa 1:1 de Abraham?"
-GOOD = "Abraham aparece junto a GEN 1:1."
+SCRIPTED = "Abraham aparece junto a [V1]."  # what the model writes: the evidence id
+GOOD = "Abraham aparece junto a [GEN 1:1]."  # what is shown: the references the id maps to
 
 
 class EmptyRetriever:
@@ -31,7 +32,7 @@ class EmptyRetriever:
         return []
 
 
-def reply(content=GOOD, finish="stop", thought=SECRET_THOUGHT):
+def reply(content=SCRIPTED, finish="stop", thought=SECRET_THOUGHT):
     return {
         "choices": [
             {"message": {"content": content, "reasoning_content": thought}, "finish_reason": finish},
@@ -104,11 +105,11 @@ def test_every_question_costs_one_call(keyed):
 
 
 def test_a_citation_outside_the_evidence_is_flagged(keyed):
-    text = "Dice GEN 1:1 y también JHN 3:16."
+    text = "Dice [V1] y también [V7]."
     _, out, _, _ = console(keyed, [QUESTION], transport=Transport(reply(text)))
-    assert text in out
-    assert "Note: cited outside the evidence: JHN 3:16" in out
-    assert "GEN 1:1," not in out.split("cited outside the evidence:")[1].splitlines()[0]
+    assert "Dice [GEN 1:1] y también [V7]." in out
+    assert "Note: cited outside the evidence: V7" in out
+    assert "GEN 1:1" not in out.split("cited outside the evidence:")[1].splitlines()[0]
 
 
 def test_a_stop_reason_other_than_answer_is_shown(keyed):
@@ -244,7 +245,7 @@ def test_a_failed_question_prints_the_type_and_the_loop_continues(keyed):
     assert code == 0
     assert "ask: the agent failed (RuntimeError); ask it again" in err
     assert KEY not in err and VERSE not in err
-    assert GOOD in out and len(transport.requests) == 2
+    assert SCRIPTED in out and len(transport.requests) == 2  # the second question has no verse: its id stays as written
 
 
 def test_an_empty_gather_says_so_lists_the_pivots_and_sends_nothing(keyed):
@@ -316,9 +317,10 @@ def test_the_default_transport_is_the_module_function_looked_up_at_call_time(key
 
 
 def test_the_citation_check_uses_the_book_names_of_the_bible_file(keyed):
-    # "Alfa 2:5" is a reference only through the book names of the CSV; the default table would not see it
-    _, out, _, _ = console(keyed, [QUESTION], transport=Transport(reply("Dice GEN 1:1 y Alfa 2:5.")))
-    assert "Note: cited outside the evidence: GEN 2:5" in out
+    # "Alfa 2:5" is a reference only through the book names of the CSV; the default table would not see it. It is
+    # outside the evidence and not the support of a direct point, so it is a note and does not fail (TASK-166).
+    _, out, _, _ = console(keyed, [QUESTION], transport=Transport(reply("Dice [V1] y Alfa 2:5.")))
+    assert "Note: named outside the evidence: GEN 2:5" in out
 
 
 @pytest.mark.parametrize("code", ["", "e", "espanol", "e5", "es-419", "x y"])
@@ -344,7 +346,7 @@ def test_an_unexpected_failure_in_the_gather_is_reported_by_type_and_the_loop_co
     monkeypatch.setattr(ask.thinking_gather, "gather", flaky)
     code, out, err, transport = console(keyed, ["uno Abraham", "dos Abraham"], transport=Transport(reply()))
     assert code == 0 and "ask: the agent failed (RuntimeError); ask it again" in err
-    assert KEY not in err and VERSE not in err and GOOD in out and len(transport.requests) == 1
+    assert KEY not in err and VERSE not in err and SCRIPTED in out and len(transport.requests) == 1
 
 
 # --- TASK-156: the understanding call before the gather (design section 15)

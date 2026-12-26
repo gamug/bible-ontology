@@ -193,6 +193,8 @@ The labels are filled from the one constant of `navigator_strands.ANSWER_LABELS`
 
 Only `answer` with no unread citation can pass the evaluation.
 
+Since TASK-166 (`grag-church.md` section 10.1) the model cites by evidence id, `[V3]` for a run of verses read and `[F7]` for a graph fact (several as `[V1, V3]`, a range as `[V1-V3]`). Code maps each id to its references and shows those in the printed answer. In the table above, "cites no verse" means no valid id while the evidence has verses (`uncited`), and the failing citations are an id that is not in the evidence and a plain reference to an unread verse that is the only support of a point labelled `direct`; any other plain reference outside the evidence is listed in the notes as "named outside the evidence" and does not fail. The evaluator applies the same rule through `AnswerResult.unread_citations`.
+
 ## 9. Acceptance checks for the 13 questions
 
 The rows follow `docs/design/grag-navigator.md` section 7 (the must-reach list, a Manager choice the owner may change). The question text is not copied here. "Gather" is what must be in the evidence; the route is the one expected to bring it.

@@ -46,7 +46,7 @@ WI-039 (the unread-citation rule, the fact cap of question 4 and the question 8 
   - Tests first: each drop rule and its order; a theme never pushes out a literal or code chunk; the trace holds no text.
   - Done when: the tests pass and the offline replay reports whether `TYPES#3` is in the facts of question 4.
 
-- [ ] **TASK-166** (WI-040; folded from WI-039; `AC-FR027-15`) Citation by evidence id and the genuine-violation rule (design section 10.1). Depends on TASK-161 and TASK-162.
+- [x] **TASK-166** (WI-040; folded from WI-039; `AC-FR027-15`) Citation by evidence id and the genuine-violation rule (design section 10.1). Depends on TASK-161 and TASK-162.
   - Code maps `[V..]` and `[F..]` ids to references; an id not in the evidence fails; a `direct` point whose only support is an unread plain reference fails; other plain references outside the evidence are notes that do not fail; the evaluator applies the same rule.
   - Tests first: each case with scripted answers on invented evidence.
   - Done when: the tests pass and the existing `uncited` and unread-citation tests are updated to the new rule.
