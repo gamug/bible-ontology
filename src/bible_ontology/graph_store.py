@@ -26,7 +26,7 @@ from bible_ontology.passage import BO
 
 DEFAULT_DB = Path(".cache") / "graph" / "index.sqlite"
 DEFAULT_ONTOLOGY = Path("ontology")
-VERSION = 2  # bump when the layout or the extraction changes, so an old index is rebuilt
+VERSION = 3  # bump when the layout or the extraction changes, so an old index is rebuilt
 KINDS = ("NameMatch", "PlaceMatch", "AlignmentClaim", "Claim")  # the most specific type wins
 CLAIM_TYPES = {BO[kind]: kind for kind in KINDS}
 SCHEMA = """
@@ -64,6 +64,16 @@ CREATE TABLE IF NOT EXISTS source (
     shard TEXT NOT NULL, PRIMARY KEY (iri, shard)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS source_shard ON source (shard);
+CREATE TABLE IF NOT EXISTS location (
+    iri TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, confidence REAL, tipnr_tag TEXT,
+    shard TEXT NOT NULL, PRIMARY KEY (iri, shard)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS location_tag ON location (tipnr_tag);
+CREATE INDEX IF NOT EXISTS location_shard ON location (shard);
+CREATE TABLE IF NOT EXISTS describes (
+    description TEXT NOT NULL, target TEXT NOT NULL, shard TEXT NOT NULL, PRIMARY KEY (description, target, shard)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS describes_shard ON describes (shard);
 """
 
 
@@ -120,6 +130,15 @@ class Source:
     licence: str
     attribution: str
     url: str | None
+
+
+@dataclass(frozen=True)
+class Location:
+    iri: str
+    latitude: float
+    longitude: float
+    confidence: float | None
+    tipnr_tag: str | None
 
 
 def _placeholders(count: int) -> str:
@@ -216,6 +235,11 @@ _CLAIM_PREDICATES = {
         "licence",
         "attribution",
         "sourceUrl",
+        "latitude",
+        "longitude",
+        "confidence",
+        "tipnrTag",
+        "describes",  # the link of a description to its node; bo:descriptionText is never read (adr-037 amendment)
     ]
 }
 _LABELS = {BO.labelEn, RDFS.label}
@@ -244,7 +268,16 @@ def parse_shard(path: Path, chainable: Iterable[str]) -> dict[str, list]:
             labels.setdefault(s, []).append(o)
         if p in wanted and isinstance(o, URIRef):
             edges.add((str(s), str(p), str(o)))
-    rows: dict[str, list] = {"edge": sorted(edges), "claim": [], "backed": [], "passage": [], "label": [], "source": []}
+    rows: dict[str, list] = {
+        "edge": sorted(edges),
+        "claim": [],
+        "backed": [],
+        "passage": [],
+        "label": [],
+        "source": [],
+        "location": [],
+        "describes": [],
+    }
     for subject in sorted(types, key=str):
         values = props.get(subject, {})
         kinds = {CLAIM_TYPES[t] for t in types[subject] if t in CLAIM_TYPES}
@@ -283,6 +316,20 @@ def parse_shard(path: Path, chainable: Iterable[str]) -> dict[str, list]:
             start, end = _int(values.get(BO.fromOrdinal, [])), _int(values.get(BO.toOrdinal, []))
             if start is not None and end is not None:
                 rows["passage"].append((str(subject), start // 1_000_000, start, end))
+        if BO.Location in types[subject]:
+            lat, lon = _float(values.get(BO.latitude, [])), _float(values.get(BO.longitude, []))
+            if lat is not None and lon is not None:
+                rows["location"].append(
+                    (
+                        str(subject),
+                        lat,
+                        lon,
+                        _float(values.get(BO.confidence, [])),
+                        _first(values.get(BO.tipnrTag, [])),
+                    )
+                )
+        if BO.AiDescription in types[subject]:
+            rows["describes"] += [(str(subject), t) for t in sorted({str(v) for v in values.get(BO.describes, [])})]
         if BO.Source in types[subject]:
             name = _first(values.get(BO.sourceName, []))
             if name is not None:
@@ -316,14 +363,23 @@ def _finished_shards(build: Path) -> list[tuple[str, Path]]:
 
 
 def _insert(db: sqlite3.Connection, path: str, rows: dict[str, list]) -> None:
-    for table, marks in (("edge", 4), ("claim", 14), ("backed", 3), ("passage", 5), ("label", 3), ("source", 6)):
+    for table, marks in (
+        ("edge", 4),
+        ("claim", 14),
+        ("backed", 3),
+        ("passage", 5),
+        ("label", 3),
+        ("source", 6),
+        ("location", 6),
+        ("describes", 3),
+    ):
         db.executemany(
             f"INSERT OR REPLACE INTO {table} VALUES ({_placeholders(marks)})", [(*row, path) for row in rows[table]]
         )
 
 
 def _forget(db: sqlite3.Connection, path: str) -> None:
-    for table in ("edge", "claim", "backed", "passage", "label", "source"):
+    for table in ("edge", "claim", "backed", "passage", "label", "source", "location", "describes"):
         db.execute(f"DELETE FROM {table} WHERE shard = ?", (path,))
     db.execute("DELETE FROM shard WHERE path = ?", (path,))
 
@@ -649,6 +705,41 @@ class GraphStore:
         row = self._db.execute("SELECT text FROM label WHERE iri = ? ORDER BY shard LIMIT 1", (iri,)).fetchone()
         return row[0] if row else None
 
+    def location(self, iri: str) -> Location | None:
+        """The coordinates of a `bo:Location` node, with the confidence and the TIPNR tag where it has them."""
+        row = self._db.execute(
+            "SELECT iri, latitude, longitude, confidence, tipnr_tag FROM location WHERE iri = ? ORDER BY shard LIMIT 1",
+            (iri,),
+        ).fetchone()
+        return Location(*row) if row else None
+
+    def described_node(self, description: str) -> str | None:
+        """The node a `bo:AiDescription` describes (its `bo:describes` link); the description text is not indexed."""
+        row = self._db.execute(
+            "SELECT target FROM describes WHERE description = ? ORDER BY target, shard LIMIT 1", (description,)
+        ).fetchone()
+        return row[0] if row else None
+
+    def counts(self) -> dict[str, int]:
+        """The numbers of indexed locations and description links, counts only."""
+        return {
+            "locations": self._db.execute("SELECT count(DISTINCT iri) FROM location").fetchone()[0],
+            "descriptions": self._db.execute("SELECT count(DISTINCT description) FROM describes").fetchone()[0],
+        }
+
+
+def _counts(db: Path) -> str:
+    """ ", N locations, M description links" for the report of a rebuild; counts only, "" when it cannot be read."""
+    try:
+        store = GraphStore(db)
+    except GraphStoreError:
+        return ""
+    try:
+        found = store.counts()
+    finally:
+        store.close()
+    return f", {found['locations']} locations, {found['descriptions']} description links"
+
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
@@ -664,7 +755,8 @@ def main(argv=None) -> int:
     except GraphStoreError as error:
         print(f"graph_store: {error}", file=sys.stderr)
         return 1
-    print(f"graph_store: {args.out}: {parsed} shards parsed")
+    counts = _counts(Path(args.out))
+    print(f"graph_store: {args.out}: {parsed} shards parsed{counts}")
     return 0
 
 
