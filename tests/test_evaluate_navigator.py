@@ -469,11 +469,12 @@ def test_a_stop_reason_other_than_answer_fails_the_question(keyed, queries, scri
     assert data["must_reach"]["passed"] is False and "passes 0 of 1" in out
 
 
-def test_an_empty_gather_sends_nothing_and_fails_the_question(keyed, queries):
+def test_an_empty_gather_sends_no_thinking_request_only_the_clarification_and_fails_the_question(keyed, queries):
+    # the one request is the clarification (TASK-170); its reply is missing, so code builds the list
     transport = Transport()
     code, _, _ = go(keyed, queries, transport, "--only", "3", retriever=EmptyRetriever())
     data = load(keyed, "q03.json")
-    assert code == 0 and transport.requests == []
+    assert code == 0 and len(transport.requests) == 1
     assert (
         data["stop_reason"] == "empty" and data["must_reach"]["passed"] is False and data["usage"]["input_tokens"] == 0
     )
@@ -749,7 +750,8 @@ def test_a_finished_question_is_skipped_with_no_understanding_call(keyed, querie
 def test_an_empty_gather_still_records_the_understanding_and_sends_one_request(keyed, queries):
     transport = Transport(understanding_reply())
     code, _, _ = go(keyed, queries, transport, "--only", "3", retriever=EmptyRetriever(), understand=True)
-    assert code == 0 and len(transport.requests) == 1 and is_understanding(transport.requests[0])
+    assert code == 0 and len(transport.requests) == 2 and is_understanding(transport.requests[0])
+    assert not is_understanding(transport.requests[1])  # the clarification: an empty gather makes no thinking call
     assert load(keyed, "q03.json")["stop_reason"] == "empty"
 
 

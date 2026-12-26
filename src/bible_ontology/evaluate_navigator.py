@@ -31,6 +31,7 @@ from types import SimpleNamespace
 
 from bible_ontology import (
     ask,
+    clarify,
     cost_guard,
     disambiguate,
     evidence_section,
@@ -50,12 +51,16 @@ from bible_ontology.retrieval_vectors import DEFAULT_MODEL_DIR, OnnxEncoder, Vec
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_QUERIES = ROOT / "validation" / "queries.txt"
+DEFAULT_THEMES = ROOT / "validation" / "themes.json"  # the owner's theme file, untracked (design 15.1)
 PASS_LINE = "at least 10 of 13 pass: propose the default switch as a later Work Item (not done here)"
 EVAL_WARNINGS = {
     "thinking": (
         "Warning: every question is sent to DeepSeek in two calls (adr-039): first the question alone, then the "
-        "question with the graph facts and the verse text found for it. The run files go to --out, outside the "
-        "repository, and may quote verses; the saved understanding items go to --out/understanding."
+        "question with the graph facts and the verse text found for it; a third small call (the part texts and up to "
+        "12 graph topic labels, no verse text) is made only when nothing is found or a literal part is not found "
+        "(--no-clarify skips it), and the cost guard allows at most three requests and 0.08 US dollars per question. "
+        "The run files go to --out, outside the repository, and may quote verses; the saved understanding items, "
+        "plans and clarifications go to --out/understanding, --out/plan and --out/clarify."
     ),
     "thinking-off": (
         "Warning: every question, the graph facts and the verse text found for it are sent to DeepSeek in one call per "
@@ -466,9 +471,43 @@ def save_understanding(out_dir: Path, number: int, understanding) -> None:
     write_atomic(folder / f"{number}.json", data)
 
 
+def plan_file(plan) -> dict:
+    """The saved plan: the format `gather_replay --plan` reads (`parts` and `status`), the texts included."""
+    parts = [
+        {
+            "id": p.id, "layer": p.layer, "text": p.text, "kind": p.kind, "reason": p.reason,
+            "names": list(p.names), "topics": list(p.topics), "phrases": list(p.phrases),
+        }
+        for p in getattr(plan, "parts", ())
+    ]  # fmt: skip
+    return {"parts": parts, "status": plan.status}
+
+
+def save_plan(out_dir: Path, number: int, plan) -> None:
+    """`plan/<number>.json`: the validated plan, in `--out` only (the part texts come from the owner's questions)."""
+    folder = out_dir / "plan"
+    folder.mkdir(parents=True, exist_ok=True)
+    write_atomic(folder / f"{number}.json", plan_file(plan))
+
+
+def save_clarify(out_dir: Path, number: int, clarification) -> None:
+    """`clarify/<number>.json`: the validated clarification items; `not-run` when the call did not trigger."""
+    folder = out_dir / "clarify"
+    folder.mkdir(parents=True, exist_ok=True)
+    if clarification is None:
+        data = {"status": "not-run", "source": "", "items": []}
+    else:
+        data = {
+            "status": clarification.status,
+            "source": clarification.source,
+            "items": [{"question": i.question, "focus": i.focus} for i in clarification.items],
+        }
+    write_atomic(folder / f"{number}.json", data)
+
+
 def thinking_record(
     number: int, question: str, pivots, gathered, outcome, books, table=None, elapsed: float = 0.0, understanding=None,
-    related=None,
+    related=None, plain_references=None, cost=None,
 ):  # fmt: skip
     """The run file of a thinking question: pivots by kind, evidence ids, kinds, references and routes, usage, time.
 
@@ -493,6 +532,7 @@ def thinking_record(
             "chunks": [ask.file_chunk(chunk, redact) for chunk in evidence.trace],
             "filter": dict(evidence.filter_row),
             "notes": list(evidence.notes),
+            "chunk_parts": {chunk.id: list(chunk.serves) for chunk in evidence.chunks},
         },
         "usage": {
             "input_tokens": (hit or 0) + (miss or 0),
@@ -512,6 +552,11 @@ def thinking_record(
         # never verse text
         "evidence_section": ask.file_section_row(outcome.section, redact) if outcome.section is not None else None,
         "related": related.row() if related is not None else None,
+        # the deep-theme report reads these (TASK-170): the coverage line, the evidence of the plan-less gather
+        # (references only; None without a plan) and what the calls cost against the guard
+        "coverage": [list(entry) for entry in outcome.coverage],
+        "plain_references": list(plain_references) if plain_references is not None else None,
+        "cost": cost,
         "must_reach": check_must_reach(
             number,
             outcome.content,
@@ -548,6 +593,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-understanding", action="store_true",
         help="thinking: skip the understanding call before the gather (default: one small call per question)",
+    )  # fmt: skip
+    parser.add_argument(
+        "--no-clarify", action="store_true",
+        help="thinking: no clarification call when nothing or a part is not found (the code-built list is saved)",
+    )  # fmt: skip
+    parser.add_argument(
+        "--themes", default=str(DEFAULT_THEMES),
+        help="the owner's theme file for the deep-theme report (never committed); a missing file skips the report",
     )  # fmt: skip
     parser.add_argument("--retrieval", default=str(DEFAULT_OUT), help="the folder of the retrieval dataset")
     parser.add_argument("--build", default="build", help="the build folder of finished shards")
@@ -679,6 +732,13 @@ def _run(args, run, retriever, make_encoder, out) -> int:
         print(run.estimate, file=out)
         print(f"Graph index: {index}: {parsed} shards parsed; {len(bible)} verses loaded.", file=out)
         books = ask.default_books(bible)
+        from bible_ontology import evaluate_themes  # here only: that module imports this one
+
+        try:  # a malformed theme file stops the run before any request is sent
+            themes = evaluate_themes.load_themes(Path(args.themes), books, len(run.questions))
+        except evaluate_themes.ThemeFileError as error:
+            print(f"evaluate: {error}", file=sys.stderr)
+            return 2
         language = ask.language_name(args.language)
         if args.agent == "navigator":
             navigator = run.navigator_module.Navigator(
@@ -697,20 +757,32 @@ def _run(args, run, retriever, make_encoder, out) -> int:
             agent_errors = (Exception,)
 
             send_understand = run.transport or thinking_plan.urllib_plan_transport
+            send_clarify = run.transport or clarify.urllib_clarify_transport
 
             def ask_one(question: str, number: int) -> dict | None:
                 started = time.monotonic()
+                guard = cost_guard.CostGuard()  # one account per question: the cap and at most three requests
+                plan_send, think_send, clarify_send = (
+                    cost_guard.guarded(call, guard) for call in (send_understand, send, send_clarify)
+                )
                 understanding = None
                 if run.understand:
-                    understanding = thinking_plan.plan(question, send_understand, run.key, books)
+                    understanding = thinking_plan.plan(question, plan_send, run.key, books)
                     save_understanding(run.out_dir, number, understanding)
+                    save_plan(run.out_dir, number, understanding)
                 pivots = thinking_gather.question_pivots(question, books)
                 gathered = thinking_gather.gather(
                     pivots, thinking_gather.gather_session(store, bible, retriever), retriever,
                     question=question, understanding=understanding,
                 )  # fmt: skip
+                plain_references = None
+                if thinking_answer.plan_parts(understanding):  # the same question on the code pivots alone (offline)
+                    plain = thinking_gather.gather(
+                        pivots, thinking_gather.gather_session(store, bible, retriever), retriever, question=question
+                    )
+                    plain_references = thinking_answer.build_evidence(plain, "EVAL", None).verse_refs
                 outcome = thinking_answer.answer_question(
-                    question, language, gathered, send, run.key,
+                    question, language, gathered, think_send, run.key,
                     citations_checker=lambda text, read: ask.check_citations(text, read, books),
                     layers=thinking_answer.plan_layers(understanding),
                     parts=thinking_answer.plan_parts(understanding),
@@ -725,8 +797,30 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                     if outcome.section is not None
                     else None
                 )
+                clarification = clarify.run(
+                    question, language, thinking_answer.plan_parts(understanding), outcome, related, clarify_send,
+                    run.key, enabled=not args.no_clarify, books=books,
+                )  # fmt: skip
+                if clarification is not None or run.understand:  # a plan-less run with nothing to ask leaves no file
+                    save_clarify(run.out_dir, number, clarification)
+                cost = {
+                    "requests": guard.requests,
+                    "estimate_usd": round(guard.spent, 5),
+                    "cap_usd": cost_guard.MAX_QUESTION_COST,
+                }
                 return thinking_record(
-                    number, question, pivots, gathered, outcome, books, run.table, elapsed, understanding, related
+                    number,
+                    question,
+                    pivots,
+                    gathered,
+                    outcome,
+                    books,
+                    run.table,
+                    elapsed,
+                    understanding,
+                    related,
+                    plain_references,
+                    cost,
                 )
 
         failed = 0
@@ -763,9 +857,44 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                 run.out_dir / "summary.json", build_summary(range(1, len(run.questions) + 1), run.out_dir, args.agent)
             )
         print(format_summary(build_summary(run.numbers, run.out_dir, args.agent)), file=out)
+        if args.agent == "thinking":
+            _report_deep(run, args, themes, books, out, evaluate_themes)
         return 1 if failed else 0
     finally:
         store.close()
+
+
+def cost_line(records: Sequence[dict]) -> str | None:
+    """The cost estimate of the calls made, in total and against the guard (None when no record holds a cost)."""
+    costs = [r["cost"] for r in records if isinstance(r.get("cost"), dict)]
+    if not costs:
+        return None
+    total = sum(c["estimate_usd"] for c in costs)
+    cap = cost_guard.MAX_QUESTION_COST
+    return (
+        f"Cost estimate of the calls made: {len(costs)} questions, {sum(c['requests'] for c in costs)} requests, "
+        f"${total:.4f} in total against the guard of ${cap} per question (${cap * len(costs):.2f} for {len(costs)} "
+        f"questions); the highest question ${max(c['estimate_usd'] for c in costs):.4f}"
+    )
+
+
+def _report_deep(run, args, themes, books, out, evaluate_themes) -> None:
+    """The cost line and the deep-theme report from the run files of the selected questions. Never changes the exit code."""
+    records = []
+    for number in run.numbers:
+        path = run_path(run.out_dir, number)
+        if is_complete(path, number, args.agent):
+            records.append(_load(path))
+    line = cost_line(records)
+    if line:
+        print(line, file=out)
+    if themes is None:
+        print(evaluate_themes.skipped_line(args.themes), file=out)
+        return
+    views = [evaluate_themes.view_from_record(record) for record in records]
+    report = evaluate_themes.report_for(views, themes, books, run.table)
+    write_atomic(run.out_dir / "deep_themes.json", report)
+    print(evaluate_themes.format_deep_report(report), file=out)
 
 
 if __name__ == "__main__":
