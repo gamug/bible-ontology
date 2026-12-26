@@ -17,6 +17,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 import rdflib
 from rdflib import RDF, RDFS, URIRef
@@ -712,6 +713,66 @@ class GraphStore:
             (iri,),
         ).fetchone()
         return Location(*row) if row else None
+
+    def locations_by_tag(self, tag: str, limit: int = 3) -> list[Location]:
+        """The geocoded locations whose TIPNR tag equals this one (the exact-tag join of adr-022), the most confident
+        first, then by IRI; `limit` 1..10. A location with no tag is never returned."""
+        if not tag:
+            return []
+        limit = max(1, min(10, _whole(limit, 3)))
+        rows = self._db.execute(
+            "SELECT iri, latitude, longitude, confidence, tipnr_tag FROM location WHERE tipnr_tag = ? "
+            "GROUP BY iri ORDER BY confidence IS NULL, confidence DESC, iri LIMIT ?",
+            (tag, limit),
+        ).fetchall()
+        return [Location(*row) for row in rows]
+
+    def place_match_count(self) -> int:
+        """The number of `PlaceMatch` claims of the local `place-match` source (never `place-match-ai`)."""
+        return self._db.execute(
+            "SELECT count(DISTINCT iri) FROM claim WHERE kind = 'PlaceMatch' AND method = 'name-match' "
+            "AND shard LIKE 'place-match/%'"
+        ).fetchone()[0]
+
+    def place_match_locations(self, place: str, limit: int = 3) -> list[Location]:
+        """The coordinates of the geocoded places that the `place-match` claims name this TIPNR place for.
+
+        A claim runs from the geocoded place (its id is the end of the subject IRI) to the TIPNR place, which is why it
+        is read through the object; the geocoded locations are the `openbible-<id>-...` nodes. Most confident first,
+        then by IRI; `limit` 1..10. Only claims of the `place-match` source with method `name-match` count.
+        """
+        limit = max(1, min(10, _whole(limit, 3)))
+        subjects = [
+            row[0]
+            for row in self._db.execute(
+                "SELECT DISTINCT subject FROM claim WHERE kind = 'PlaceMatch' AND method = 'name-match' "
+                "AND shard LIKE 'place-match/%' AND object = ? ORDER BY subject LIMIT 5",
+                (place,),
+            )
+        ]
+        found: dict[str, Location] = {}
+        for subject in subjects:
+            ident = unquote(subject.rsplit("/", 1)[-1])
+            start = subject.split("/id/", 1)[0] + "/id/location/" + quote(f"openbible-{ident}-", safe="")
+            for row in self._db.execute(
+                "SELECT iri, latitude, longitude, confidence, tipnr_tag FROM location WHERE iri >= ? AND iri < ? "
+                "GROUP BY iri",
+                (start, start + "\uffff"),
+            ):
+                found.setdefault(row[0], Location(*row))
+        ranked = sorted(found.values(), key=lambda loc: (loc.confidence is None, -(loc.confidence or 0), loc.iri))
+        return ranked[:limit]
+
+    def location_source(self, iri: str) -> Source | None:
+        """The `Source` of the folder (`geocoding`, `tipnr`) whose shard holds this location, or None."""
+        row = self._db.execute("SELECT shard FROM location WHERE iri = ? ORDER BY shard LIMIT 1", (iri,)).fetchone()
+        if not row:
+            return None
+        found = self._db.execute(
+            "SELECT iri, label, licence, attribution, url FROM source WHERE shard LIKE ? ORDER BY iri, shard LIMIT 1",
+            (row[0].split("/", 1)[0] + "/%",),
+        ).fetchone()
+        return Source(*found) if found else None
 
     def described_node(self, description: str) -> str | None:
         """The node a `bo:AiDescription` describes (its `bo:describes` link); the description text is not indexed."""
