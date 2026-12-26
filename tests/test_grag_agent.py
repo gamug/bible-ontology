@@ -738,7 +738,8 @@ def test_a_numbered_book_whose_chapter_does_not_exist_falls_back_to_the_plain_bo
 def test_a_whole_chapter_followed_by_a_lower_case_word_is_not_a_reference():
     books = {"juan": 43, "1 juan": 62, "2 juan": 63, "3 juan": 64}
     assert parse_references("compré 2 Juan 3 libros", books) == []
-    assert parse_references("Juan 3 libros y 5:16", books) == []
+    assert parse_references("Juan 3 es el texto", books) == [(43_003_001, 43_003_999)]
+    assert parse_references("Lee Mateo 5 para aprender", {**books, "mateo": 40}) == [(40_005_001, 40_005_999)]
     assert parse_references("Juan 3. Luego", books) == [(43_003_001, 43_003_999)]
 
 
@@ -746,3 +747,8 @@ def test_the_answer_prompt_names_the_language_in_full():
     system = answer_prompt(Evidence("q?", (), (), (), ()), "es")[0]["content"]
     assert "Answer in Spanish" in system
     assert "Answer in xx" in answer_prompt(Evidence("q?", (), (), (), ()), "xx")[0]["content"]
+
+
+def test_a_numbered_book_chapter_that_does_not_exist_reads_the_plain_book_with_its_verse():
+    books = {"juan": 43, "3 juan": 64}
+    assert parse_references("versículo 3 Juan 3:5", books) == [(43_003_005, 43_003_005)]

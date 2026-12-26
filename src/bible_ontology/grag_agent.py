@@ -236,7 +236,7 @@ CHAPTERS = dict(
             1,
             22,
         ),
-        strict=False,
+        strict=True,
     )
 )
 
@@ -391,8 +391,13 @@ def parse_references(text: str, books: Mapping[str, int]) -> list[tuple[int, int
             order = _lookup(tokens[1:], table)  # "3 Juan 5:16": 3JN has one chapter, so the book is Juan
             if order is None:
                 continue
-        if not (match["v1"] or match["v2"]) and (word := _LOWER_WORD.match(text, match.end())) and word[1].islower():
-            continue  # "2 Juan 3 libros": a whole chapter followed by a lower-case word is a number in a sentence
+        if (
+            not (match["v1"] or match["v2"])
+            and re.search(r"(?<![\d\w])[1-3]\s+$", text[: match.start()])
+            and (word := _LOWER_WORD.match(text, match.end()))
+            and word[1].islower()
+        ):
+            continue  # "2 Juan 3 libros": a lone digit, then a whole chapter and a lower-case word, is a count
         base = order * 1_000_000
         chapter, verse, end_chapter, end = (int(match[g]) if match[g] else None for g in ("c1", "v1", "c2", "v2"))
         if verse is None and end is not None:  # "Gen 1-3": chapters
