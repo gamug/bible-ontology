@@ -462,7 +462,7 @@ class _Gather:
         if iri in self.facts or len(self.facts) < GATHER_MAX_FACTS:
             return
         for held in reversed(list(self.facts)):
-            if not self.facts[held].routes and held not in self.seeds:
+            if not self.facts[held].routes:
                 del self.facts[held]
                 return
 

@@ -51,7 +51,11 @@ class FilterResult:
     drops: tuple[Drop, ...]  # in the order the chunks were dropped
 
     def row(self) -> dict:
-        """The `filter` stage row: per reason and per part the count and the ids; counts, ids and references only."""
+        """The `filter` stage row: per reason and per part the count and the ids; counts, ids and references only.
+
+        A reason's `count` is the number of distinct chunks dropped; a part's `count` is per tag, so a chunk serving
+        several parts counts once in the reason and once under each part, and the two can differ.
+        """
         reasons: dict[str, dict] = {}
         for reason in REASONS:
             mine = [d for d in self.drops if d.reason == reason]
