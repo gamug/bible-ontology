@@ -288,16 +288,16 @@ def test_the_topic_check_compares_the_decoded_id():
 
 
 def test_a_model_verse_is_counted_apart_and_is_not_a_round_one_verse():
-    from types import SimpleNamespace
-
     from bible_ontology.thinking_gather import Verse
 
     verses = (
         Verse("GEN 1:1", 1001001, "t", ("r",), False),
         Verse("JHN 3:16", 43003016, "t", ("m",), False, False, True),
     )
-    gathered = SimpleNamespace(verses=verses, counts=(("read_verses", 2),), notes=())
-    evidence = SimpleNamespace(verse_refs=("GEN 1:1", "JHN 3:16"), verse_count=2, fact_count=0, text="x")
+    from bible_ontology.thinking_gather import GatherResult
+
+    gathered = GatherResult(verses, (), (), (), (("read_verses", 2),))
+    evidence = replay.thinking_answer.build_evidence(gathered, replay.TOKEN)
     table = {1: (ev.read("GEN 1:1"), ev.read("JHN 3:16"))}
     row = replay.question_row(1, gathered, evidence, None, table)
     assert [(i["in_evidence"], i["in_round_one"]) for i in row["items"]] == [(True, True), (True, False)]
@@ -405,3 +405,15 @@ def test_the_switch_is_reset_when_the_replay_ends_even_on_a_failure(world, queri
     with pytest.raises(ZeroDivisionError):
         replayed(world, queries, "--same-label-seed")
     assert thinking_gather.SAME_LABEL_SEED is False
+
+
+def test_a_row_reports_the_unrouted_drops_and_the_coverage_without_that_rule(world, queries):
+    code, out, err = replayed(world, queries)
+    assert code == 0, err
+    for row in report(world)["questions"]:
+        assert isinstance(row["unrouted_dropped"], int)
+        assert [i["item"] for i in row["items_without_rule2"]] == [i["item"] for i in row["items"]]
+        assert isinstance(row["facts_without_rule2"], int) and row["facts_without_rule2"] >= row["facts"]
+    totals = report(world)["totals"]
+    assert totals["items_in_evidence_without_rule2"] >= 0 and totals["unrouted_dropped"] >= 0
+    assert "unrouted" in out

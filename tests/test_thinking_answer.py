@@ -564,3 +564,58 @@ def test_over_the_total_cap_model_verses_go_first_then_model_facts_then_the_code
         if left_model_verses or left_model_facts:
             assert code_intact  # a model item is still there, so no code fact or verse has gone
     assert seen_model_verse_drop and seen_model_fact_drop
+
+
+# ---- TASK-165: the filtering stage behind `build_evidence` --------------------------------------------------------
+
+
+def test_build_evidence_drops_unrouted_facts_first_notes_it_and_keeps_the_filter_row():
+    unrouted = fact("Ghost", iri="x:ghost", routes=(), links=("topicPassage GEN 4:8 (votes 3)",))
+    evidence = build_evidence(gathered(facts=[fact("Cain"), unrouted], verses=[verse("GEN 4:8")]), TOKEN)
+    assert "Ghost" not in evidence.text and evidence.fact_count == 1 and evidence.dropped_facts == 1
+    assert any("1 unrouted fact chunks dropped" in note for note in evidence.notes)
+    row = evidence.filter_row
+    assert row["tool"] == "filter" and row["reasons"]["unrouted"]["parts"] == {"Q": {"count": 1, "ids": ["x:ghost"]}}
+    assert "Ghost" not in json.dumps(row)
+    assert [chunk["references"] for chunk in evidence.trace if chunk["kind"] == "fact"] == [["x:1"]]
+
+
+def test_the_switch_keeps_the_unrouted_facts_for_the_replay_comparison():
+    unrouted = fact("Ghost", iri="x:ghost", routes=(), links=("topicPassage GEN 4:8 (votes 3)",))
+    evidence = build_evidence(gathered(facts=[unrouted], verses=[verse("GEN 4:8")]), TOKEN, unrouted_first=False)
+    assert "Ghost" in evidence.text and evidence.filter_row["reasons"]["unrouted"]["count"] == 0
+
+
+def test_the_layers_of_the_plan_make_a_theme_go_before_a_literal_plan_chunk(monkeypatch):
+    layers = {"L1": "literal", "T1": "underlying"}
+    verses = [verse("GEN 4:8", "c" * 200)]
+    verses.append(verse("GEN 5:1", "l" * 200, routes=("suggested by the model for L1: a",), model=True))
+    verses += [
+        verse(f"EXO 1:{n}", "t" * 200, routes=("suggested by the model for T1: b",), model=True)
+        for n in (1, 3, 5, 7, 9)
+    ]
+    full = len(build_evidence(gathered(verses=verses, model_phase=True), TOKEN, layers).text)
+    monkeypatch.setattr(
+        thinking_answer, "MAX_EVIDENCE_CHARS", full - 3 - len(f"<<<DATA-{TOKEN}\n\nDATA-{TOKEN}>>>") - 1
+    )
+    evidence = build_evidence(gathered(verses=verses, model_phase=True), TOKEN, layers)
+    assert set(evidence.verse_refs) == {"GEN 4:8", "GEN 5:1", "EXO 1:1", "EXO 1:3", "EXO 1:5", "EXO 1:7"}
+    assert evidence.filter_row["reasons"]["chars"]["parts"] == {"T1": {"count": 1, "ids": ["EXO 1:9"]}}
+
+
+def test_plan_layers_reads_the_part_ids_and_layers_only():
+    from types import SimpleNamespace
+
+    plan = SimpleNamespace(
+        parts=(SimpleNamespace(id="L1", layer="literal"), SimpleNamespace(id="T1", layer="underlying"))
+    )
+    assert thinking_answer.plan_layers(plan) == {"L1": "literal", "T1": "underlying"}
+    assert thinking_answer.plan_layers(None) is None
+    assert thinking_answer.plan_layers(SimpleNamespace(parts=())) is None
+
+
+def test_answer_question_filters_with_the_layers_it_is_given():
+    layers = {"L1": "literal"}
+    result = gathered(verses=[verse("GEN 4:8")], facts=[fact("Ghost", iri="x:g", routes=(), links=("a b",))])
+    out = answer_question("q", "es", result, lambda r, k: reply(), KEY, token=TOKEN, layers=layers)
+    assert out.evidence.fact_count == 0 and out.evidence.filter_row["reasons"]["unrouted"]["count"] == 1

@@ -1774,3 +1774,87 @@ def test_a_node_two_parts_seed_gets_one_fact_chunk(store3, bible):
     result = with_model(store3, bible, pivots(), planned(literal("L1", names=("Ada",)), literal("L2", names=("Ada",))))
     labels = model_facts(result)
     assert labels and len(labels) == len(set(labels))
+
+
+# --- TASK-165: an unrouted fact never takes the slot of a routed one (design section 6, decision 3)
+
+
+def _worker(store, bible):
+    return thinking_gather._Gather(pivots(), gather_session(store, bible, None), None, "")
+
+
+def test_a_routed_fact_takes_the_slot_of_the_last_added_unrouted_fact_when_the_cap_is_full(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 3)
+    worker = _worker(store, bible)
+    for name in ("u1", "u2", "u3"):
+        worker.fact(f"x:{name}").links.append("topicPassage GEN 1:1 (votes 3)")  # links, no route
+    worker.seed("x:routed", "reverse topics of GEN 1:1", set())
+    assert list(worker.facts) == ["x:u1", "x:u2", "x:routed"]  # u3, the last added, went
+    assert worker.facts["x:routed"].routes == ["reverse topics of GEN 1:1"]
+
+
+def test_a_routed_fact_is_never_evicted_by_an_unrouted_one_or_by_a_full_cap_of_routed_ones(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 2)
+    worker = _worker(store, bible)
+    worker.seed("x:a", "r", set())
+    worker.seed("x:b", "r", set())
+    worker.fact("x:unrouted")  # past the cap: detached, never stored
+    worker.seed("x:c", "r", set())  # no unrouted fact to give a slot
+    assert list(worker.facts) == ["x:a", "x:b"]
+
+
+def test_the_eviction_is_the_same_on_every_run(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 2)
+
+    def once():
+        worker = _worker(store, bible)
+        worker.fact("x:u1").links.append("a b")
+        worker.fact("x:u2").links.append("a b")
+        worker.seed("x:r1", "r", set())
+        worker.seed("x:r2", "r", set())
+        return list(worker.facts)
+
+    assert once() == once() == ["x:r1", "x:r2"]
+
+
+@pytest.mark.parametrize("held", [79, 80, 81])
+def test_a_routed_reverse_topic_fact_keeps_its_links_parent_and_source_at_the_cap(store, bible, monkeypatch, held):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 80)
+    worker = _worker(store, bible)
+    for number in range(min(held, 80)):
+        worker.fact(f"x:u{number}").links.append("topicPassage GEN 1:1 (votes 1)")
+    claim = SimpleNamespace(subject="x:new", votes=7, score=None, source=None)
+    monkeypatch.setattr(worker, "anchors", lambda: [(1001001, 1001001)])
+    worker.cands[(1001001, 1001001)] = thinking_gather._Cand()
+    monkeypatch.setattr(
+        worker,
+        "safe",
+        lambda name, *a: (
+            [claim] if name == "claims_to_range" and a[2] == [thinking_gather.BO_NS + "topicPassage"]
+            else [SimpleNamespace(object="x:parent")] if name == "neighbours" else []
+        ),
+    )  # fmt: skip
+    monkeypatch.setattr(worker.store, "label", lambda iri: {"x:parent": "Parent label"}.get(iri))
+    worker.reverse()
+    made = worker.facts["x:new"]
+    assert made.routes and made.parent == "Parent label" and made.source == "Nave's topic"
+    assert any(link.startswith("topicPassage") and "votes 7" in link for link in made.links)
+    assert len(worker.facts) <= 80
+
+
+def test_a_node_that_will_not_be_seeded_evicts_nothing(store, bible, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_FACTS", 2)
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_SEEDS", 0)
+    worker = _worker(store, bible)
+    worker.fact("x:u1").links.append("a b")
+    worker.fact("x:u2").links.append("a b")
+    claim = SimpleNamespace(subject="x:new", votes=1, score=None, source=None)
+    monkeypatch.setattr(worker, "anchors", lambda: [(1001001, 1001001)])
+    worker.cands[(1001001, 1001001)] = thinking_gather._Cand()
+    monkeypatch.setattr(worker, "safe", lambda name, *a: [claim] if name == "claims_to_range" else [])
+    worker.reverse()
+    assert list(worker.facts) == ["x:u1", "x:u2"]

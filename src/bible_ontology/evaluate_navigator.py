@@ -493,6 +493,7 @@ def thinking_record(
             "verses": evidence.verse_count,
             "references": list(evidence.verse_refs),
             "chunks": [ask.file_chunk(chunk, redact) for chunk in evidence.trace],
+            "filter": dict(evidence.filter_row),
             "notes": list(evidence.notes),
         },
         "usage": {
@@ -709,6 +710,7 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                 outcome = thinking_answer.answer_question(
                     question, language, gathered, send, run.key,
                     citations_checker=lambda text, read: ask.check_citations(text, read, books),
+                    layers=thinking_answer.plan_layers(understanding),
                 )  # fmt: skip
                 if outcome.stop_reason == "error":
                     raise AgentFailed(outcome.error_type)

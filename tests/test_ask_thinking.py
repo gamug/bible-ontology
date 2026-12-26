@@ -175,6 +175,8 @@ def test_the_trace_file_has_json_rows_without_text_prompt_thinking_or_key(keyed)
     assert rows and all("tool" in row for row in rows)
     tools = [row["tool"] for row in rows]
     assert "read_verses" in tools and tools[-3:] == ["pivots", "evidence", "think"]
+    assert tools[-4] == "filter"  # the filtering stage row, before the pivots (TASK-165)
+    assert set(rows[-4]["reasons"]) == {"unrouted", "cap", "chars", "duplicate"} and "text" not in rows[-4]
     pivots = rows[-3]
     assert pivots["counts"]["references"] == 1 and pivots["counts"]["names"] == 1
     assert "words" not in pivots  # the question words are for the console only

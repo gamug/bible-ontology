@@ -456,11 +456,22 @@ class _Gather:
             self.facts[iri] = made
         return self.facts[iri]
 
+    def _make_room(self, iri: str) -> None:
+        """A routed fact never loses its slot to an unrouted one: with the cap full, the last-added unrouted fact makes
+        room for the node about to get a route (design section 6, decision 3 of 2026-12-25)."""
+        if iri in self.facts or len(self.facts) < GATHER_MAX_FACTS:
+            return
+        for held in reversed(list(self.facts)):
+            if not self.facts[held].routes:
+                del self.facts[held]
+                return
+
     def seed(self, iri: str, route: str, pivots: set[str], marks: tuple[str, ...] = (), reserve: int = 0) -> None:
         """Keep a node as a seed; `reserve` slots of the cap stay free for the later steps."""
         if iri not in self.seeds and len(self.seeds) >= GATHER_MAX_SEEDS - reserve:
             self.note(f"seeds: budget of {GATHER_MAX_SEEDS - reserve} reached")
             return
+        self._make_room(iri)
         fact = self.fact(iri)
         _add_once(fact.routes, route)
         for mark in marks:
@@ -701,6 +712,8 @@ class _Gather:
             pivots = self.cands[span].pivots
             for predicate, source_name in _TOPIC_PREDICATES.items():
                 for claim in self.safe("claims_to_range", *span, [BO_NS + predicate], GATHER_REVERSE_CLAIMS):
+                    if claim.subject in self.seeds or len(self.seeds) < GATHER_MAX_SEEDS:  # it will be seeded
+                        self._make_room(claim.subject)  # so the chunk below is built attached, not detached
                     self._topic_fact(claim, predicate, source_name, where)
                     self.seed(claim.subject, f"reverse topics of {where}", set(pivots))
 
@@ -924,6 +937,7 @@ class _Gather:
                 if len(self.seeds2) >= GATHER_ROUND2_SEEDS:
                     self.note(f"round 2 seeds: budget of {GATHER_ROUND2_SEEDS} reached")
                     return
+                self._make_room(iri)
                 fact = self.fact(iri)
                 route = f"round 2 semantic search of the window {window[:40]}"
                 _add_once(fact.routes, route)
@@ -964,6 +978,7 @@ class _Gather:
                 if len(self.bible.range(*span, limit=GATHER_ENCLOSING_MAX + 1)) > GATHER_ENCLOSING_MAX:
                     continue
                 predicate = _tail(claim.predicate)
+                self._make_room(claim.subject)  # this fact is about to get a route
                 fact = self._topic_fact(claim, predicate, _TOPIC_PREDICATES.get(predicate, predicate), where)
                 route = f"round 2 passage of {fact.label} that encloses {where}"
                 _add_once(fact.routes, route)
