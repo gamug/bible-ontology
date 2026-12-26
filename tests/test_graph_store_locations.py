@@ -27,6 +27,8 @@ id:desc2 a bo:AiDescription ; bo:describes id:person1 ; bo:descriptionText "SECR
 GEO = """
 id:geo1 a bo:Location ; bo:latitude "31.71"^^xsd:decimal ; bo:longitude "35.21"^^xsd:decimal ;
     bo:confidence "0.9"^^xsd:decimal ; bo:tipnrTag "Jerusalem@Jos.15.8" ; bo:source id:src1 .
+id:onlylat a bo:Location ; bo:latitude "1.0"^^xsd:decimal .
+id:onlylon a bo:Location ; bo:longitude "2.0"^^xsd:decimal .
 id:geo2 a bo:Location ; bo:latitude "-1.5"^^xsd:decimal ; bo:longitude "20"^^xsd:decimal .
 """
 
@@ -176,3 +178,80 @@ def test_the_two_new_queries_count_against_the_allowance(world):
         assert any("route" in note for note in notes)
     finally:
         store.close()
+
+
+def test_the_version_is_pinned_and_a_version_2_index_is_stale(world):
+    assert graph_store.VERSION == 3
+    _, ontology, db = world
+    chainable = sorted(graph_store.read_chainable(ontology))
+    db.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(db)) as old:
+        old.executescript(
+            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+            "CREATE TABLE shard (path TEXT PRIMARY KEY, sha256 TEXT NOT NULL, rdflib TEXT NOT NULL);"
+            "INSERT INTO meta VALUES ('complete', '1');"
+        )
+        old.execute("INSERT INTO meta VALUES ('stamp', ?)", (json.dumps({"version": 2, "chainable": chainable}),))
+        old.commit()
+    assert make(world) == 2
+    store = GraphStore(db)
+    try:
+        assert store.counts() == {"locations": 3, "descriptions": 2}
+    finally:
+        store.close()
+
+
+def test_a_location_with_only_one_coordinate_is_not_indexed(world):
+    make(world)
+    store = GraphStore(world[2])
+    try:
+        assert store.location(ID + "onlylat") is None
+        assert store.location(ID + "onlylon") is None
+    finally:
+        store.close()
+
+
+def test_a_location_in_two_shards_is_counted_once(world):
+    build, _, db = world
+    shard(
+        build,
+        "other",
+        "location-0001.ttl",
+        'id:geo1 a bo:Location ; bo:latitude "31.71"^^xsd:decimal ; bo:longitude "35.21"^^xsd:decimal .\n',
+    )
+    assert make(world) == 3
+    store = GraphStore(db)
+    try:
+        assert store.counts()["locations"] == 3
+    finally:
+        store.close()
+
+
+def test_a_changed_shard_loses_its_old_location_and_description_rows(world):
+    make(world)
+    build, _, db = world
+    shard(
+        build,
+        "tipnr",
+        "all-0001.ttl",
+        TIPNR.replace("id:loc1 a bo:Location", "id:loc9 a bo:Location").replace("desc2", "desc9"),
+    )
+    assert make(world) == 1
+    store = GraphStore(db)
+    try:
+        assert store.location(ID + "loc1") is None and store.location(ID + "loc9") is not None
+        assert store.described_node(ID + "desc2") is None and store.described_node(ID + "desc9") is not None
+    finally:
+        store.close()
+
+
+def test_the_progress_bar_path_runs_without_error(world, capsys):
+    from bible_ontology import progress
+
+    progress.enable(True)
+    try:
+        build, ontology, db = world
+        assert graph_store.build_index(build, db, ontology, progress=True) == 2
+    finally:
+        progress.enable(False)
+    assert "SECRET" not in capsys.readouterr().err

@@ -729,7 +729,7 @@ class GraphStore:
 
 
 def _counts(db: Path) -> str:
-    """ ", N locations, M description links" for the report of a rebuild; counts only, "" when it cannot be read."""
+    """The text ", N locations, M description links" for the report of a rebuild; counts only, "" when it cannot be read."""
     try:
         store = GraphStore(db)
     except GraphStoreError:

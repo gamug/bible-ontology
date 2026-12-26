@@ -239,9 +239,8 @@ GATHER_RESERVE_SEMANTIC = 2  # seed slots the name steps leave free for the sema
 GATHER_BRIDGE_PIVOTS = 4  # pivots whose hits are bridged to graph nodes
 GATHER_BRIDGE_HITS = 20  # hit verses looked at per bridged pivot
 GATHER_BRIDGE_QUERIES = 80  # store queries of the bridge
-ROUTE_STORE_QUERIES = (
-    26  # local store queries of the plan-phase routes per question, outside GATHER_MAX_CALLS (design 5.1)
-)
+# local store queries of the plan-phase routes per question, outside GATHER_MAX_CALLS (design 5.1)
+ROUTE_STORE_QUERIES = 26
 GATHER_BRIDGE_SHARE = 0.5  # share of the hit verses a person must occur in
 GATHER_BRIDGE_MIN_HITS = 2  # and at least this many
 GATHER_REVERSE_VERSES = 12  # verses whose topics are fetched, once per source
