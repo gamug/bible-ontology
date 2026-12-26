@@ -224,3 +224,56 @@ def test_an_unstructured_reply_is_kept_as_written_with_its_ids_mapped():
 def test_no_plan_no_coverage():
     out, _ = run("Respuesta\nCain [V1]\n\nLo que no se encontro\nNada", parts=())
     assert out.coverage == () and "Cobertura" not in out.content and "Respuesta" in out.content
+
+
+# ---- round 1 review -------------------------------------------------------------------------------------------------
+
+
+def test_a_fallback_plan_sends_the_request_of_no_plan():
+    from bible_ontology.thinking_answer import plan_layers, plan_parts
+    from bible_ontology.thinking_plan import fallback_plan
+
+    plan = fallback_plan("Quien?", "transport")
+    sent = Scripted(reply("Respuesta\nA [V1]"))
+    answer_question(
+        "Quien?", "Spanish", result(), sent, KEY, token=TOKEN, layers=plan_layers(plan), parts=plan_parts(plan)
+    )
+    plain = Scripted(reply("Respuesta\nA [V1]"))
+    answer_question("Quien?", "Spanish", result(), plain, KEY, token=TOKEN)
+    assert sent.calls[0][0] == plain.calls[0][0]
+    assert "Parts of the question" not in json.dumps(sent.calls[0][0])
+
+
+def test_only_the_exact_coverage_line_is_taken_for_the_machine_line():
+    prose = "Coverage of this theme is wide."
+    out, _ = run(FULL.replace("Una lectura [V1].", prose))
+    assert prose in out.content and "COVERAGE" not in out.content
+    word = "COVERAGE of the topic is wide"
+    out, _ = run(FULL.replace("Una lectura [V1].", word))
+    assert word in out.content  # not a machine line: no `ID=value` entries
+
+
+def test_the_coverage_line_is_removed_from_the_printed_text():
+    out, _ = run(FULL)
+    assert "COVERAGE" not in out.content and "L1=supported" not in out.content and "T1=partial" not in out.content
+
+
+def test_a_heading_without_the_accent_still_matches():
+    out, _ = run("Respuesta\nCain [V1]\n\nLo que no se encontro\nNada\n\nCOVERAGE L1=supported T1=partial T2=partial")
+    assert "Lo que no se encontró\nNada" in out.content
+    assert "Sobre la premisa" not in out.content
+    out, _ = run("SOBRE LA PREMISA DE LA PREGUNTA\nX\n\nRespuesta\nCain [V1]\n\nCOVERAGE L1=supported", parts=())
+    assert out.content.startswith("Sobre la premisa de la pregunta\nX")
+
+
+def test_a_theme_heading_with_an_unknown_or_repeated_id_is_kept_and_noted():
+    text = (
+        "Respuesta\nCain [V1]\n\nTema de fondo T1: la envidia\nA [V2]\n\n"
+        "Tema de fondo T1: otra vez\nB [V2]\n\nTema de fondo T9: nada\nC [V2]\n\n"
+        "COVERAGE L1=supported T1=supported T2=supported"
+    )
+    out, _ = run(text)
+    assert "otra vez" in out.content and "T9: nada" in out.content  # kept under the previous section
+    assert any("T1" in n and "heading" in n for n in out.notes) and any("T9" in n and "heading" in n for n in out.notes)
+    clean, _ = run(FULL)
+    assert not any("heading" in n for n in clean.notes)

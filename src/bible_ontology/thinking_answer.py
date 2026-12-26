@@ -156,13 +156,13 @@ def _body(fact_lines: list[str], verses: list[Verse], token: str, serves_of=None
 
 def plan_layers(plan: object) -> dict[str, str] | None:
     """The layer of each part id of a plan (`literal` or `underlying`); None when there are no parts. No text."""
-    parts = getattr(plan, "parts", ()) or ()
+    parts = plan_parts(plan)
     return {str(p.id): str(p.layer) for p in parts} or None
 
 
 def plan_parts(plan: object) -> tuple:
     """The parts of a validated plan (status `ok`); a fallback plan gives none, so the request is that of no plan."""
-    return tuple(getattr(plan, "parts", ()) or ()) if getattr(plan, "status", "") == "ok" else ()
+    return tuple(getattr(plan, "parts", ()) or ()) if getattr(plan, "status", "ok") == "ok" else ()
 
 
 def build_evidence(
@@ -517,7 +517,7 @@ def check_evidence_citations(text: str, evidence: Evidence, checker: Checker | N
 
 # ---- the section contract, the coverage line and the fixed labels (design sections 7 and 7.1) -----------------------
 
-_COVERAGE_LINE = re.compile(r"^\W*COVERAGE\b(.*)$", re.IGNORECASE)
+_COVERAGE_LINE = re.compile(r"^\s*COVERAGE((?:\s+[A-Za-z]\d+=[A-Za-z_-]+)+)\s*$")  # only the line the prompt asks for
 _COVERAGE_ENTRY = re.compile(r"([A-Za-z]\d+)\s*[=:]\s*([A-Za-z_-]+)")
 _MARKS = "#*_` "
 
@@ -601,6 +601,9 @@ def structure_answer(
                 part_id = part_id if part_id in unused else (unused[0] if not part_id and unused else "")
                 if not part_id:
                     found = None
+                    notes.append(
+                        f"a theme heading with an unknown or repeated id was kept as text: {line.strip()[:60]}"
+                    )
                 else:
                     unused.remove(part_id)
                     key = part_id
