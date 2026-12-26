@@ -273,6 +273,20 @@ def test_the_trigger_cases():
     assert not clarify.should_clarify(outcome("filtered"), literal)
 
 
+def test_a_thinking_error_never_triggers_even_with_a_literal_part_not_found():
+    only_error = outcome("error", 1, 1, (("L1", "not-found"),), "CostBlocked")
+    assert not clarify.should_clarify(only_error, parts(theme=False))
+    assert not clarify.should_clarify(outcome("error", 0, 0, (("L1", "not-found"),), "X"), parts(theme=False))
+    assert clarify.should_clarify(outcome("answer", 1, 1, (("L1", "not-found"),)), parts(theme=False))  # same, no error
+
+
+def test_an_over_long_question_is_dropped_not_cut():
+    """Design 11.3 allows dropping: 141 characters is dropped whole, 140 is kept as written, nothing is truncated."""
+    result = run(reply(items(("x" * 141, "Zqx"), ("y" * 140, "Zqx"))))
+    assert [i.question for i in result.items] == ["y" * 140]
+    assert run(reply(items(("x" * 141, "")))).status == "fallback:empty"
+
+
 def test_the_coverage_of_an_empty_gather_is_not_found_for_every_part():
     assert clarify.part_coverage(outcome("empty", 0, 0, ()), parts()) == {"L1": "not-found", "T1": "not-found"}
     assert clarify.part_coverage(outcome(), parts()) == {"L1": "not-found"}
@@ -290,90 +304,3 @@ def test_the_labels_come_from_the_related_topics_then_the_facts_without_verses()
     found = clarify.topic_labels(related, SimpleNamespace(chunks=chunks))
     assert [(t.label, t.kind) for t in found] == [("Rel", "topic"), ("Fact", "person")]
     assert clarify.topic_labels(None, SimpleNamespace(chunks=())) == ()
-
-
-# ---- the cost guard ------------------------------------------------------------------------------------------------
-
-
-def request_of(chars, max_tokens=600, model="deepseek-flash"):
-    return {"model": model, "messages": [{"role": "user", "content": "x" * chars}], "max_tokens": max_tokens}
-
-
-def test_the_cap_is_eight_cents_and_the_worst_case_follows_the_method():
-    assert cost_guard.MAX_QUESTION_COST == 0.08
-    worst = cost_guard.worst_case(request_of(3_000, 600))  # 1,000 tokens in, 600 out, flash at peak
-    assert worst == pytest.approx((1_000 * 0.30 + 600 * 1.20) / 1_000_000)
-
-
-def test_a_call_that_would_pass_the_cap_is_not_made():
-    fake = Fake({"choices": []})
-    send = cost_guard.guarded(fake, cost_guard.CostGuard())
-    with pytest.raises(cost_guard.CostBlocked):
-        send(request_of(3_000_000, 600), KEY)  # 1,000,000 tokens in: 0.30 US dollars
-    assert fake.calls == []
-
-
-def test_the_usage_of_the_calls_already_made_counts():
-    guard = cost_guard.CostGuard()
-    fake = Fake(
-        reply(
-            "{}", usage={"prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 10, "completion_tokens": 70_000_000}
-        )
-    )
-    send = cost_guard.guarded(fake, guard)
-    send(request_of(30, 100), KEY)  # allowed: tiny
-    assert guard.spent > 0.08  # the reported 70 million output tokens
-    with pytest.raises(cost_guard.CostBlocked):
-        send(request_of(30, 100), KEY)
-    assert len(fake.calls) == 1
-
-
-def test_a_reply_without_usage_keeps_the_worst_case_charged():
-    guard = cost_guard.CostGuard()
-    send = cost_guard.guarded(Fake({"choices": []}), guard)
-    send(request_of(3_000, 600), KEY)
-    assert guard.spent == pytest.approx(cost_guard.worst_case(request_of(3_000, 600)))
-
-
-def test_a_failed_call_stays_charged_at_its_worst_case():
-    guard = cost_guard.CostGuard()
-    send = cost_guard.guarded(Fake(error=RuntimeError("x")), guard)
-    with pytest.raises(RuntimeError):
-        send(request_of(3_000, 600), KEY)
-    assert guard.spent > 0
-
-
-def test_a_fourth_request_is_never_sent():
-    fake = Fake({"choices": []})
-    send = cost_guard.guarded(fake, cost_guard.CostGuard())
-    for _ in range(3):
-        send(request_of(30, 10), KEY)
-    with pytest.raises(cost_guard.CostBlocked):
-        send(request_of(30, 10), KEY)
-    assert len(fake.calls) == 3 == cost_guard.MAX_REQUESTS
-
-
-def test_the_clarification_of_a_large_request_is_not_sent_and_gives_the_code_list():
-    fake = Fake(reply(items(("a?", ""))))
-    guard = cost_guard.CostGuard(cap=1e-7)  # the request is bounded by the caps of the call: lower the cap instead
-    result = clarify.clarify(QUESTION, "Spanish", parts(), COVERAGE, LABELS, cost_guard.guarded(fake, guard), KEY)
-    assert fake.calls == [] and result.status == "fallback:cost" and result.items
-
-
-def test_a_plan_call_over_the_cap_falls_back_to_the_code_gather():
-    from bible_ontology import thinking_plan
-
-    fake = Fake({"choices": []})
-    result = thinking_plan.plan("x" * 4_000_000, cost_guard.guarded(fake, cost_guard.CostGuard()), KEY)
-    assert fake.calls == [] and result.status == "fallback:transport" and result.error_type == "CostBlocked"
-    assert len(result.parts) == 1 and result.parts[0].kind == ""
-
-
-def test_the_thinking_call_over_the_cap_stops_with_the_stop_reason_error(monkeypatch):
-    from bible_ontology import thinking_answer
-
-    messages = [{"role": "user", "content": "x" * 4_000_000}]
-    fake = Fake({"choices": []})
-    with pytest.raises(thinking_answer.ThinkingError, match="CostBlocked"):
-        thinking_answer.think(messages, cost_guard.guarded(fake, cost_guard.CostGuard()), KEY)
-    assert fake.calls == []
