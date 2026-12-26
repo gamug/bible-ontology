@@ -247,7 +247,6 @@ GATHER_ROUTE_PART_QUERIES = 10
 GATHER_ROUTE_THEME_QUERIES = 2  # an underlying theme: its sub-topic reads only
 ROUTE_SUBTOPIC_QUERIES = 2  # per part: one `parentTopic` reverse read per topic seed (TASK-174)
 ROUTE_SUBTOPIC_KIDS = 10  # sub-topics read per topic seed
-RELATED_SUBTOPICS = 20  # sub-topics the gather keeps for the related topics of the answer, in all
 ROUTE_TRIBE_QUERIES = 2  # per part: one per person or group node
 ROUTE_PARENT_QUERIES = 1  # per part: one per person node
 ROUTE_PASSAGE_QUERIES = 4  # per part: the `hasForm` query, then one `occursIn` query per form
@@ -1311,8 +1310,9 @@ class _Gather:
             if rows is None:
                 break
             children = tuple(dict.fromkeys(c.subject for c in rows))
-            if len(self.subtopics) < RELATED_SUBTOPICS and children:
-                self.subtopics.setdefault(parent, children)
+            # every parent read is recorded, even with no child, so the related topics never read it again; no cap is
+            # needed: the reads are at most 2 per part and 26 in all (the route allowance)
+            self.subtopics.setdefault(parent, children)
             route = self._route(f"sub-topic of {self._label(parent)}")
             for child in children:
                 if shares_token(self._label(child), items):

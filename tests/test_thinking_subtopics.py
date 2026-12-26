@@ -22,6 +22,7 @@ TOPICS = [
     'topic:Faith a bo:Topic ; rdfs:label "Faith in God" .',
     'topic:Hope a bo:Topic ; rdfs:label "Hope of glory" .',
     'topic:Pride a bo:Topic ; rdfs:label "Pride" .',
+    'topic:Lone a bo:Topic ; rdfs:label "Lone topic" .',
     'topic:FaithHeal a bo:Topic ; rdfs:label "Healing by faith"  .',
     'topic:FaithWork a bo:Topic ; rdfs:label "Works of the law"  .',
     'topic:HopeTrust a bo:Topic ; rdfs:label "Trust in hope"  .',
@@ -206,17 +207,38 @@ def test_other_terms_turn_on_their_routes(store, bible, monkeypatch, term, query
     assert spy.of(query)
 
 
-def test_a_tbox_hit_is_never_evidence_and_in_no_request(store, bible):
+def test_a_tbox_row_is_never_a_seed_even_when_its_iri_has_a_label(store, bible):
+    found = {"topic": [Hit(0.5, "t1", topic("Faith"), "Faith")], "TBox": [Hit(0.9, "x1", topic("Pride"), "Pride term")]}
+    result = go(store, bible, literal(kind="topic", topics=("a",)), found=found)
+    assert "Faith in God" in model_labels(result, "L1")
+    assert "Pride" not in [f.label for f in result.facts]
+    assert topic("Pride") not in {f.iri for f in result.facts}
+    assert topic("Pride") not in {parent for parent, _ in result.subtopics}  # never read as a topic seed either
+
+
+def test_a_tbox_hit_is_never_evidence_and_in_no_request_sent_to_the_transport(store, bible):
+    from test_thinking_answer import KEY, TOKEN, Scripted, reply
+
+    from bible_ontology.thinking_answer import answer_question
+
     result = go(
         store,
         bible,
         literal(kind="topic", names=("Zed",), topics=("tribe",)),
-        found=hits("Faith", tbox=("memberOfTribe",)),
+        found={
+            **hits("Faith", tbox=("memberOfTribe",)),
+            "TBox": [Hit(0.9, "x1", BO_NS + "memberOfTribe", "TBOXLABEL")],
+        },
     )
-    blob = json.dumps(result.trace) + json.dumps([(f.iri, f.label, f.links, f.routes) for f in result.facts])
-    blob += json.dumps([(v.reference, v.routes) for v in result.verses]) + " ".join(result.notes)
-    assert "ontology#memberOfTribe" not in blob and "member of tribe" not in blob
-    assert all(f.kind != "other" or "ontology" not in f.iri for f in result.facts)
+    assert "tbox L1: tribe" in result.notes  # the hint did turn the route on
+    assert not any("TBOXLABEL" in json.dumps([f.label, f.links, f.routes]) for f in result.facts)
+    assert not any(f.iri == BO_NS + "memberOfTribe" for f in result.facts)
+    transport = Scripted(reply("Respuesta [V1]."))
+    answer_question("Quien?", "Spanish", result, transport, KEY, token=TOKEN)
+    assert transport.calls  # something was sent, so the check below is not empty
+    for request, _ in transport.calls:
+        sent = json.dumps(request, ensure_ascii=False)
+        assert "TBOXLABEL" not in sent and BO_NS + "memberOfTribe" not in sent and "ontology#memberOfTribe" not in sent
 
 
 def test_a_term_of_a_later_task_or_an_unknown_term_turns_nothing_on(store, bible, monkeypatch):
@@ -244,3 +266,23 @@ def test_the_fallback_plan_and_a_kindless_part_take_no_hint(store, bible, monkey
     spy = Spy(store, monkeypatch)
     go(store, bible, literal(kind="", names=("Zed",), topics=("x",)), found=hits("Faith", tbox=("memberOfTribe",)))
     assert not spy.routes()
+
+
+def test_a_parent_read_with_no_children_is_recorded_so_the_related_topics_do_not_read_it_again(store, bible):
+    result = go(store, bible, literal(kind="topic", topics=("lone",)), found=hits("Lone"))
+    assert (topic("Lone"), ()) in result.subtopics
+
+
+def test_every_parent_the_route_reads_is_recorded_there_is_no_cap_beyond_the_allowance(store, bible, monkeypatch):
+    spy = Spy(store, monkeypatch)
+    plan = (
+        literal("L1", kind="topic", topics=("a",)),
+        literal("L2", kind="event", topics=("b",)),
+        theme("T1", topics=("c",)),
+        theme("T2", topics=("d",)),
+        theme("T3", topics=("e",)),
+    )
+    result = go(store, bible, *plan, found=hits("Faith", "Hope", "Pride", "Lone"))
+    read = set(sub_queries(spy))
+    assert read and read == {parent for parent, _ in result.subtopics}
+    assert len(sub_queries(spy)) <= thinking_gather.ROUTE_STORE_QUERIES  # at most 2 per part, 26 in all

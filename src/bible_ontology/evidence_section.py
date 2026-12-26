@@ -278,7 +278,7 @@ def related_topics(store, result, evidence, section: EvidenceSection | None, par
             break
         edges = reads.query("neighbours", seed.iri, [PARENT, SEE_ALSO])
         children = list(known.get(seed.iri, ()))  # read by the gather's sub-topic route: no query here
-        if not children and not full() and reads.room:
+        if seed.iri not in known and not full() and reads.room:  # a parent read with no child is not read again
             children = [c.subject for c in reads.query("claims_to_node", seed.iri, [PARENT], 50)]
         for iri in (
             *(e.object for e in edges if e.predicate == PARENT), *children,

@@ -511,3 +511,17 @@ def test_the_subtopics_the_gather_already_read_cost_no_query_here():
     found, _ = related(store, [], data=data)
     assert [t.label for t in found.items] == ["Grace", "Law", "Hope"]
     assert found.queries == store.structural == 2  # the parent read and the cited verse run; no sub-topic read
+
+
+def test_a_parent_the_gather_read_with_no_children_is_not_read_again_and_an_unknown_parent_is():
+    store = FakeStore(incoming={FAITH: [(PARENT, LAW)]}, labels={LAW: "Law"})
+    fact_faith = fact("Faith", iri=FAITH, kind="topic", routes=("name",))
+    base = gathered([verse("GEN 4:8", SECRET)], [fact_faith])
+    read_empty = dataclasses.replace(base, subtopics=((FAITH, ()),))
+    found, _ = related(store, [], data=read_empty)
+    assert (
+        found.items == () and found.queries == store.structural == 2
+    )  # neighbours and the verse run, no sub-topic read
+    store = FakeStore(incoming={FAITH: [(PARENT, LAW)]}, labels={LAW: "Law"})
+    found, _ = related(store, [], data=dataclasses.replace(base, subtopics=((GRACE, ()),)))
+    assert [t.label for t in found.items] == ["Law"] and found.queries == store.structural == 3
