@@ -650,3 +650,18 @@ def test_a_plan_with_only_part_texts_gives_the_evidence_of_no_plan(keyed):
     _, _, _, without = console(keyed, [QUESTION])
     token = re.compile(r"[0-9a-f]{16}")
     assert token.sub("T", json.dumps(with_plan.requests[1])) == token.sub("T", json.dumps(without.requests[0]))
+
+
+def test_the_console_trace_prints_each_part_with_layer_kind_text_and_a_cut_reason(keyed):
+    long_reason = "R" * 150
+    content = json.loads(plan_json())
+    content["parts"][1]["reason"] = long_reason
+    _, out, _, _ = console(
+        keyed, [QUESTION], "--trace", transport=Transport(understanding_reply(json.dumps(content)), reply()),
+        understand=True,
+    )  # fmt: skip
+    trace = out.split("Trace:")[1]
+    assert f"L1 literal person: {PLAN_TEXT}" in trace
+    line = next(x for x in trace.splitlines() if x.strip().startswith("T1 underlying moral"))
+    assert f"{PLAN_TEXT}-2" in line and "(reason: " in line and long_reason not in line and "R" * 40 in line
+    assert KEY not in out and SECRET_THOUGHT not in out

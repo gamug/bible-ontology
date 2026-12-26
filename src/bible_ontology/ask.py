@@ -347,6 +347,11 @@ def understand_row(understanding, *, for_file: bool) -> dict:
         row["parts"] = [{"id": p.id, "layer": p.layer, "kind": p.kind} for p in understanding.parts]
     if understanding.error_type:
         row["error_type"] = understanding.error_type
+    if not for_file and getattr(understanding, "parts", None):  # the console only: text and theme reason, cut
+        row["part_texts"] = [
+            {"id": p.id, "text": _scalar(p.text), **({"reason": _scalar(p.reason)} if p.reason else {})}
+            for p in understanding.parts
+        ]
     if not for_file:
         row["items"] = {
             key: [_scalar(item) for item in getattr(understanding, key)]
@@ -413,10 +418,17 @@ def _print_thinking_trace(rows: list[dict], out) -> None:
                 refs = ", ".join(chunk["references"])
                 print(f"       {chunk['id']} {chunk['kind']} {refs} routes={chunk['routes']}", file=out)
         elif tool == "understand":
-            skip = ("tool", "counts", "about", "items")
+            skip = ("tool", "counts", "about", "items", "parts", "part_texts")
             fields = " ".join(f"{name}={value}" for name, value in row.items() if name not in skip)
             counts = " ".join(f"{key}={count}" for key, count in row["counts"].items())
             print(f"  {number}. understand: {fields} {counts} about={','.join(row['about']) or '-'}", file=out)
+            kinds = {p["id"]: p for p in row.get("parts", [])}
+            for part in row.get("part_texts", []):
+                info = kinds.get(part["id"], {})
+                line = f"       {part['id']} {info.get('layer', '')} {info.get('kind', '')}: {part['text']}"
+                if part.get("reason"):
+                    line += f" (reason: {part['reason']})"
+                print(line, file=out)
             for key, items in row.get("items", {}).items():
                 print(f"       {key}: {json.dumps(items, ensure_ascii=False)}", file=out)
         elif tool == "round 2":

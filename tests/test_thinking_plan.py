@@ -367,3 +367,11 @@ def test_the_only_search_inputs_of_a_plan_are_its_items():
     result = run(payload(part(text="TEXTOLITERAL"), theme(text="TEXTOTEMA", reason="RAZONTEMA")))
     searched = " ".join((*result.names, *result.topics, *result.phrases))
     assert "TEXTO" not in searched and "RAZON" not in searched
+
+
+def test_reasoning_content_is_never_used_as_the_reply():
+    raw = {
+        "choices": [{"message": {"content": "", "reasoning_content": json.dumps(payload())}, "finish_reason": "stop"}],
+        "usage": {},
+    }
+    assert_fallback(plan(QUESTION, Fake(raw), key_value()), "json")

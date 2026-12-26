@@ -207,7 +207,7 @@ The rules of `grag-thinking.md` section 15.3 carry over: `finish_reason` `stop`,
 
 ### 4.5 Fallback
 
-Fallback reasons are named as today (`transport`, `length`, `filtered`, `json`, `keys`, `types`, `empty`). On any fallback, and with `--no-understanding`, the plan is one literal part L1 whose text is the question itself, with no items, an empty `kind` (so no subgraph route of section 5.1 runs) and no theme: the gather is then exactly the code gather, and the answer keeps the structure of section 7 with the direct answer only.
+Fallback reasons are named as today (`question` for an empty question, which makes no call, `transport`, `length`, `filtered`, `json`, `keys`, `types`, `empty`). On any fallback, and with `--no-understanding`, the plan is one literal part L1 whose text is the question itself, with no items, an empty `kind` (so no subgraph route of section 5.1 runs) and no theme: the gather is then exactly the code gather, and the answer keeps the structure of section 7 with the direct answer only.
 
 ### 4.6 Which model plans (decided on 2026-12-25, decision 2)
 
