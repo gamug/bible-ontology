@@ -239,6 +239,8 @@ GATHER_RESERVE_SEMANTIC = 2  # seed slots the name steps leave free for the sema
 GATHER_BRIDGE_PIVOTS = 4  # pivots whose hits are bridged to graph nodes
 GATHER_BRIDGE_HITS = 20  # hit verses looked at per bridged pivot
 GATHER_BRIDGE_QUERIES = 80  # store queries of the bridge
+# local store queries of the plan-phase routes per question, outside GATHER_MAX_CALLS (design 5.1)
+ROUTE_STORE_QUERIES = 26
 GATHER_BRIDGE_SHARE = 0.5  # share of the hit verses a person must occur in
 GATHER_BRIDGE_MIN_HITS = 2  # and at least this many
 GATHER_REVERSE_VERSES = 12  # verses whose topics are fetched, once per source
@@ -365,6 +367,31 @@ def _add_once(items: list[str], value: str, limit: int | None = None) -> None:
         items.append(value)
 
 
+REFUSED = object()  # what `RouteAllowance.call` returns when the allowance is spent (a real answer is never this)
+
+
+class RouteAllowance:
+    """The route store queries of one question: at most `ROUTE_STORE_QUERIES`, counted like the bridge's `left`."""
+
+    def __init__(self) -> None:
+        self.used = 0
+        self._told = False
+
+    def spend(self, note) -> bool:
+        """Spend one query; when none is left refuse it and tell `note` once."""
+        if self.used >= ROUTE_STORE_QUERIES:
+            if not self._told:
+                self._told = True
+                note(f"routes: budget of {ROUTE_STORE_QUERIES} store queries reached")
+            return False
+        self.used += 1
+        return True
+
+    def call(self, note, query, *arguments):
+        """Run one store query (`location`, `described_node`, `claims_from`, ...) inside the allowance, else REFUSED."""
+        return query(*arguments) if self.spend(note) else REFUSED
+
+
 class _Gather:
     def __init__(self, found: Pivots, session: Session, retriever, question: str, understanding=None) -> None:
         self.pivots, self.session, self.retriever, self.question = found, session, retriever, question
@@ -382,6 +409,7 @@ class _Gather:
         self.notes: list[str] = []
         self.used: dict[str, int] = {}
         self.queries = 0
+        self.routes = RouteAllowance()  # the route store queries of the question (the routes come in TASK-173 on)
         self.hits: dict[str, list[int]] = {}  # pivot id -> first ordinals of its text hits, in order
         self.zero_windows: list[str] = []  # windows searched without a hit, longest first
         self.precise: list[tuple[str, int]] = []  # (pivot id, ordinal) of the hits of calls with 1 to 5 distinct verses
