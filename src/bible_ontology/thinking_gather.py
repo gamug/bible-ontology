@@ -9,7 +9,6 @@ model and no Strands import: the only outside object is the retriever the caller
 """
 
 import copy
-import json
 import re
 import types
 import unicodedata
@@ -20,7 +19,7 @@ from typing import NamedTuple
 from bible_ontology.bible_text import Bible, cite
 from bible_ontology.grag_agent import _REFERENCE, BO_NS, default_books, parse_references
 from bible_ontology.graph_store import GraphStore, fold
-from bible_ontology.navigator_tools import STOPWORDS, Session, _normalise, make_tools, span_ref
+from bible_ontology.navigator_tools import STOPWORDS, Session, make_tools, span_ref
 from bible_ontology.text_search import _NUMBER
 
 MIN_WINDOW = 2  # words of the shortest content-word window (a proposal, design section 3.1)
@@ -352,11 +351,6 @@ class _Fact:
     routes: list[str] = field(default_factory=list)
 
 
-def _session_key(tool: str, arguments: dict) -> str:
-    """The key the `Session` duplicate guard uses for a call."""
-    return json.dumps([tool, {k: _normalise(v) for k, v in arguments.items()}], sort_keys=True, default=str)
-
-
 def _tail(iri: str | None) -> str:
     return re.split(r"[/#]", iri.rstrip("/"))[-1] if iri else ""
 
@@ -380,7 +374,6 @@ class _Gather:
             _PartItems("", "literal")
         )  # the part being run; the plan phase never touches the code state
         self.answers: dict[tuple, dict] = {}  # answers of the plan phase's calls, shared by the parts that repeat one
-        self.claimed: set[str] = set()  # nodes an earlier part already holds as a fact: one fact chunk per node
         self.store, self.bible = session.store, session.bible
         self.tools = make_tools(session)
         self.cands: dict[tuple[int, int], _Cand] = {}
@@ -431,14 +424,17 @@ class _Gather:
         used[tool] = used.get(tool, 0) + 1  # the call counts against this part even when it is not made
         key = (tool, tuple(sorted(arguments.items())))
         if key not in self.answers:
-            if _session_key(tool, arguments) in self.session._seen:
-                # the code gather (or an earlier call) already made this exact call: the session would answer "duplicate"
-                # and count it toward the 10 that stop the whole phase, and the code evidence holds what it found
+            before = self.session.duplicates
+            self.session.duplicates = -1_000_000  # a duplicate here must never reach the 10 that stop the whole phase
+            answer = self.tools[tool](**arguments)
+            repeated, self.session.duplicates = self.session.duplicates > -1_000_000, before
+            if repeated:
+                # the code gather (or an earlier call) already made this exact call; its evidence is already held
                 self.note(f"model {tool}: call already made by the code gather, skipped")
                 return None
             if used is not self.used_model:
                 self.used_model[tool] = self.used_model.get(tool, 0) + 1
-            self.answers[key] = self.tools[tool](**arguments)
+            self.answers[key] = answer
         result = self.answers[key]  # a later part that asks the same call gets the shared answer, not a session call
         return None if "error" in result else result
 
@@ -1049,9 +1045,10 @@ class _Gather:
                 self.note(f"model seeds of {part.item.id}: budget of {cap} reached")
                 return False
             part.seeds[iri] = _Seed()
-            if iri not in self.facts and iri not in self.claimed:  # a code fact or an earlier part's is not added again
+            if (
+                iri not in self.facts
+            ):  # a code fact is not added again; `share_slots` keeps one chunk per node across parts
                 part.facts[iri] = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
-                self.claimed.add(iri)
         seed = part.seeds[iri]
         _add_once(seed.routes, route)
         seed.pivots.add(pivot)

@@ -1749,3 +1749,28 @@ def test_a_plan_call_the_code_gather_already_made_is_skipped_and_counts_no_dupli
     session = gather_session(store3, bible, FakeRetriever(HITS))
     result = gather(found, session, FakeRetriever(HITS), understanding=planned(*parts))
     assert session.duplicates == 0 and not any("cut short" in n for n in result.notes)
+
+
+def test_a_plan_call_equal_to_a_code_call_is_skipped_and_the_phase_survives_a_full_duplicate_counter(
+    store3, bible, monkeypatch
+):
+    from bible_ontology import navigator_tools
+
+    found = pivots(words=("prueba",))  # the code gather looks the word up
+    base_session = gather_session(store3, bible, FakeRetriever(HITS))
+    gather(found, base_session, FakeRetriever(HITS))
+    code_duplicates = base_session.duplicates
+    monkeypatch.setattr(navigator_tools, "MAX_DUPLICATES", code_duplicates)  # one more duplicate raises BudgetError
+    session = gather_session(store3, bible, FakeRetriever(HITS))
+    plan = planned(literal(names=("prueba", "Ada")), theme(topics=("alma inmortal",)))
+    result = gather(found, session, FakeRetriever(HITS), understanding=plan)
+    assert session.duplicates == code_duplicates
+    assert not any("cut short" in n for n in result.notes)
+    assert any("already made by the code gather" in n for n in result.notes)
+    assert "Ada" in model_facts(result)  # the call after the skipped one still ran
+
+
+def test_a_node_two_parts_seed_gets_one_fact_chunk(store3, bible):
+    result = with_model(store3, bible, pivots(), planned(literal("L1", names=("Ada",)), literal("L2", names=("Ada",))))
+    labels = model_facts(result)
+    assert labels and len(labels) == len(set(labels))
