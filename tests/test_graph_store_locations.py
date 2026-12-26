@@ -255,3 +255,39 @@ def test_the_progress_bar_path_runs_without_error(world, capsys):
     finally:
         progress.enable(False)
     assert "SECRET" not in capsys.readouterr().err
+
+
+def _described(tmp_path: Path, name: str, first: str, second: str, split: bool) -> GraphStore:
+    build = tmp_path / name / "build"
+    line = 'id:d1 a bo:AiDescription ; bo:describes id:{} ; bo:descriptionText "SECRET-TEXT" .\n'
+    if split:
+        shard(build, "a", "d-0001.ttl", line.format(first))
+        shard(build, "b", "d-0001.ttl", line.format(second))
+    else:
+        shard(build, "a", "d-0001.ttl", line.format(first) + line.format(second).replace("id:d1", "id:d1"))
+    ontology = tmp_path / name / "ontology"
+    ontology.mkdir()
+    (ontology / "edges.ttl").write_text(ONTOLOGY, encoding="utf-8")
+    db = tmp_path / name / "index.sqlite"
+    graph_store.build_index(build, db, ontology, progress=False)
+    return GraphStore(db)
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_described_node_does_not_depend_on_insertion_order(tmp_path, split):
+    picks = []
+    for name, first, second in (("one", "zeta", "alpha"), ("two", "alpha", "zeta")):
+        store = _described(tmp_path, name, first, second, split)
+        try:
+            picks.append(store.described_node(ID + "d1"))
+        finally:
+            store.close()
+    assert picks == [ID + "alpha", ID + "alpha"]
+
+
+def test_the_cli_report_has_only_counts(world, capsys):
+    build, ontology, db = world
+    assert graph_store.main(["--build", str(build), "--ontology", str(ontology), "--out", str(db)]) == 0
+    out = capsys.readouterr().out
+    assert out.strip() == f"graph_store: {db}: 2 shards parsed, 3 locations, 2 description links"
+    assert "desc1" not in out and "SECRET" not in out
