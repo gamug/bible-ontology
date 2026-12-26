@@ -75,6 +75,12 @@ def geo_ttl() -> str:
         one("openbible-g1-1-0", "1.2", "2.2", "500", "Geoa@Gen.1.1"),
         one("openbible-g1-2-0", "1.3", "2.3", "-100", "Geoa@Gen.1.1"),
         one("openbible-g2-0-0", "3.1", "4.1", "700", "Both@Gen.1.1"),
+        # order tests: the IRI order opposes the confidence order; a tie falls back to the IRI
+        one("openbible-o1-0-0", "7.1", "7.2", "100", "Ordr@Gen.1.1"),
+        one("openbible-o2-0-0", "7.3", "7.4", "500", "Ordr@Gen.1.1"),
+        one("openbible-o3-0-0", "7.5", "7.6", "900", "Ordr@Gen.1.1"),
+        one("openbible-t2-0-0", "9.3", "9.4", "700", "Tie@Gen.1.1"),
+        one("openbible-t1-0-0", "9.1", "9.2", "700", "Tie@Gen.1.1"),
         # the geocoded place 77 has no tag the TIPNR place shares: only a place match reaches it
         (
             'loc:openbible-77-0-0 a bo:Location ; bo:latitude "5.5"^^xsd:decimal ; bo:longitude "6.5"^^xsd:decimal ; '
@@ -443,3 +449,14 @@ def test_a_matched_fact_cites_the_geocoding_source_and_the_place_match_source(st
 
 def test_a_geocoded_fact_cites_the_geocoding_source_alone(store, bible):
     assert only(go(store, bible, literal(names=("Geoa",)))).source == "OpenBible geocoding"
+
+
+def test_the_tag_join_orders_by_confidence_not_by_iri(store):
+    found = store.locations_by_tag("Ordr@Gen.1.1")
+    assert [w.iri.rsplit("-", 3)[1] for w in found] == ["o3", "o2", "o1"]  # the largest IRI has the top confidence
+    assert [w.confidence for w in found] == [900.0, 500.0, 100.0]
+
+
+def test_the_tag_join_breaks_a_confidence_tie_by_iri(store):
+    found = store.locations_by_tag("Tie@Gen.1.1")
+    assert [w.iri.rsplit("-", 3)[1] for w in found] == ["t1", "t2"]
