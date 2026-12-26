@@ -400,6 +400,10 @@ def test_one_run_file_per_question_with_the_documented_fields_and_no_text(keyed,
     assert data["usage"]["completion_tokens"] == 13 and data["usage"]["reasoning_tokens"] == 5
     assert data["usage"]["input_tokens"] == 18 and isinstance(data["elapsed_seconds"], float)
     assert data["citations"] == {"unread": []}
+    section = data["evidence_section"]
+    assert section["tool"] == "evidence_section" and section["parts"][0]["cited"] == ["V1"]
+    assert section["parts"][0]["references"] == ["GEN 1:1"]
+    assert data["related"]["tool"] == "related" and data["related"]["queries"] <= 6
     reach = data["must_reach"]
     assert reach["passed"] is True and reach["stop_reason"] == "answer"
     assert (reach["items"][0]["in_evidence"], reach["items"][0]["cited"]) == (True, True)

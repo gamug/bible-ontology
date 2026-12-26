@@ -20,6 +20,7 @@ from bible_ontology.answer_labels import COVERAGE_VALUES, LABELS, is_known_langu
 from bible_ontology.bible_text import USFM
 from bible_ontology.disambiguate import URL
 from bible_ontology.evidence_filter import fact_id, filter_evidence
+from bible_ontology.evidence_section import build_section
 from bible_ontology.grag_agent import parse_references
 from bible_ontology.navigator_tools import span_ref
 from bible_ontology.thinking_gather import Fact, GatherResult, Verse
@@ -67,6 +68,21 @@ class ThinkResult:
 
 
 @dataclass(frozen=True)
+class ChunkInfo:
+    """What the evidence section needs of one chunk: ids, kind, label, node id, ordinal span and the parts it serves.
+
+    No verse text: the section is built from the ledger (verse runs) and the fact lines only.
+    """
+
+    id: str  # `V3` or `F7`, as in the trace rows
+    kind: str  # `verse`, or the kind of the fact (person, topic, searchtopic, ...)
+    label: str  # the span reference of a verse run, the graph label of a fact
+    node: str  # the decoded node id of a fact, empty for a verse run
+    span: tuple[int, int]  # first and last ordinal of a verse run, (0, 0) for a fact
+    serves: tuple[str, ...]  # the plan parts the chunk serves, empty without a plan
+
+
+@dataclass(frozen=True)
 class Evidence:
     """The fenced evidence and what it holds. The text is kept out of `repr`; the trace rows hold no text."""
 
@@ -80,6 +96,7 @@ class Evidence:
     notes: tuple[str, ...]
     trace: tuple[dict, ...]
     filter_row: dict = field(default_factory=dict)  # the `filter` stage row: counts, ids and references, no text
+    chunks: tuple[ChunkInfo, ...] = ()  # the facts then the verse runs, in the order of `trace` (design section 8)
 
 
 @dataclass(frozen=True)
@@ -96,6 +113,8 @@ class AnswerResult:
     messages: object = field(default=(), repr=False)  # the exact messages sent, for `--show-evidence`
     named_outside: tuple[str, ...] = ()  # plain references outside the evidence that do not fail (notes only)
     coverage: tuple[tuple[str, str], ...] = ()  # (part id, supported | partial | not-found | unknown) in plan order
+    cited: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (section key, evidence ids it cites): `answer`, then themes
+    section: object = None  # the code-built `EvidenceSection` (design section 8); None without an answer
 
 
 # ---- evidence ------------------------------------------------------------------------------------------------------
@@ -241,6 +260,14 @@ def build_evidence(
         }
         for n, run in enumerate(_runs(verses), 1)
     ]
+    infos = [ChunkInfo(f"F{n}", f.kind, f.label, fact_id(f.iri), (0, 0), serves(f)) for n, f in enumerate(facts, 1)]
+    infos += [
+        ChunkInfo(
+            f"V{n}", "verse", span_ref(run[0].ordinal, run[-1].ordinal), "", (run[0].ordinal, run[-1].ordinal),
+            serves(*run),
+        )
+        for n, run in enumerate(_runs(verses), 1)
+    ]  # fmt: skip
     return Evidence(
         text,
         tuple(v.reference for v in verses),
@@ -252,6 +279,7 @@ def build_evidence(
         tuple(notes),
         tuple(trace),
         row,
+        tuple(infos),
     )
 
 
@@ -581,20 +609,13 @@ def _cited(text: str, rows: Mapping[str, object]) -> bool:
     return False
 
 
-def structure_answer(
-    reply: str, evidence: Evidence, parts: tuple, column: str
-) -> tuple[str, tuple[tuple[str, str], ...], list[str]]:
-    """The text to print, the coverage per part and the notes.
+def _sections(body: str, parts: tuple) -> tuple[dict[str, list[str]], bool, list[str], list[str]]:
+    """Split a reply (the coverage line already removed) at the headings of the contract.
 
-    The reply is split at the headings of the contract (read in either column); the sections are printed in the fixed
-    order with the headings of the table, a theme by its plan text. A part whose section cites no evidence id is
-    `not-found` whatever the COVERAGE line says (decision 15), and a theme section that cites none is replaced by the
-    fixed not-covered line. Without a plan the reply is sectioned and relabelled but nothing is added.
+    Returns the lines of each section by key (`premise`, `answer`, a theme's part id, `readings`, `missing`), whether
+    any heading was found, the lines before the first heading and the notes.
     """
-    t = lambda key: label(key, column)
-    body, entries = _split_coverage("\n".join(x for x in reply.splitlines() if not _FENCE_LINE.match(x)))
     notes: list[str] = []
-    rows = {row["id"]: row for row in evidence.trace}
     themes = [p for p in parts if str(p.layer) == "underlying"]
     unused = [str(p.id) for p in themes]
     sections: dict[str, list[str]] = {}
@@ -622,6 +643,50 @@ def structure_answer(
                     current.append(rest)
                 continue
         (current if current is not None else pending).append(_unmarked(line))
+    return sections, headed, pending, notes
+
+
+def _ids_in(text: str, rows: Mapping[str, object]) -> list[str]:
+    """The evidence ids the text cites, each once, in order of appearance (a range gives every id of it)."""
+    found: list[str] = []
+    for group in _ID_GROUP.findall(_CODE_SPAN.sub("", text)):
+        for letter, first, last in _group_ids(group) or ():
+            for number in range(first, min(max(first, last), first + 1000) + 1):
+                id_ = f"{letter}{number}"
+                if id_ in rows and id_ not in found:
+                    found.append(id_)
+    return found
+
+
+def cited_by_section(reply: str, evidence: Evidence, parts: tuple) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The evidence ids the reply cites for the direct answer (`answer`: every text outside the themes) and then for
+    each theme in plan order (design section 8). Ids only: no text."""
+    body, _ = _split_coverage("\n".join(x for x in reply.splitlines() if not _FENCE_LINE.match(x)))
+    rows = {row["id"]: row for row in evidence.trace}
+    sections, headed, pending, _ = _sections(body, parts)
+    themes = [str(p.id) for p in parts if str(p.layer) == "underlying"]
+    if not headed:
+        return (("answer", tuple(_ids_in(body, rows))),)
+    outside = [*pending, *(line for key, lines in sections.items() if key not in themes for line in lines)]
+    found = [("answer", tuple(_ids_in("\n".join(outside), rows)))]
+    return (*found, *((pid, tuple(_ids_in("\n".join(sections.get(pid, ())), rows))) for pid in themes))
+
+
+def structure_answer(
+    reply: str, evidence: Evidence, parts: tuple, column: str
+) -> tuple[str, tuple[tuple[str, str], ...], list[str]]:
+    """The text to print, the coverage per part and the notes.
+
+    The reply is split at the headings of the contract (read in either column); the sections are printed in the fixed
+    order with the headings of the table, a theme by its plan text. A part whose section cites no evidence id is
+    `not-found` whatever the COVERAGE line says (decision 15), and a theme section that cites none is replaced by the
+    fixed not-covered line. Without a plan the reply is sectioned and relabelled but nothing is added.
+    """
+    t = lambda key: label(key, column)
+    body, entries = _split_coverage("\n".join(x for x in reply.splitlines() if not _FENCE_LINE.match(x)))
+    rows = {row["id"]: row for row in evidence.trace}
+    themes = [p for p in parts if str(p.layer) == "underlying"]
+    sections, headed, pending, notes = _sections(body, parts)
     blocks: list[str] = []
     if not headed:
         if body.strip():
@@ -717,6 +782,8 @@ def answer_question(
     unread: list[str] = []
     named: tuple[str, ...] = ()
     coverage: tuple[tuple[str, str], ...] = ()
+    cited: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    section = None
     if out.content.strip():
         shaped, coverage, shape_notes = structure_answer(out.content, evidence, parts, column)
         notes.extend(shape_notes)
@@ -725,6 +792,9 @@ def answer_question(
         unread = [*found.unknown_ids, *found.violations]
         if stop == "answer" and evidence.verse_count and not found.valid_ids:
             stop = "uncited"
+        if stop in ("answer", "uncited"):
+            cited = cited_by_section(out.content, evidence, parts)
+            section = build_section(evidence, cited, parts)
     if out.note:
         notes.append(out.note)
     if stop == "truncated" and not out.note:
@@ -752,4 +822,6 @@ def answer_question(
         messages,
         named,
         coverage,
+        cited,
+        section,
     )

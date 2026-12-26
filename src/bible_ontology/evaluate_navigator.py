@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from bible_ontology import ask, disambiguate, thinking_answer, thinking_gather, thinking_plan
+from bible_ontology import ask, disambiguate, evidence_section, thinking_answer, thinking_gather, thinking_plan
 from bible_ontology import progress as bars
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import BibleTextError, load_bible
@@ -470,8 +470,9 @@ def save_understanding(out_dir: Path, number: int, understanding) -> None:
 
 
 def thinking_record(
-    number: int, question: str, pivots, gathered, outcome, books, table=None, elapsed: float = 0.0, understanding=None
-):
+    number: int, question: str, pivots, gathered, outcome, books, table=None, elapsed: float = 0.0, understanding=None,
+    related=None,
+):  # fmt: skip
     """The run file of a thinking question: pivots by kind, evidence ids, kinds, references and routes, usage, time.
 
     Never the thinking text (only its length), the prompt, the verse text or the key.
@@ -510,6 +511,10 @@ def thinking_record(
         },
         "elapsed_seconds": round(elapsed, 1),
         "citations": {"unread": list(outcome.unread_citations)},
+        # the code-built evidence section and the related topics (TASK-168): ids, references, kinds, short routes,
+        # never verse text
+        "evidence_section": ask.file_section_row(outcome.section, redact) if outcome.section is not None else None,
+        "related": related.row() if related is not None else None,
         "must_reach": check_must_reach(
             number,
             outcome.content,
@@ -716,8 +721,15 @@ def _run(args, run, retriever, make_encoder, out) -> int:
                 if outcome.stop_reason == "error":
                     raise AgentFailed(outcome.error_type)
                 elapsed = time.monotonic() - started
+                related = (
+                    evidence_section.related_topics(
+                        store, gathered, outcome.evidence, outcome.section, thinking_answer.plan_parts(understanding)
+                    )
+                    if outcome.section is not None
+                    else None
+                )
                 return thinking_record(
-                    number, question, pivots, gathered, outcome, books, run.table, elapsed, understanding
+                    number, question, pivots, gathered, outcome, books, run.table, elapsed, understanding, related
                 )
 
         failed = 0

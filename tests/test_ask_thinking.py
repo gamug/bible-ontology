@@ -96,7 +96,7 @@ def test_a_scripted_run_prints_the_answer_the_warning_and_the_notes(keyed):
     assert "tools" not in transport.requests[0] and "temperature" not in transport.requests[0]
     assert "Note: evidence:" in out and "tokens" in out
     assert "stop reason" not in out and "Trace:" not in out
-    assert VERSE not in out and SECRET_THOUGHT not in out and KEY not in out + err
+    assert SECRET_THOUGHT not in out and KEY not in out + err
 
 
 def test_every_question_costs_one_call(keyed):
@@ -133,9 +133,39 @@ def test_show_evidence_prints_the_exact_messages_before_the_answer(keyed):
     assert "end of the evidence" in out
 
 
-def test_without_show_evidence_no_verse_text_is_printed(keyed):
+def test_without_show_evidence_the_verse_text_is_only_in_the_evidence_section(keyed):
     _, out, _, _ = console(keyed, [QUESTION], "--trace")
-    assert VERSE not in out
+    assert out.count(VERSE) == 1
+    assert out.index(GOOD) < out.index("Evidencia") < out.index(VERSE) < out.index("Trace:")
+
+
+def test_the_console_prints_the_code_built_evidence_section_with_the_local_verse_text(keyed):
+    _, out, _, _ = console(keyed, [QUESTION])
+    section = out.split("Evidencia\n")[1]
+    assert section.startswith("Respuesta\n  - GEN 1:1") and f"GEN 1:1 {VERSE}" in section
+    assert "Note: evidence:" in out and out.index(VERSE) < out.index("Note: evidence:")
+    _, english, _, _ = console(keyed, [QUESTION], "--language", "en")
+    assert "Evidence\nAnswer\n  - GEN 1:1" in english
+
+
+def test_the_trace_file_holds_the_section_and_the_related_rows_without_verse_text(keyed):
+    path = keyed / "trace.jsonl"
+    console(keyed, [QUESTION], "--trace-file", str(path))
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    tools = [row["tool"] for row in rows]
+    assert tools[-6:] == ["evidence_section", "related", "filter", "pivots", "evidence", "think"]
+    section, related = rows[-6], rows[-5]
+    assert section["parts"][0]["part"] == "answer" and section["parts"][0]["cited"] == ["V1"]
+    assert section["parts"][0]["references"] == ["GEN 1:1"]
+    assert related["cap"] == 6 and 0 <= related["queries"] <= 6 and len(related["topics"]) <= 8
+    assert VERSE not in path.read_text(encoding="utf-8")
+
+
+def test_the_console_trace_lists_the_section_and_related_rows(keyed):
+    _, out, _, _ = console(keyed, [QUESTION], "--trace")
+    trace = out.split("Trace:")[1]
+    assert "evidence_section:" in trace and "related:" in trace and "queries=" in trace
+    assert VERSE not in trace
 
 
 # --- the trace
@@ -398,7 +428,7 @@ def test_the_understanding_call_is_on_by_default_one_request_then_one_thinking_r
     assert is_understanding(first) and first["messages"][1] == {"role": "user", "content": QUESTION}
     assert "tools" not in first and VERSE not in json.dumps(first)
     assert not is_understanding(second) and "tools" not in second
-    assert GOOD in out and VERSE not in out and KEY not in out + err
+    assert GOOD in out and VERSE not in out.split("Evidencia")[0] and KEY not in out + err
 
 
 def test_every_question_costs_two_requests_and_none_without_understanding(keyed):
