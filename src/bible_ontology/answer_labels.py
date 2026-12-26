@@ -25,6 +25,8 @@ LABELS: dict[str, tuple[str, str]] = {
     "also": ("También en la evidencia", "Also in the evidence"),
     "numbering": ("En otras Biblias se numera", "Numbered in other Bibles as"),
     "related": ("Temas relacionados", "Related topics"),
+    "graph_label": ("etiqueta del grafo", "graph label"),
+    "user_voted": ("votada por usuarios", "user-voted"),
     "clarify": ("Para enfocar su próxima pregunta:", "To focus your next question:"),
     "direct": ("texto directo", "direct text"),
     "inferred": ("inferido de varios textos", "inferred from several texts"),

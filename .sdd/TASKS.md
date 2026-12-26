@@ -56,7 +56,7 @@ WI-039 (the unread-citation rule, the fact cap of question 4 and the question 8 
   - Tests first: the prompt holds the contract and no verse text outside the fence; scripted replies with and without a valid coverage line; the order of the rendered sections; the readings block kept; every printed heading and coverage value comes from the table, whatever the reply writes.
   - Done when: the tests pass and the request is still the one thinking call with no tools and no temperature.
 
-- [ ] **TASK-168** (WI-040; `AC-FR027-18`, `AC-FR027-19`) The code-built evidence section and the related topics (design sections 8 and 9). Depends on TASK-167.
+- [x] **TASK-168** (WI-040; `AC-FR027-18`, `AC-FR027-19`) The code-built evidence section and the related topics (design sections 8 and 9). Depends on TASK-167.
   - Tests first: the section is built from the ledger and the fact lines only, by part, cited ids first; verse text only in the console; at most 8 related topics in the order of section 9, cited nodes left out, the store queries counted.
   - Done when: the tests pass and the trace file and the run file hold the structure without verse text.
 

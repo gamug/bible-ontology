@@ -15,11 +15,13 @@ from types import SimpleNamespace
 
 from bible_ontology import (  # no Strands on this path (adr-039)
     disambiguate,
+    evidence_section,
     thinking_answer,
     thinking_gather,
     thinking_plan,
 )
 from bible_ontology import progress as bars
+from bible_ontology.answer_labels import label_column
 from bible_ontology.bible_text import DEFAULT_PATH as DEFAULT_BIBLE
 from bible_ontology.bible_text import USFM, BibleTextError, load_bible
 from bible_ontology.grag_agent import (  # noqa: F401  (language_name is re-exported)
@@ -392,14 +394,29 @@ def _stage_rows(pivots, outcome, elapsed: float, *, for_file: bool, redact=None)
     return rows
 
 
-def _thinking_rows(gathered, pivots, outcome, elapsed: float, *, for_file: bool, understanding=None) -> list[dict]:
+def file_section_row(section, redact: Callable[[str], str] | None = None) -> dict:
+    """The evidence section for a file: the routes of the model items keep their kind but not the item text."""
+    return section.row(
+        lambda route: redact(_MODEL_ROUTE.sub(r"\1 <item>", route)) if redact else _MODEL_ROUTE.sub(r"\1 <item>", route)
+    )
+
+
+def _thinking_rows(
+    gathered, pivots, outcome, elapsed: float, *, for_file: bool, understanding=None, related=None
+) -> list[dict]:
     second = [{"tool": "round 2", **dict(gathered.round_two)}] if gathered.round_two else []
     first = [understand_row(understanding, for_file=for_file)] if understanding is not None else []
     redact = item_redactor(understanding) if for_file else None
+    shown = []
+    if outcome.section is not None:  # the code-built evidence section and the related topics (TASK-168): no verse text
+        shown.append(file_section_row(outcome.section, redact) if for_file else outcome.section.row())
+        if related is not None:
+            shown.append(related.row())
     return [
         *first,
         *_trace_lines(SimpleNamespace(trace=gathered.trace), for_file=for_file, redact=redact),
         *second,
+        *shown,
         *_stage_rows(pivots, outcome, elapsed, for_file=for_file, redact=redact),
     ]
 
@@ -438,6 +455,17 @@ def _print_thinking_trace(rows: list[dict], out) -> None:
             for name, body in row["reasons"].items():
                 for part, info in body["parts"].items():
                     print(f"       {name} {part}: {', '.join(info['ids'])}", file=out)
+        elif tool == "evidence_section":
+            print(f"  {number}. evidence_section: {len(row['parts'])} parts", file=out)
+            for part in row["parts"]:
+                print(
+                    f"       {part['part']} cited={','.join(part['cited']) or '-'} also={','.join(part['also']) or '-'}",
+                    file=out,
+                )
+        elif tool == "related":
+            print(f"  {number}. related: queries={row['queries']}/{row['cap']} topics={len(row['topics'])}", file=out)
+            for topic in row["topics"]:
+                print(f"       {topic['group']} {topic['kind']} {topic['label']}", file=out)
         elif tool == "round 2":
             fields = " ".join(f"{name}={value}" for name, value in row.items() if name != "tool")
             print(f"  {number}. round 2: {fields}", file=out)
@@ -457,7 +485,10 @@ def _count(value) -> str:
     return "?" if value is None else str(value)
 
 
-def _print_thinking(outcome, pivots, rows: list[dict], elapsed: float, out, trace: bool, understanding=None) -> None:
+def _print_thinking(
+    outcome, pivots, rows: list[dict], elapsed: float, out, trace: bool, understanding=None, *,
+    bible=None, column: str = "es", related=None,
+) -> None:  # fmt: skip
     """The answer, then the notes: the stop reason, the evidence notes, the citations outside it, counts and tokens."""
     if outcome.stop_reason == "empty":
         tried = [f"{kind}={len(getattr(pivots, kind))}" for kind in PIVOT_KINDS if getattr(pivots, kind)]
@@ -465,6 +496,10 @@ def _print_thinking(outcome, pivots, rows: list[dict], elapsed: float, out, trac
         print("Pivots tried: " + (", ".join(tried) or "none"), file=out)
     else:
         print(f"\n{outcome.content}", file=out)
+        if outcome.section is not None:  # the evidence section and the related topics: code only, the verse text here
+            for block in (outcome.section.lines(column, bible), related.lines(column) if related else []):
+                if block:
+                    print("\n" + "\n".join(block), file=out)
         if outcome.stop_reason != "answer":
             print(f"Note: stop reason: {outcome.stop_reason}", file=out)
         for note in outcome.notes:
@@ -677,15 +712,36 @@ def main(
                     if outcome.stop_reason == "error":
                         print(f"ask: the agent failed ({outcome.error_type}); ask it again", file=sys.stderr)
                         continue
+                    related = (
+                        evidence_section.related_topics(
+                            store,
+                            gathered,
+                            outcome.evidence,
+                            outcome.section,
+                            thinking_answer.plan_parts(understanding),
+                        )
+                        if outcome.section is not None
+                        else None
+                    )
                     _print_thinking(
                         outcome, pivots,
-                        _thinking_rows(gathered, pivots, outcome, elapsed, for_file=False, understanding=understanding),
+                        _thinking_rows(
+                            gathered, pivots, outcome, elapsed, for_file=False, understanding=understanding,
+                            related=related,
+                        ),
                         elapsed, out, args.trace, understanding,
+                        bible=bible, column=label_column(args.language), related=related,
                     )  # fmt: skip
                     if trace_path:
                         with trace_path.open("a", encoding="utf-8", newline="\n") as handle:
                             for row in _thinking_rows(
-                                gathered, pivots, outcome, elapsed, for_file=True, understanding=understanding
+                                gathered,
+                                pivots,
+                                outcome,
+                                elapsed,
+                                for_file=True,
+                                understanding=understanding,
+                                related=related,
                             ):
                                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
                     continue
