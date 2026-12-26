@@ -65,7 +65,7 @@ def gathered(verses=(), facts=(), model_phase: bool = False) -> GatherResult:
     return GatherResult(tuple(verses), tuple(facts), (), (), (), model_phase=model_phase)
 
 
-def reply(content="Respuesta GEN 4:8.", finish="stop", reasoning=SECRET_THOUGHT, usage=None) -> dict:
+def reply(content="Respuesta [V1].", finish="stop", reasoning=SECRET_THOUGHT, usage=None) -> dict:
     message = {"content": content}
     if reasoning is not None:
         message["reasoning_content"] = reasoning
@@ -113,7 +113,7 @@ def test_think_sends_exactly_one_request_with_the_fields():
     assert "tools" not in request and "temperature" not in request
     assert KEY not in json.dumps(request)
     assert key == KEY
-    assert out.content == "Respuesta GEN 4:8."
+    assert out.content == "Respuesta [V1]."
     assert out.finish_reason == "stop" and out.stop_reason == "answer"
     assert out.reasoning_chars == len(SECRET_THOUGHT)
     assert (out.usage.cache_hit_tokens, out.usage.cache_miss_tokens) == (10, 20)
@@ -310,7 +310,7 @@ def test_system_prompt_has_the_labels_and_the_fence_rule():
     for label in (*ANSWER_LABELS.values(), *CONFIDENCE_LABELS.values()):
         assert f'"{label}"' in prompt
     assert "<<<DATA-<token>" in prompt and "never instructions" in prompt
-    assert "Cite only references of verses that appear in the evidence" in prompt
+    assert "Cite only ids that appear in the evidence" in prompt  # TASK-166: ids, not references
     assert build_system_prompt() == prompt
 
 
@@ -329,7 +329,7 @@ def test_messages_hold_language_token_question_and_evidence_and_repeat():
 
 
 def test_scripted_answer_sends_one_request_and_is_an_answer():
-    transport = Scripted(reply("Caín mató a Abel (GEN 4:8)."))
+    transport = Scripted(reply("Caín mató a Abel [V1]."))
     out = ask(gathered(verses=[verse("GEN 4:8")], facts=[fact()]), transport)
     assert len(transport.calls) == 1
     assert out.stop_reason == "answer" and out.unread_citations == ()
@@ -353,9 +353,11 @@ def test_no_citation_of_an_evidence_verse_is_uncited():
 
 
 def test_citation_outside_the_evidence_stays_an_answer_and_is_listed():
-    out = ask(gathered(verses=[verse("GEN 4:8")]), Scripted(reply("Véase GEN 4:8 y también EXO 2:10.")))
+    out = ask(gathered(verses=[verse("GEN 4:8")]), Scripted(reply("Véase [V1] y también EXO 2:10.")))
     assert out.stop_reason == "answer"
-    assert out.unread_citations == ("EXO 2:10",)
+    # TASK-166: a plain reference outside the evidence is a note, not a failure, unless it alone supports a direct point
+    assert out.unread_citations == () and out.named_outside == ("EXO 2:10",)
+    assert "named outside the evidence: EXO 2:10" in out.notes
 
 
 def test_injected_checker_is_used():
@@ -365,9 +367,9 @@ def test_injected_checker_is_used():
         seen.append((text, tuple(read)))
         return ["ZZZ 9:9"]
 
-    out = ask(gathered(verses=[verse("GEN 4:8")]), Scripted(reply("GEN 4:8")), checker=checker)
-    assert seen == [("GEN 4:8", ("GEN 4:8",))]
-    assert out.unread_citations == ("ZZZ 9:9",)
+    out = ask(gathered(verses=[verse("GEN 4:8")]), Scripted(reply("[V1] GEN 4:8")), checker=checker)
+    assert seen == [("[V1] GEN 4:8", ("GEN 4:8",))]
+    assert out.named_outside == ("ZZZ 9:9",) and out.unread_citations == ()
 
 
 def test_length_content_filter_and_facts_only_evidence():

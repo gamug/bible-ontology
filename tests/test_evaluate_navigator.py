@@ -17,6 +17,7 @@ from test_ask_thinking import KEY, SECRET_THOUGHT, VERSE, EmptyRetriever, Transp
 
 from bible_ontology import evaluate_navigator as ev
 from bible_ontology import thinking_answer
+from bible_ontology.answer_labels import CONFIDENCE_LABELS
 
 # --- group A: the must-reach checker and the price estimate (pure)
 
@@ -150,7 +151,8 @@ def test_the_estimate_text_is_dated_and_says_to_read_the_prices_again():
 
 QUESTIONS = ["¿Qué dice Alfa 1:1 de Abraham?", "¿Y otra vez Alfa 1:1 de Abraham?", "zzzzqqq"]
 TABLE = {1: (ev.read("GEN 1:1"),), 2: (ev.read("GEN 1:1"),), 3: (ev.read("GEN 1:1"),)}
-GOOD = "Abraham aparece junto a GEN 1:1."
+SCRIPTED = "Abraham aparece junto a [V1]."  # what the model writes: the evidence id
+GOOD = "Abraham aparece junto a [GEN 1:1]."  # what the run file keeps: the references the id maps to
 
 
 class Boom:
@@ -324,8 +326,8 @@ def test_the_summary_counts_passes_totals_and_missing_questions(tmp_path):
 
 
 def test_the_summary_file_keeps_earlier_results_on_a_partial_run(keyed, queries):
-    assert go(keyed, queries, Transport(reply(GOOD), reply(GOOD), reply(GOOD)))[0] == 0
-    code, out, _ = go(keyed, queries, Transport(reply(GOOD)), "--only", "2", "--force")
+    assert go(keyed, queries, Transport(reply(SCRIPTED), reply(SCRIPTED), reply(SCRIPTED)))[0] == 0
+    code, out, _ = go(keyed, queries, Transport(reply(SCRIPTED)), "--only", "2", "--force")
     assert code == 0 and "passes 1 of 1" in out  # the printed table lists the selected questions only
     summary = json.loads((keyed / "runs" / "summary.json").read_text(encoding="utf-8"))
     assert summary["of"] == 3 and [q["number"] for q in summary["questions"]] == [1, 2, 3]
@@ -333,7 +335,7 @@ def test_the_summary_file_keeps_earlier_results_on_a_partial_run(keyed, queries)
 
 
 def test_the_reasoning_tokens_are_in_the_summary_row_and_totals(keyed, queries):
-    go(keyed, queries, Transport(reply(GOOD)), "--only", "1")
+    go(keyed, queries, Transport(reply(SCRIPTED)), "--only", "1")
     summary = json.loads((keyed / "runs" / "summary.json").read_text(encoding="utf-8"))
     assert summary["questions"][0]["reasoning_tokens"] == 5 and summary["totals"]["reasoning_tokens"] == 5
 
@@ -376,7 +378,7 @@ def load(keyed, name="q01.json"):
 
 
 def test_one_run_file_per_question_with_the_documented_fields_and_no_text(keyed, queries):
-    transport = Transport(reply(GOOD), reply("Segundo GEN 1:1"))
+    transport = Transport(reply(SCRIPTED), reply("Segundo [V1]"))
     code, out, err = go(keyed, queries, transport, "--only", "1,2")
     assert code == 0, err
     runs = keyed / "runs"
@@ -406,7 +408,7 @@ def test_one_run_file_per_question_with_the_documented_fields_and_no_text(keyed,
 
 
 def test_no_thinking_text_prompt_verse_text_or_key_reaches_a_file(keyed, queries):
-    transport = Transport(reply(GOOD))
+    transport = Transport(reply(SCRIPTED))
     code, _, err = go(keyed, queries, transport, "--only", "1")
     assert code == 0, err
     prompt = transport.requests[0]["messages"][0]["content"]
@@ -420,27 +422,39 @@ def test_no_thinking_text_prompt_verse_text_or_key_reaches_a_file(keyed, queries
 
 def test_a_missed_must_reach_verse_is_a_gather_miss_when_it_is_not_in_the_evidence(keyed, queries):
     table = {1: (ev.read("GEN 1:2"),), 2: (ev.read("GEN 1:1"),), 3: (ev.read("GEN 1:1"),)}
-    code, out, _ = go(keyed, queries, Transport(reply(GOOD)), "--only", "1", table=table)
+    code, out, _ = go(keyed, queries, Transport(reply(SCRIPTED)), "--only", "1", table=table)
     item = load(keyed)["must_reach"]["items"][0]
     assert code == 0 and (item["in_evidence"], item["cited"], item["miss"]) == (False, False, "gather")
     assert "passes 0 of 1" in out
 
 
-def test_an_unread_citation_makes_the_question_fail(keyed, queries):
-    code, out, _ = go(keyed, queries, Transport(reply("Véase JHN 3:16 y GEN 1:1")), "--only", "1")
+def test_an_unknown_evidence_id_makes_the_question_fail(keyed, queries):
+    # TASK-166: an id that is not in the evidence fails, as an unread reference did
+    code, out, _ = go(keyed, queries, Transport(reply("Véase [V9] y [V1]")), "--only", "1")
     data = load(keyed)
-    assert code == 0 and data["citations"]["unread"] == ["JHN 3:16"] and data["must_reach"]["passed"] is False
+    assert code == 0 and data["citations"]["unread"] == ["V9"] and data["must_reach"]["passed"] is False
     assert "passes 0 of 1" in out
     summary = json.loads((keyed / "runs" / "summary.json").read_text(encoding="utf-8"))
     assert summary["passes"] == 0 and summary["questions"][0]["status"] == "fail"
 
 
+def test_the_evaluator_applies_the_genuine_violation_rule(keyed, queries):
+    direct = CONFIDENCE_LABELS["direct"]
+    go(keyed, queries, Transport(reply(f"- Dato ({direct}) JHN 3:16\n- Otro [V1]")), "--only", "1")
+    data = load(keyed)
+    assert data["citations"]["unread"] == ["JHN 3:16"] and data["must_reach"]["passed"] is False
+    # the same plain reference outside a direct point is a note and does not fail
+    go(keyed, queries, Transport(reply("Véase JHN 3:16 y [V1]")), "--only", "1", "--force")
+    data = load(keyed)
+    assert data["citations"]["unread"] == [] and data["must_reach"]["passed"] is True
+
+
 @pytest.mark.parametrize(
     ("scripted", "stop", "finish"),
     [
-        (reply("parcial GEN 1:1", finish="length"), "truncated", "length"),
+        (reply("parcial [V1]", finish="length"), "truncated", "length"),
         (reply("", finish="stop"), "empty", "stop"),
-        (reply("filtrado GEN 1:1", finish="content_filter"), "filtered", "content_filter"),
+        (reply("filtrado [V1]", finish="content_filter"), "filtered", "content_filter"),
         (reply("sin cita de nada"), "uncited", "stop"),
     ],
 )
@@ -462,41 +476,41 @@ def test_an_empty_gather_sends_nothing_and_fails_the_question(keyed, queries):
 
 
 def test_a_complete_file_is_skipped_on_a_rerun_and_force_asks_again(keyed, queries):
-    first = Transport(reply(GOOD), reply(GOOD))
+    first = Transport(reply(SCRIPTED), reply(SCRIPTED))
     assert go(keyed, queries, first, "--only", "1,2")[0] == 0 and len(first.requests) == 2
     second = Transport()
     code, out, _ = go(keyed, queries, second, "--only", "1,2")
     assert code == 0 and not second.requests and "skipped" in out and "passes 2 of 2" in out
-    third = Transport(reply("Nuevo GEN 1:1"), reply("Nuevo GEN 1:1"))
+    third = Transport(reply("Nuevo [V1]"), reply("Nuevo [V1]"))
     assert go(keyed, queries, third, "--only", "1,2", "--force")[0] == 0
-    assert load(keyed)["answer"] == "Nuevo GEN 1:1"
+    assert load(keyed)["answer"] == "Nuevo [GEN 1:1]"
 
 
 def test_a_partial_file_is_asked_again_on_a_rerun(keyed, queries):
     runs = keyed / "runs"
     runs.mkdir()
     (runs / "q01.json").write_text('{"complete": true, "question_nu', encoding="utf-8")
-    transport = Transport(reply(GOOD))
+    transport = Transport(reply(SCRIPTED))
     assert go(keyed, queries, transport, "--only", "1")[0] == 0
     assert ev.is_complete(runs / "q01.json", 1, "thinking") and len(transport.requests) == 1
 
 
 def test_a_failing_question_writes_no_file_is_retried_on_resume_and_the_others_continue(keyed, queries):
     secret = "provider text with " + KEY
-    transport = Transport(RuntimeError(secret), reply(GOOD))
+    transport = Transport(RuntimeError(secret), reply(SCRIPTED))
     code, out, err = go(keyed, queries, transport, "--only", "1,2")
     runs = keyed / "runs"
     assert code == 1 and not (runs / "q01.json").exists() and (runs / "q02.json").exists()
     assert "the agent failed (RuntimeError)" in err
     assert secret not in err + out and KEY not in err + out
     assert "not run" in out and "passes 1 of 2" in out
-    retry = Transport(reply(GOOD))
+    retry = Transport(reply(SCRIPTED))
     code, _, _ = go(keyed, queries, retry, "--only", "1,2")
     assert code == 0 and len(retry.requests) == 1 and (runs / "q01.json").exists()
 
 
 def test_ctrl_c_exits_130_and_keeps_the_finished_files(keyed, queries):
-    inner = Transport(reply(GOOD))
+    inner = Transport(reply(SCRIPTED))
 
     def transport(request, key):
         if inner.requests:
@@ -652,18 +666,18 @@ def test_the_evaluator_parser_has_the_switch_and_the_warning_says_two_calls():
 
 
 def test_one_understanding_request_then_one_thinking_request_per_question(keyed, queries):
-    transport = Transport(understanding_reply(), reply(GOOD), understanding_reply(), reply(GOOD))
+    transport = Transport(understanding_reply(), reply(SCRIPTED), understanding_reply(), reply(SCRIPTED))
     code, out, err = go(keyed, queries, transport, "--only", "1,2", understand=True)
     assert code == 0, err
     assert [is_understanding(r) for r in transport.requests] == [True, False, True, False]
     assert transport.requests[0]["messages"][1]["content"] == QUESTIONS[0]
     assert transport.keys == [KEY] * 4 and "two calls" in out and KEY not in out + err
-    _, _, _ = go(keyed, queries, off := Transport(reply(GOOD)), "--only", "1", "--force")
+    _, _, _ = go(keyed, queries, off := Transport(reply(SCRIPTED)), "--only", "1", "--force")
     assert len(off.requests) == 1 and not is_understanding(off.requests[0])
 
 
 def test_the_run_file_records_status_counts_and_about_but_no_item_text(keyed, queries):
-    transport = Transport(understanding_reply(), reply(GOOD))
+    transport = Transport(understanding_reply(), reply(SCRIPTED))
     code, _, err = go(keyed, queries, transport, "--only", "1", understand=True)
     assert code == 0, err
     data = load(keyed)
@@ -682,12 +696,12 @@ def test_the_run_file_records_status_counts_and_about_but_no_item_text(keyed, qu
     for secret in (ITEM_NAME, ITEM_PHRASE, ITEM_TOPIC, prompt[:60], KEY, VERSE.upper(), "PLANTEXT", "PLANREASON"):
         assert secret.lower() not in raw.lower(), secret
     assert any(call["tool"] == "search_text" for call in data["tool_calls"])
-    off = go(keyed, queries, Transport(reply(GOOD)), "--only", "1", "--force")
+    off = go(keyed, queries, Transport(reply(SCRIPTED)), "--only", "1", "--force")
     assert off[0] == 0 and load(keyed)["understanding"] == {"status": "off"}
 
 
 def test_the_saved_understanding_file_holds_items_only_and_the_replay_reader_accepts_it(keyed, queries):
-    transport = Transport(understanding_reply(), reply(GOOD))
+    transport = Transport(understanding_reply(), reply(SCRIPTED))
     assert go(keyed, queries, transport, "--only", "1", understand=True)[0] == 0
     path = keyed / "runs" / "understanding" / "1.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -704,7 +718,7 @@ def test_the_saved_understanding_file_holds_items_only_and_the_replay_reader_acc
 
 
 def test_a_failed_understanding_still_answers_saves_a_fallback_file_and_shows_only_the_type(keyed, queries):
-    transport = Transport(URLError(KEY), reply(GOOD))
+    transport = Transport(URLError(KEY), reply(SCRIPTED))
     code, out, err = go(keyed, queries, transport, "--only", "1", understand=True)
     data = load(keyed)
     assert code == 0 and data["answer"] == GOOD and data["stop_reason"] == "answer"
@@ -716,12 +730,12 @@ def test_a_failed_understanding_still_answers_saves_a_fallback_file_and_shows_on
         assert KEY not in text
     assert gather_replay.read_understanding(keyed / "runs" / "understanding", 1, None)[1] == "fallback"
     for scripted in (understanding_reply("no es json"), understanding_reply(finish="length")):
-        go(keyed, queries, Transport(scripted, reply(GOOD)), "--only", "1", "--force", understand=True)
+        go(keyed, queries, Transport(scripted, reply(SCRIPTED)), "--only", "1", "--force", understand=True)
         assert load(keyed)["understanding"]["status"].startswith("fallback:") and load(keyed)["answer"] == GOOD
 
 
 def test_a_finished_question_is_skipped_with_no_understanding_call(keyed, queries):
-    first = Transport(understanding_reply(), reply(GOOD))
+    first = Transport(understanding_reply(), reply(SCRIPTED))
     assert go(keyed, queries, first, "--only", "1", understand=True)[0] == 0
     second = Transport()
     code, out, _ = go(keyed, queries, second, "--only", "1", understand=True)
@@ -737,5 +751,5 @@ def test_an_empty_gather_still_records_the_understanding_and_sends_one_request(k
 
 def test_the_default_book_table_is_the_one_of_the_bible_file(keyed, queries):
     content = plan_json(names=["Alfa 2:5", ITEM_NAME], topics=(), phrases=())
-    go(keyed, queries, Transport(understanding_reply(content), reply(GOOD)), "--only", "1", understand=True)
+    go(keyed, queries, Transport(understanding_reply(content), reply(SCRIPTED)), "--only", "1", understand=True)
     assert load(keyed)["understanding"]["counts"]["names"] == 1
