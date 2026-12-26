@@ -30,6 +30,7 @@ RELATED_SHARES = (3, 2, 1)  # queries each read group may use before the next on
 RELATED_LOOKUPS = 16  # label and passage reads of the candidates, a hard separate cap (each is read once)
 RELATED_CROSS = 3  # cross-reference targets at most
 RELATED_CROSS_LOOKED_AT = 6  # claims whose passage is looked up, at most
+LABEL_CHARS = 60  # characters of a graph label in the section and the related topics (cut with an ellipsis)
 SHOWN_ROUTES = 2  # routes of a chunk in its short form
 ROUTE_CHARS = 48  # characters of one route in its short form
 PARENT = BO_NS + "parentTopic"
@@ -40,6 +41,10 @@ ANSWER = "answer"  # the part id of the direct answer in the section
 VERSE_LINES = 30  # verse lines printed under a verse run in the console
 
 Redact = Callable[[str], str]
+
+
+def _cut(text: str) -> str:
+    return text if len(text) <= LABEL_CHARS else text[: LABEL_CHARS - 1] + "\u2026"
 
 
 @dataclass(frozen=True)
@@ -56,6 +61,7 @@ class SectionPart:
     spans: tuple[tuple[int, int], ...]  # the ordinal span of a verse run, (0, 0) for a fact
     also_ids: tuple[str, ...]  # chunks the answer cited nowhere that serve this part
     also_references: tuple[str, ...]  # their references only
+    title: str = ""  # the plan's text of a theme, console only (never in `row`); empty for the direct answer
 
 
 def _short(routes: Iterable[str], redact: Redact | None) -> str:
@@ -99,6 +105,8 @@ class EvidenceSection:
             if not (part.cited_ids or part.also_ids):
                 continue
             head = label("answer", column) if part.part_id == ANSWER else f"{label('theme', column)} {part.part_id}"
+            if part.title:
+                head += f": {_cut(part.title)}"
             out.append(head)
             for number, reference in enumerate(part.references):
                 routes = _short(part.routes[number], None)
@@ -124,6 +132,7 @@ def build_section(evidence, cited: Iterable[tuple[str, Iterable[str]]], parts: I
     routes = {row["id"]: tuple(row["routes"]) for row in evidence.trace}
     themes = [(str(p.id), str(p.layer)) for p in parts if str(p.layer) == "underlying"]
     keys = [(ANSWER, "literal"), *themes]
+    titles = {str(p.id): " ".join(str(getattr(p, "text", "")).split()) for p in parts}
     taken = {id_ for ids in cited.values() for id_ in ids}
 
     def home(chunk) -> str:
@@ -134,7 +143,7 @@ def build_section(evidence, cited: Iterable[tuple[str, Iterable[str]]], parts: I
         return ANSWER
 
     def reference(chunk) -> str:
-        return chunk.label if chunk.kind == "verse" else f'{chunk.kind} "{chunk.label}" ({chunk.node})'
+        return chunk.label if chunk.kind == "verse" else f'{chunk.kind} "{_cut(chunk.label)}" ({chunk.node})'
 
     out = []
     for key, layer in keys:
@@ -152,6 +161,7 @@ def build_section(evidence, cited: Iterable[tuple[str, Iterable[str]]], parts: I
                 tuple(c.span for c in chosen),
                 tuple(c.id for c in left),
                 tuple(reference(c) for c in left),
+                titles.get(key, ""),
             )
         )
     return EvidenceSection(tuple(out))
@@ -257,7 +267,7 @@ def related_topics(store, result, evidence, section: EvidenceSection | None, par
             return
         seen.add(node)
         kind = kind or _kind(iri)
-        items.append(RelatedTopic(group, kind, name, node, kind == "searchtopic"))
+        items.append(RelatedTopic(group, kind, _cut(name), node, kind == "searchtopic"))
 
     seeds = [f for f in result.facts if fact_id(f.iri) in kept]
     # 1. topic seeds: the parent, the sub-topics (the reverse of parentTopic) and the seeAlso neighbours

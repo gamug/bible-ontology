@@ -14,9 +14,11 @@ from bible_ontology import ask, evidence_section
 from bible_ontology.answer_labels import label
 from bible_ontology.bible_text import Bible
 from bible_ontology.evidence_section import (
+    LABEL_CHARS,
     RELATED_LOOKUPS,
     RELATED_MAX,
     RELATED_QUERIES,
+    SHOWN_ROUTES,
     build_section,
     related_topics,
 )
@@ -459,3 +461,40 @@ def test_a_store_without_the_later_routes_data_gives_no_error_and_no_related_top
     found, _ = related(FakeStore(), facts)  # no parent, sub-topic, family, tribe or cross-reference edge at all
     assert found.items == () and found.queries <= RELATED_QUERIES
     assert found.row()["topics"] == [] and found.lines("es") == []
+
+
+def test_a_long_graph_label_is_cut_in_the_reference_and_in_the_related_topic():
+    long = "L" * 500
+    data = gathered([verse("GEN 4:8", SECRET)], [fact(long, iri="x:/id/person/CAIN", routes=("name",))])
+    out = answer_question("Q", "Spanish", data, Scripted(reply("[V1] [F1]")), KEY, token=TOKEN)
+    reference = out.section.parts[0].references[1]
+    assert long not in reference and "\u2026" in reference
+    assert long not in json.dumps(out.section.row()) and long not in "\n".join(out.section.lines("es"))
+    store = FakeStore(edges={FAITH: [edge(FAITH, SEE, GRACE)]}, labels={GRACE: long})
+    found, _ = related(store, [fact("Faith", iri=FAITH, kind="topic", routes=("name",))])
+    assert len(found.items[0].label) == LABEL_CHARS and found.items[0].label.endswith("\u2026")
+    assert long not in json.dumps(found.row()) and long not in "\n".join(found.lines("en"))
+
+
+def test_only_the_first_routes_are_shown_and_the_count_of_the_rest():
+    routes = tuple(f"route {n}" for n in range(SHOWN_ROUTES + 2))
+    data = gathered([verse("GEN 4:8", SECRET, routes)])
+    out = answer_question("Q", "Spanish", data, Scripted(reply("[V1]")), KEY, token=TOKEN)
+    shown = out.section.row()["parts"][0]["routes"][0]
+    assert shown == "; ".join(routes[:SHOWN_ROUTES]) + " (+2)"
+    assert routes[SHOWN_ROUTES] not in shown and SHOWN_ROUTES == 2
+
+
+def test_a_part_with_only_uncited_chunks_is_still_listed():
+    out = run("Respuesta sin ids.\n\nTema de fondo T1: la envidia\nSin ids.\n\nTema de fondo T2: el perdon\nSin ids.")
+    answer_part = out.section.parts[0]
+    assert answer_part.cited_ids == () and answer_part.also_ids
+    lines = "\n".join(out.section.lines("es"))
+    assert "Respuesta" in lines and "También en la evidencia" in lines and "GEN 4:8-9" in lines
+
+
+def test_the_theme_head_shows_the_plan_text_in_the_console_but_the_file_row_does_not():
+    section = run().section
+    assert section.parts[1].title == "la envidia" and section.parts[0].title == ""
+    assert "Tema de fondo T1: la envidia" in "\n".join(section.lines("es"))
+    assert "la envidia" not in json.dumps(section.row())
