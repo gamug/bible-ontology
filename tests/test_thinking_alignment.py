@@ -49,7 +49,10 @@ def alignment_ttl() -> str:
         *[passage_line(f"PSA.60.{n}", 19060000 + n) for n in range(1, 8)],
         alignment("a1", "GEN.4.1", "PSA.51.1"),
         alignment("a2", "GEN.4.1", "PSA.52.1"),
-        alignment("a3", "GEN.4.2", "PSA.53.1"),  # GEN 4:3 has none
+        alignment("a3", "GEN.4.2", "PSA.53.1"),
+        passage_line("GEN.4.4", 1004004),
+        *[passage_line(f"PSA.{c}.1", 19000000 + c * 1000 + 1) for c in (54, 55, 56)],
+        *[alignment(f"c{c}", "GEN.4.4", f"PSA.{c}.1") for c in (54, 55, 56)],  # GEN 4:3 has none
         *[alignment(f"b{n}", f"GEN.5.{n}", f"PSA.60.{n}") for n in range(1, 8)],
     ]
     return PRE + "\n".join(lines) + "\n"
@@ -162,6 +165,27 @@ def test_a_part_makes_at_most_two_queries_even_with_several_references(store, bi
     assert len(spy.reads()) == 2 == thinking_gather.ROUTE_ALIGNMENT_QUERIES
     assert len(aligned(result)) == 1  # at most one fact a part
     assert "routes L1 alignment: 2 queries, 1 fact" in result.notes
+
+
+def test_three_alignment_claims_show_only_two_references_in_the_fact(store, bible):
+    (fact,) = aligned(go(store, bible, pivots((1004004, 1004004)), part()))
+    assert fact.links == ("numbered PSA 54:1, PSA 55:1 in other Bibles",)
+
+
+def test_the_real_allowance_of_26_refuses_the_27th_query_with_one_note(store, bible, monkeypatch):
+    assert thinking_gather.ROUTE_STORE_QUERIES == 26
+    original = thinking_gather.RouteAllowance.__init__
+
+    def spent(self):
+        original(self)
+        self.used = 25  # the 26th query is the last one allowed
+
+    monkeypatch.setattr(thinking_gather.RouteAllowance, "__init__", spent)
+    spy = Spy(store, monkeypatch)
+    result = go(store, bible, pivots(GEN_4_1, (1004002, 1004002)), part())
+    assert spy.reads() == ["passages_in"] and not aligned(result)
+    assert result.notes.count("routes: budget of 26 store queries reached") == 1
+    assert not any("failed" in n or "cut short" in n for n in result.notes)
 
 
 def test_a_part_that_is_not_a_passage_runs_no_alignment_read(store, bible, monkeypatch):
@@ -282,6 +306,16 @@ def test_a_cited_verse_run_with_an_alignment_carries_the_note_in_the_console_sec
     console = "\n".join(out.section.lines("es", None, found.numbering))
     assert f"{label('numbering', 'es')}: PSA 5:1" in console and f"{label('numbering', 'es')}: PSA 5:3" in console
     assert f"{label('numbering', 'en')}: PSA 5:1" in "\n".join(out.section.lines("en", None, found.numbering))
+
+
+def test_three_claims_show_only_two_references_in_the_section_note():
+    class Three(AlignStore):
+        def claims_from(self, subject, predicates, limit=500):
+            super().claims_from(subject, predicates, limit)
+            return [SimpleNamespace(object=f"urn:o/{1005000 + n}", source=None) for n in (1, 2, 3)]
+
+    found, _, _ = run_cited(Three(), RUNS[:1])
+    assert found.numbering == (((1005001, 1005001), ("PSA 5:1", "PSA 5:2")),)
 
 
 def test_the_section_without_the_notes_is_what_it_was():

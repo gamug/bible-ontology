@@ -1521,6 +1521,8 @@ class _Gather:
         allowance. The first reference that has an alignment gives the fact; the passage is the node of the fact.
         """
         read = lambda name, *args: self._route_query("alignment", ROUTE_ALIGNMENT_QUERIES, name, *args)
+        # The `passage_range` lookups of `numbered_as` are uncounted by design: the design counts only the structure
+        # reads. Their bound is in `numbered_as`: at most ALIGN_SCAN (4) subject lookups and ALIGN_REFS (2) reference ones.
         lookup = lambda name, *args: getattr(self.store, name)(*args)
         for first, last in self.pivots.references:
             found = numbered_as(first, last, read, lookup)
