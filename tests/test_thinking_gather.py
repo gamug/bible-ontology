@@ -3,6 +3,7 @@
 import ast
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -14,8 +15,8 @@ from bible_ontology.bible_text import load_bible
 from bible_ontology.grag_agent import BO_NS
 from bible_ontology.graph_store import GraphStore
 from bible_ontology.retrieval_search import Hit
-from bible_ontology.thinking_gather import GatherResult, Pivots, gather, gather_session
-from bible_ontology.thinking_understand import Understanding
+from bible_ontology.thinking_gather import GatherResult, Pivots, gather, gather_session, share_slots
+from bible_ontology.thinking_plan import Plan, PlanPart
 
 FORM_PRE = f"@prefix form: <{ID}form/> .\n"
 
@@ -356,7 +357,9 @@ def test_the_session_has_the_gather_budget_and_the_navigator_does_not_change(sto
     from bible_ontology import navigator_tools
 
     session = gather_session(store, bible, None)
-    assert session.max_calls == 273 and session.max_verses == 180  # 250 before the model pivots (TASK-155, 158)
+    assert (
+        session.max_calls == 293 and session.max_verses == 180
+    )  # 250 before the model pivots, 273 before the plan phase
     assert navigator_tools.Session(store, bible, None).max_calls == navigator_tools.MAX_CALLS == 14
 
 
@@ -550,11 +553,11 @@ def test_the_read_budget_equals_the_verse_cap_and_the_session_holds_every_read()
         + thinking_gather.GATHER_ROUND2_CROSS_CALLS
     )
     assert round_two == 21
-    assert thinking_gather.GATHER_MODEL_CALLS == 23  # TASK-158: the model phase, on top of the old 250
+    assert thinking_gather.GATHER_PLAN_CALLS == 43  # TASK-164: the plan phase replaces the 23 calls of the model phase
     assert (
         thinking_gather.GATHER_MAX_CALLS
-        == other + round_two + thinking_gather.GATHER_READ_BUDGET + thinking_gather.GATHER_MODEL_CALLS
-        == 273
+        == other + round_two + thinking_gather.GATHER_READ_BUDGET + thinking_gather.GATHER_PLAN_CALLS
+        == 293
     )
 
 
@@ -994,8 +997,15 @@ def store3(tmp_path: Path):
     opened.close()
 
 
-def model(**kwargs) -> Understanding:
-    return Understanding(**kwargs)
+def model(*, status: str = "ok", about=(), names=(), phrases=(), topics=()) -> Plan:
+    """A plan of the literal part `L1` that holds the items and an empty theme `T1`, so L1 has the per-part budgets."""
+    first = PlanPart("L1", "literal", "q", about[0] if about else "topic", "", names, topics, phrases)
+    return Plan((first, PlanPart("T1", "underlying", "t", "moral", "r")), status)
+
+
+def lone(**items) -> Plan:
+    """A plan of one literal part and no theme."""
+    return Plan((PlanPart("L1", "literal", "q", "topic", "", **items),))
 
 
 def with_model(store, bible, found, understanding, retriever="default", **kwargs) -> GatherResult:
@@ -1022,12 +1032,13 @@ FULL_ITEMS = {
 
 
 def test_the_call_budget_and_the_caps_of_the_model_phase(store, bible):
-    assert thinking_gather.GATHER_MODEL_CALLS == 6 + 4 + 3 + 6 + 4 == 23
-    assert thinking_gather.GATHER_MAX_CALLS == 273
-    assert thinking_gather.GATHER_MODEL_VERSES == 20 and thinking_gather.GATHER_MODEL_FACTS == 6
-    assert thinking_gather.GATHER_MODEL_SEEDS == 6 and thinking_gather.GATHER_MODEL_NAME_SEEDS == 2
-    assert thinking_gather.GATHER_MODEL_CROSS_CALLS == 4
-    assert gather_session(store, bible, None).max_calls == 273  # the session keeps its 180 verses until the phase
+    assert thinking_gather.GATHER_PLAN_CALLS == 2 * (3 + 2 + 1 + 3 + 2) + 3 * (1 + 1 + 2 + 2 + 1) == 43
+    assert thinking_gather.GATHER_MAX_CALLS == 293 == 49 + 21 + 180 + 43
+    assert thinking_gather.GATHER_PLAN_VERSES == 40 and thinking_gather.GATHER_PLAN_FACTS == 12
+    assert thinking_gather.GATHER_LITERAL_VERSES == 20 and thinking_gather.GATHER_LITERAL_FACTS == 6
+    assert thinking_gather.GATHER_LITERAL_SEEDS == 3 and thinking_gather.GATHER_THEME_SEEDS == 2
+    assert thinking_gather.GATHER_MODEL_NAME_SEEDS == 2
+    assert gather_session(store, bible, None).max_calls == 293  # the session keeps its 180 verses until the phase
     assert gather_session(store, bible, None).max_verses == 180
 
 
@@ -1065,7 +1076,7 @@ def test_a_verse_reachable_only_from_a_model_name_through_a_search_topic_is_in_t
     assert "GEN 3:1" not in refs(run(store3, bible, pivots()))
     result = with_model(store3, bible, pivots(), model(names=("Ada",)))
     verse = the_verse(result, "GEN 3:1")
-    assert verse.model and verse.routes[0].startswith("suggested by the model: passage of Ada search")
+    assert verse.model and verse.routes[0].startswith("suggested by the model for L1: passage of Ada search")
     assert any("name lookup of Ada" in route for f in result.facts for route in f.routes)
 
 
@@ -1078,18 +1089,19 @@ def test_a_name_seeds_the_search_topic_then_the_nave_subtopic_before_the_rest_an
 
 def test_a_person_is_seeded_only_when_a_better_node_leaves_a_slot(store3, bible, monkeypatch):
     monkeypatch.setattr(thinking_gather, "GATHER_MODEL_NAME_SEEDS", 4)
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_SEEDS", 4)
     result = with_model(store3, bible, pivots(), model(names=("Ada",)))
     assert model_facts(result) == ["Ada search", "Ada tale", "Ada other", "Ada"]
 
 
-def test_each_name_stops_at_two_seeds_and_the_model_seeds_at_six(store3, bible):
+def test_each_name_stops_at_two_seeds_and_a_literal_part_at_three(store3, bible):
     result = with_model(store3, bible, pivots(), model(names=("Ada",)))
     assert len(model_facts(result)) == 2
     many = model(names=("Ada", "Moses", "Zipporah", "Aaron"), topics=("alma inmortal",))
     result = with_model(store3, bible, pivots(), many)
-    assert len(model_facts(result)) == 6 == thinking_gather.GATHER_MODEL_FACTS
+    assert len(model_facts(result)) == 3 == thinking_gather.GATHER_LITERAL_SEEDS
     assert any("model seeds" in note for note in result.notes)
-    assert calls(result, "node_passages") == 6
+    assert calls(result, "node_passages") == 3
 
 
 def test_names_are_not_searched_in_the_text(store3, bible):
@@ -1098,10 +1110,10 @@ def test_names_are_not_searched_in_the_text(store3, bible):
     assert calls(result, "lookup_name") == 2
 
 
-def test_the_six_text_searches_go_to_the_phrases(store3, bible):
+def test_the_three_text_searches_go_to_the_phrases(store3, bible):
     phrases = ("fuego eterno", "cruz de madera", "luna roja", "rio largo", "valle", "monte", "septima")
     result = with_model(store3, bible, pivots(), model(phrases=phrases))
-    assert [r["arguments"]["query"] for r in result.trace if r["tool"] == "search_text"] == list(phrases[:6])
+    assert [r["arguments"]["query"] for r in result.trace if r["tool"] == "search_text"] == list(phrases[:3])
     assert any("search_text" in note and "budget" in note for note in result.notes)
 
 
@@ -1109,7 +1121,7 @@ def test_a_verse_reachable_only_from_a_model_phrase_is_in_the_evidence_with_its_
     assert "MAT 1:3" not in refs(run(store3, bible, pivots()))
     result = with_model(store3, bible, pivots(), model(phrases=("fuego eterno",)))
     verse = the_verse(result, "MAT 1:3")
-    assert verse.model and verse.routes[0] == "suggested by the model: phrase fuego eterno"
+    assert verse.model and verse.routes[0] == "suggested by the model for L1: phrase fuego eterno"
 
 
 def test_a_verse_reachable_only_from_a_model_topic_is_in_the_evidence_with_its_route(store3, bible):
@@ -1118,18 +1130,18 @@ def test_a_verse_reachable_only_from_a_model_topic_is_in_the_evidence_with_its_r
     result = with_model(store3, bible, pivots(), model(topics=("alma inmortal",)), retriever=fake)
     assert fake.calls and fake.calls[0][0] == "alma inmortal"
     verse = the_verse(result, "MAT 1:2")
-    assert verse.model and verse.routes[0].startswith("suggested by the model: passage of Immortal soul")
+    assert verse.model and verse.routes[0].startswith("suggested by the model for L1: passage of Immortal soul")
 
 
 def test_the_phrase_bridge_seeds_a_topic_after_the_names(store3, bible):
     result = with_model(store3, bible, pivots(), model(phrases=("monte con sefora",)))
     verse = the_verse(result, "GEN 7:7")  # only the bridged topic cites it
-    assert verse.model and verse.routes[0] == "suggested by the model: passage of Bridge topic"
+    assert verse.model and verse.routes[0] == "suggested by the model for L1: passage of Bridge topic"
     assert any("bridge of mphrase:monte con sefora" in route for f in result.facts for route in f.routes)
 
 
 def test_the_topics_only_take_the_seeds_the_names_left(store3, bible, monkeypatch):
-    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_SEEDS", 2)
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_SEEDS", 2)
     fake = FakeRetriever(HITS)
     result = with_model(store3, bible, pivots(), model(names=("Ada",), topics=("alma inmortal",)), retriever=fake)
     assert model_facts(result) == ["Ada search", "Ada tale"]
@@ -1149,11 +1161,12 @@ def test_no_verse_enters_from_a_reference_like_item(store3, bible):
     assert not any(row["tool"] == "search_text" for row in result.trace)  # dropped before any search
 
 
-def test_the_model_verses_stop_at_their_twenty_slots_on_top_of_the_code_cap(store3, bible):
+def test_the_plan_verses_stop_at_their_slots_on_top_of_the_code_cap(store3, bible, monkeypatch):
     found = pivots(numbers=("144.000",))
     base = run(store3, bible, found)
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 20)
     result = with_model(store3, bible, found, model(phrases=("numero", "moises")))
-    assert len(model_verses(result)) == 20 == thinking_gather.GATHER_MODEL_VERSES
+    assert len(model_verses(result)) == 20
     assert len(result.verses) == len(base.verses) + 20
     assert any("model verses" in note for note in result.notes)
 
@@ -1168,7 +1181,9 @@ def test_the_model_facts_stop_at_six_and_never_repeat_a_code_fact(store3, bible)
 
 
 def test_the_selection_ranks_agreement_before_score(store3, bible, monkeypatch):
-    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_VERSES", 2)
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 2)
+    for name in ("GATHER_LITERAL_SEMANTIC_CALLS", "GATHER_LITERAL_SEEDS", "GATHER_LITERAL_PASSAGE_CALLS"):
+        monkeypatch.setattr(thinking_gather, name, 6)
     items = model(phrases=("moises",), topics=("alma inmortal", "vida eterna"))
     result = with_model(store3, bible, pivots(), items)
     # GEN 9:5 is reached by the phrase and both topics, MAT 1:2 by both topics (score 25) and GEN 9:1 by the phrase
@@ -1183,13 +1198,13 @@ def test_a_verse_the_code_evidence_holds_is_not_taken_again(store3, bible):
     assert "GEN 1:3" in refs(base)
     result = with_model(store3, bible, found, model(phrases=("ciento cuarenta",)))
     assert "GEN 1:3" not in model_verses(result)
-    assert not any(r.startswith("suggested by the model") for r in the_verse(result, "GEN 1:3").routes)
+    assert not any(r.startswith("suggested by the model for") for r in the_verse(result, "GEN 1:3").routes)
     assert refs(result) == sorted(set(refs(result)), key=refs(result).index)  # no verse twice
 
 
-def test_the_cross_references_of_the_model_hits_stop_at_four(store3, bible):
+def test_the_cross_references_of_the_part_hits_stop_at_two(store3, bible):
     result = with_model(store3, bible, pivots(), model(phrases=("numero",)))
-    assert calls(result, "cross_references") == 4 == thinking_gather.GATHER_MODEL_CROSS_CALLS
+    assert calls(result, "cross_references") == 2 == thinking_gather.GATHER_LITERAL_CROSS_CALLS
 
 
 def test_the_model_hits_make_no_reverse_topics_and_no_describe_calls(store3, bible):
@@ -1201,27 +1216,29 @@ def test_the_model_hits_make_no_reverse_topics_and_no_describe_calls(store3, bib
 def test_every_model_route_starts_with_suggested_by_the_model(store3, bible):
     result = with_model(store3, bible, pivots(**CODE_FOUND), model(**FULL_ITEMS), question="alma inmortal")
     for v in (v for v in result.verses if v.model):
-        assert v.routes and all(r.startswith("suggested by the model") for r in v.routes)
+        assert v.routes and all(r.startswith("suggested by the model for") for r in v.routes)
     for f in (f for f in result.facts if f.model):
-        assert f.routes and all(r.startswith("suggested by the model") for r in f.routes)
+        assert f.routes and all(r.startswith("suggested by the model for") for r in f.routes)
 
 
 def test_each_model_budget_stops_at_its_cap(store3, bible, monkeypatch):
     for constant, tool, items in (
-        ("GATHER_MODEL_SEARCH_CALLS", "search_text", model(phrases=("fuego eterno", "cruz de madera"))),
-        ("GATHER_MODEL_LOOKUP_CALLS", "lookup_name", model(names=("Ada", "Moses", "Aaron"))),
-        ("GATHER_MODEL_SEMANTIC_CALLS", "semantic_search", model(topics=("alma", "vida", "fe"))),
-        ("GATHER_MODEL_PASSAGE_CALLS", "node_passages", model(names=("Ada", "Moses"))),
-        ("GATHER_MODEL_CROSS_CALLS", "cross_references", model(phrases=("numero",))),
+        ("GATHER_LITERAL_SEARCH_CALLS", "search_text", model(phrases=("fuego eterno", "cruz de madera"))),
+        ("GATHER_LITERAL_LOOKUP_CALLS", "lookup_name", model(names=("Ada", "Moses", "Aaron"))),
+        ("GATHER_LITERAL_SEMANTIC_CALLS", "semantic_search", model(topics=("alma", "vida", "fe"))),
+        ("GATHER_LITERAL_PASSAGE_CALLS", "node_passages", model(names=("Ada", "Moses"))),
+        ("GATHER_LITERAL_CROSS_CALLS", "cross_references", model(phrases=("numero",))),
     ):
-        assert calls(with_model(store3, bible, pivots(), items), tool) > 1, f"the fixture does not exercise {tool}"
+        with monkeypatch.context() as inner:
+            inner.setattr(thinking_gather, constant, 3)
+            assert calls(with_model(store3, bible, pivots(), items), tool) > 1, f"the fixture does not exercise {tool}"
         with monkeypatch.context() as inner:
             inner.setattr(thinking_gather, constant, 1)
             assert calls(with_model(store3, bible, pivots(), items), tool) == 1, constant
 
 
-def test_the_model_seeds_are_kept_at_their_own_cap(store3, bible, monkeypatch):
-    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_SEEDS", 1)
+def test_the_part_seeds_are_kept_at_their_own_cap(store3, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_SEEDS", 1)
     result = with_model(store3, bible, pivots(), model(names=("Ada", "Aaron")))
     assert model_facts(result) == ["Ada search"]
     assert any("model seeds" in note for note in result.notes)
@@ -1257,11 +1274,11 @@ def test_a_precise_hit_of_a_model_phrase_does_not_feed_round_two(store2, bible2,
 def test_the_model_phase_reads_inside_its_own_read_budget_and_the_session_grows_by_it(store3, bible):
     session = gather_session(store3, bible, FakeRetriever(HITS))
     gather(pivots(words=("verso",)), session, FakeRetriever(HITS), understanding=model(phrases=("numero",)))
-    assert session.max_verses == 200 and session.max_calls == 273 + 20
-    assert session.verses_read <= 200
+    assert session.max_verses == 220 and session.max_calls == 293 + 40
+    assert session.verses_read <= 220
     plain = gather_session(store3, bible, FakeRetriever(HITS))
     gather(pivots(words=("verso",)), plain, FakeRetriever(HITS), understanding=model(status="fallback:json"))
-    assert plain.max_verses == 180 and plain.max_calls == 273
+    assert plain.max_verses == 180 and plain.max_calls == 293
 
 
 def test_a_failure_inside_the_model_phase_keeps_the_code_evidence(store3, bible, monkeypatch):
@@ -1283,7 +1300,7 @@ def test_a_failing_lookup_or_search_in_the_model_phase_gives_no_crash(store3, bi
 
 
 def test_a_model_verse_never_repeats_a_round_two_verse(store2, bible2, monkeypatch):
-    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_VERSES", 1)
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 1)
     found = pivots(windows=("alma eterna",))
     base = run(store2, bible2, found, retriever=WindowRetriever())
     assert [v.reference for v in base.verses if v.round_two] == ["GEN 10:3"]
@@ -1298,14 +1315,14 @@ def test_a_model_name_skips_code_seeds_and_earlier_model_seeds_without_counting_
     result = with_model(store3, bible, pivots(), model(names=("Ada", "Ada search")))
     # the second name finds "Ada search" again (already seeded): it is skipped and takes the next two new nodes
     assert model_facts(result)[:2] == ["Ada search", "Ada tale"]
-    assert len(model_facts(result)) == len(set(model_facts(result))) == 4
+    assert len(model_facts(result)) == len(set(model_facts(result))) == 3  # the seed cap of a literal part
     assert all(len(set(f.routes)) == 1 for f in result.facts if f.model and f.label in ("Ada search", "Ada tale"))
     code = with_model(store3, bible, pivots(names=("Moises",)), model(names=("Moses",)))
     assert [f.label for f in code.facts].count("Moses") == 1 and "Moses" not in model_facts(code)
 
 
 def test_the_model_name_lookup_spends_no_seed_on_a_node_a_code_seed_already_holds(store3, bible, monkeypatch):
-    monkeypatch.setattr(thinking_gather, "GATHER_MODEL_SEEDS", 2)
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_SEEDS", 2)
     found = pivots(names=("Ada",))
     # every node "Ada tale" finds is a code seed: none counts, so the two model seeds are still free for Moses
     result = with_model(store3, bible, found, model(names=("Ada tale", "Moses")))
@@ -1316,4 +1333,393 @@ def test_the_route_of_a_long_model_topic_holds_the_whole_item(store3, bible):
     topic = "alma inmortal " + "x" * 40
     result = with_model(store3, bible, pivots(), model(topics=(topic,)))
     routes = [r for f in result.facts for r in f.routes]
-    assert routes and all(r == f"suggested by the model: semantic search of topic {topic}" for r in routes)
+    assert routes and all(r == f"suggested by the model for L1: semantic search of topic {topic}" for r in routes)
+
+
+# --- TASK-164: the plan phase per part (design section 5): literal parts first, own budgets, shared slots
+
+
+def literal(pid="L1", *, names=(), phrases=(), topics=(), text="the literal text", kind="person") -> PlanPart:
+    return PlanPart(pid, "literal", text, kind, "", names, topics, phrases)
+
+
+def theme(pid="T1", *, names=(), phrases=(), topics=(), text="the theme text", reason="the theme reason") -> PlanPart:
+    return PlanPart(pid, "underlying", text, "theological", reason, names, topics, phrases)
+
+
+def planned(*parts: PlanPart, status: str = "ok") -> Plan:
+    return Plan(tuple(parts), status)
+
+
+def owned(result: GatherResult, part: str) -> list[str]:
+    """References of the plan verses whose first route names the part."""
+    return [
+        v.reference for v in result.verses if v.model and v.routes[0].startswith(f"suggested by the model for {part}:")
+    ]
+
+
+PLAN = planned(literal(names=("Ada",)), theme(topics=("alma inmortal",)))
+
+
+def test_with_an_ok_plan_the_code_verses_facts_and_routes_equal_those_with_no_plan(store3, bible):
+    found = pivots(**CODE_FOUND)
+    base = run(store3, bible, found, question="alma inmortal")
+    result = with_model(store3, bible, found, PLAN, question="alma inmortal")
+    assert result.model_phase and model_verses(result) and model_facts(result)
+    assert [v for v in result.verses if not v.model] == list(base.verses)
+    assert [f for f in result.facts if not f.model] == list(base.facts)
+    assert result.trace[: len(base.trace)] == base.trace
+    assert result.notes[: len(base.notes)] == base.notes
+
+
+def test_a_fallback_plan_or_no_plan_gives_todays_evidence(store3, bible):
+    found = pivots(**CODE_FOUND)
+    today = run(store3, bible, found, question="alma inmortal")
+    assert with_model(store3, bible, found, None, question="alma inmortal") == today
+    assert with_model(store3, bible, found, thinking_plan_fallback(), question="alma inmortal") == today
+    assert with_model(store3, bible, found, planned(literal(names=("Ada",)), status="fallback:json")) == run(
+        store3, bible, found
+    )
+
+
+def thinking_plan_fallback() -> Plan:
+    from bible_ontology.thinking_plan import fallback_plan
+
+    return fallback_plan("alma inmortal", "json")
+
+
+def test_a_verse_reachable_only_from_a_themes_topic_is_in_the_evidence_with_its_route(store3, bible):
+    assert "MAT 1:2" not in refs(run(store3, bible, pivots()))
+    result = with_model(store3, bible, pivots(), PLAN)
+    verse = the_verse(result, "MAT 1:2")
+    assert verse.model and verse.routes[0] == "suggested by the model for T1: passage of Immortal soul"
+    assert owned(result, "L1") == ["GEN 3:1", "GEN 3:2"]
+    assert any(
+        route.startswith("suggested by the model for T1: semantic search") for f in result.facts for route in f.routes
+    )
+    assert any("for L1: name lookup of Ada" in route for f in result.facts for route in f.routes)
+
+
+def test_every_plan_route_names_its_part(store3, bible):
+    result = with_model(
+        store3,
+        bible,
+        pivots(),
+        planned(literal(names=("Ada",)), literal("L2", phrases=("fuego eterno",)), theme(topics=("alma inmortal",))),
+    )
+    for chunk in [v for v in result.verses if v.model] + [f for f in result.facts if f.model]:
+        assert chunk.routes and all(re.match(r"suggested by the model for (L1|L2|T1): ", r) for r in chunk.routes)
+    assert "MAT 1:3" in owned(result, "L2")
+
+
+def test_the_literal_parts_run_before_the_themes_whatever_the_plan_order(store3, bible):
+    fake = FakeRetriever(HITS)
+    plan = planned(theme(topics=("alma inmortal",), names=("Moses",)), literal(names=("Ada",)))
+    result = with_model(store3, bible, pivots(), plan, retriever=fake)
+    lookups = [r["arguments"]["text"] for r in result.trace if r["tool"] == "lookup_name"]
+    assert lookups == ["Ada", "Moses"]  # the literal name first, then the theme's
+
+
+def test_a_theme_runs_its_topics_before_its_names(store3, bible):
+    plan = planned(literal(), theme(topics=("alma inmortal",), names=("Moses",)))
+    result = with_model(store3, bible, pivots(), plan)
+    tools = [r["tool"] for r in result.trace if r["tool"] in ("semantic_search", "lookup_name")]
+    assert tools == ["semantic_search", "lookup_name"]
+
+
+def test_two_parts_that_hold_the_same_item_do_not_trip_the_duplicate_call_guard(store3, bible):
+    parts = [literal("L1", names=("Ada",)), literal("L2", names=("Ada",))]
+    parts += [theme(f"T{n}", names=("Ada",)) for n in (1, 2, 3)]
+    result = with_model(store3, bible, pivots(), planned(*parts))
+    assert not any("cut short" in note for note in result.notes)
+    assert calls(result, "lookup_name") == 1  # the later parts take the answer of the first: one session call
+    assert owned(result, "L1") == ["GEN 3:1", "GEN 3:2"]
+
+
+def test_one_part_never_spends_another_parts_budget(store3, bible):
+    many = ("fuego eterno", "cruz de madera", "luna roja", "rio largo", "valle")
+    plan = planned(literal(phrases=many), theme(phrases=("monte con sefora",)))
+    result = with_model(store3, bible, pivots(), plan)
+    queries = [r["arguments"]["query"] for r in result.trace if r["tool"] == "search_text"]
+    assert queries == [*many[:3], "monte con sefora"]  # the literal part stops at its 3, the theme still has its 1
+    assert any("budget of 3 calls" in n and "L1" in n for n in result.notes)
+
+
+def test_the_theme_budgets_are_its_own(store3, bible, monkeypatch):
+    for constant, tool, part in (
+        ("GATHER_THEME_SEARCH_CALLS", "search_text", theme(phrases=("fuego eterno", "cruz de madera", "luna roja"))),
+        ("GATHER_THEME_LOOKUP_CALLS", "lookup_name", theme(names=("Ada", "Moses", "Aaron"))),
+        ("GATHER_THEME_SEMANTIC_CALLS", "semantic_search", theme(topics=("alma", "vida", "fe"))),
+        ("GATHER_THEME_PASSAGE_CALLS", "node_passages", theme(names=("Ada", "Moses"))),
+        ("GATHER_THEME_CROSS_CALLS", "cross_references", theme(phrases=("numero",))),
+    ):
+        with monkeypatch.context() as inner:
+            inner.setattr(thinking_gather, constant, 3)
+            inner.setattr(thinking_gather, "GATHER_THEME_SEEDS", 6)
+            inner.setattr(
+                thinking_gather, "GATHER_THEME_SEARCH_CALLS", max(3, thinking_gather.GATHER_THEME_SEARCH_CALLS)
+            )
+            full = calls(with_model(store3, bible, pivots(), planned(literal(), part)), tool)
+            assert full > 1, f"the fixture does not exercise {tool}"
+        with monkeypatch.context() as inner:
+            inner.setattr(thinking_gather, constant, 1)
+            inner.setattr(thinking_gather, "GATHER_THEME_SEEDS", 6)
+            assert calls(with_model(store3, bible, pivots(), planned(literal(), part)), tool) == 1, constant
+
+
+def test_a_themes_seeds_stop_at_two(store3, bible):
+    result = with_model(
+        store3, bible, pivots(), planned(literal(), theme(topics=("alma inmortal",), names=("Ada", "Moses")))
+    )
+    assert len(model_facts(result)) <= thinking_gather.GATHER_THEME_SEEDS == 2
+
+
+def test_the_most_a_plan_makes_is_43_calls_and_40_reads(store3, bible):
+    names = ("Ada", "Moses", "Aaron", "Zipporah")
+    phrases = ("fuego eterno", "cruz de madera", "luna roja", "rio largo", "valle", "numero")
+    topics = ("alma", "vida", "fe", "gracia")
+    parts = [
+        literal("L1", names=names, phrases=phrases, topics=topics),
+        literal("L2", names=names, phrases=phrases, topics=topics),
+    ]
+    parts += [theme(f"T{n}", names=names, phrases=phrases, topics=topics) for n in (1, 2, 3)]
+    result = with_model(store3, bible, pivots(), planned(*parts))
+    plan_calls = sum(
+        n
+        for tool, n in result.counts
+        if tool in {"search_text", "lookup_name", "semantic_search", "node_passages", "cross_references"}
+    )
+    code = run(store3, bible, pivots())
+    code_calls = sum(
+        n
+        for tool, n in code.counts
+        if tool in {"search_text", "lookup_name", "semantic_search", "node_passages", "cross_references"}
+    )
+    assert 0 < plan_calls - code_calls <= thinking_gather.GATHER_PLAN_CALLS == 43
+    assert dict(result.counts)["read_verses"] - dict(code.counts).get("read_verses", 0) <= 40
+
+
+def test_a_part_text_and_reason_never_reach_a_search_or_a_lookup(store3, bible):
+    secret = literal(names=("Ada",), text="SECRETTEXT zzqq", kind="person")
+    deep = theme(topics=("alma inmortal",), text="SECRETTHEME zzqq", reason="SECRETREASON zzqq")
+    fake = FakeRetriever(HITS)
+    result = with_model(store3, bible, pivots(), planned(secret, deep), retriever=fake)
+    seen = json.dumps([r["arguments"] for r in result.trace]) + json.dumps(fake.calls)
+    assert "SECRET" not in seen and "zzqq" not in seen
+    assert any(r["tool"] == "lookup_name" for r in result.trace) and fake.calls
+
+    class Recorder:
+        def __init__(self, inner):
+            self.inner, self.queries = inner, []
+
+        def __getattr__(self, name):
+            target = getattr(self.inner, name)
+            if not callable(target):
+                return target
+
+            def call(*args, **kwargs):
+                self.queries.append(repr((name, args, kwargs)))
+                return target(*args, **kwargs)
+
+            return call
+
+    spy = Recorder(store3)
+    session = gather_session(spy, bible, fake)
+    gather(pivots(), session, fake, understanding=planned(secret, deep))
+    assert spy.queries and not any("SECRET" in q or "zzqq" in q for q in spy.queries)
+
+
+def test_with_no_theme_the_literal_parts_take_all_the_slots(store3, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 4)
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_VERSES", 1)
+    result = with_model(store3, bible, pivots(), planned(literal(names=("Ada",), topics=("alma inmortal",))))
+    assert len(model_verses(result)) == 4  # not the 1 verse of the guaranteed share
+    assert share_slots([list(range(30)), list(range(100, 130))], [], 40, 20) == [list(range(20)), list(range(100, 120))]
+    assert [len(c) for c in share_slots([list(range(60))], [], 40, 20)] == [40]
+    assert [len(c) for c in share_slots([list(range(60))], [], 12, 6)] == [12]
+
+
+def test_the_literal_share_holds_when_every_theme_has_more_candidates_than_its_share(store3, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 4)
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_VERSES", 2)
+    result = with_model(store3, bible, pivots(), planned(literal(names=("Ada",)), theme(topics=("alma inmortal",))))
+    assert len(owned(result, "L1")) == 2 and len(owned(result, "T1")) == 2
+    plenty = [list(range(1, 100)), list(range(200, 300)), list(range(300, 400)), list(range(400, 500))]
+    chosen = share_slots(plenty[:1], plenty[1:], 40, 20)
+    assert [len(c) for c in chosen] == [20, 7, 7, 6]  # 20 // 3 = 6 each, the 2 left over one each in plan order
+    assert sum(map(len, chosen)) == 40
+    chosen = share_slots(plenty[:2], plenty[2:], 40, 20)
+    assert [len(c) for c in chosen] == [10, 10, 10, 10]
+    facts = share_slots(plenty[:1], plenty[1:], 12, 6)
+    assert [len(c) for c in facts] == [6, 2, 2, 2]
+
+
+def test_slots_a_part_cannot_fill_go_to_the_other_layer_first():
+    lits, themes = [list(range(5))], [list(range(100, 150)), list(range(200, 250))]
+    chosen = share_slots(lits, themes, 40, 20)
+    assert [len(c) for c in chosen] == [5, 25, 10]  # the literal part's 15 free slots go to the themes, in plan order
+    assert sum(map(len, chosen)) == 40
+    chosen = share_slots([list(range(50))], [[], list(range(100, 103))], 40, 20)
+    assert [len(c) for c in chosen] == [37, 0, 3]  # the themes' free slots go to the literal part first
+    assert [len(c) for c in share_slots([list(range(50)), list(range(100, 150))], [[], []], 40, 20)] == [30, 10, 0, 0]
+
+
+def test_a_candidate_is_chosen_once_and_the_ranking_is_kept():
+    chosen = share_slots([[3, 1, 2]], [[2, 9, 8]], 6, 3)
+    assert chosen == [[3, 1, 2], [9, 8]]
+    assert share_slots([], [], 40, 20) == []
+
+
+def test_the_fixed_budget_is_shared_across_parts_and_routes(store3, bible):
+    """Section 5: 40 verses and 12 facts in all; routes only add candidates to the part that ran them (TASK-173 on)."""
+    literal_own = list(range(1, 31))
+    theme_own = [list(range(100 + 100 * n, 140 + 100 * n)) for n in range(3)]
+    without = share_slots([literal_own], theme_own, 40, 20)
+    route_for_theme = [theme_own[0], theme_own[1] + list(range(900, 930)), theme_own[2]]
+    with_theme_routes = share_slots([literal_own], route_for_theme, 40, 20)
+    route_for_literal = share_slots([literal_own + list(range(700, 730))], theme_own, 40, 20)
+    for chosen in (without, with_theme_routes, route_for_literal):
+        assert sum(map(len, chosen)) == 40  # the budget never grows with routes
+        assert len(chosen[0]) == 20  # the literal guarantee holds with and without route candidates
+        assert [len(c) for c in chosen[1:]] == [7, 7, 6]
+    assert with_theme_routes[2] == without[2][:7]  # a theme's route candidates ranked after its own change nothing
+    for chosen in (without, with_theme_routes, route_for_literal):
+        assert [len(c) for c in share_slots([chosen[0]], theme_own, 12, 6)] == [6, 2, 2, 2]
+    assert not set(with_theme_routes[1]) & set(range(1, 31))  # a theme's route candidate never takes a literal slot
+
+
+def test_each_plan_cap_stops_the_phase(store3, bible, monkeypatch):
+    plan = planned(literal(names=("Ada",), phrases=("numero", "moises")), theme(topics=("alma inmortal",)))
+    base = run(store3, bible, pivots())
+    with monkeypatch.context() as inner:
+        inner.setattr(thinking_gather, "GATHER_PLAN_VERSES", 3)
+        inner.setattr(thinking_gather, "GATHER_LITERAL_VERSES", 2)
+        result = with_model(store3, bible, pivots(), plan)
+        assert len(model_verses(result)) == 3 and len(result.verses) == len(base.verses) + 3
+        assert any("model verses: cap of 3" in n for n in result.notes)
+    with monkeypatch.context() as inner:
+        inner.setattr(thinking_gather, "GATHER_PLAN_FACTS", 2)
+        inner.setattr(thinking_gather, "GATHER_LITERAL_FACTS", 1)
+        result = with_model(store3, bible, pivots(), plan)
+        assert len(model_facts(result)) == 2
+    with monkeypatch.context() as inner:
+        inner.setattr(thinking_gather, "GATHER_PLAN_READ_BUDGET", 2)
+        result = with_model(store3, bible, pivots(), plan)
+        assert dict(result.counts)["read_verses"] - dict(base.counts).get("read_verses", 0) <= 2
+
+
+def test_two_runs_with_the_same_plan_give_the_same_evidence(store3, bible):
+    found = pivots()
+    first = with_model(store3, bible, found, PLAN, question="alma inmortal")
+    second = with_model(store3, bible, found, PLAN, question="alma inmortal")
+    assert first == second and owned(first, "L1") and model_verses(first)
+
+
+def test_a_plan_session_grows_by_the_plan_phase(store3, bible):
+    session = gather_session(store3, bible, FakeRetriever(HITS))
+    gather(pivots(), session, FakeRetriever(HITS), understanding=PLAN)
+    assert session.max_verses == 220 and session.max_calls == 293 + 40
+
+
+def test_a_failure_in_the_plan_phase_keeps_the_code_evidence(store3, bible, monkeypatch):
+    base = run(store3, bible, pivots(**CODE_FOUND))
+    monkeypatch.setattr(thinking_gather._Gather, "_run_part", lambda self, part: 1 / 0)
+    result = with_model(store3, bible, pivots(**CODE_FOUND), PLAN)
+    assert list(result.verses) == list(base.verses) and list(result.facts) == list(base.facts)
+    assert any("model phase" in n and "ZeroDivisionError" in n for n in result.notes)
+
+
+# --- TASK-164: the same-label seed of design section 3.4, a replay-only switch (off in the gather)
+
+LABEL_TTL = """
+searchtopic:MosesTag a bo:SearchTopic ; rdfs:label "Moses" .
+searchtopic:MosesLong a bo:SearchTopic ; rdfs:label "Moses and the law" .
+"""
+
+
+@pytest.fixture
+def store4(tmp_path: Path):
+    build = tmp_path / "build4"
+    (build / "alpha").mkdir(parents=True)
+    shard = build / "alpha" / "all-0001.ttl"
+    shard.write_text(
+        full_ttl() + LABEL_TTL + claim("lt", "searchtopic:MosesTag", "relevantTo", "passage:GEN.2.1"),
+        encoding="utf-8",
+        newline="\n",
+    )
+    digest = hashlib.sha256(shard.read_bytes()).hexdigest()
+    entry = {"rdflib": rdflib.__version__, "sha256": digest, "triples": 1}
+    (build / "alpha.triples.json").write_text(json.dumps({shard.name: entry}), encoding="utf-8")
+    (build / "alpha.done").write_text("done", encoding="utf-8")
+    ontology = tmp_path / "ontology4"
+    ontology.mkdir()
+    (ontology / "edges.ttl").write_text(ONTOLOGY, encoding="utf-8")
+    db = tmp_path / "index4.sqlite"
+    graph_store.build_index(build, db, ontology, progress=False)
+    opened = GraphStore(db)
+    yield opened
+    opened.close()
+
+
+def seeded(result: GatherResult) -> dict[str, tuple[str, ...]]:
+    return {f.label: f.routes for f in result.facts}
+
+
+def test_the_same_label_seed_is_off_by_default_and_changes_nothing(store4, bible):
+    assert thinking_gather.SAME_LABEL_SEED is False
+    assert "Moses" in seeded(run(store4, bible, pivots(names=("Moises",))))
+    assert sum(1 for f in run(store4, bible, pivots(names=("Moises",))).facts if f.label == "Moses") == 1
+
+
+def test_the_same_label_seed_adds_the_search_topic_of_the_exact_label_when_it_is_on(store4, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "SAME_LABEL_SEED", True)
+    result = run(store4, bible, pivots(names=("Moises",)))
+    topics = [f for f in result.facts if f.kind == "searchtopic"]
+    assert [f.label for f in topics] == ["Moses"]  # not "Moses and the law": the label only
+    assert any("search topic of the same label" in route for route in topics[0].routes)
+
+
+def test_the_same_label_seed_is_counted_with_the_reserved_slots(store4, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "SAME_LABEL_SEED", True)
+    monkeypatch.setattr(thinking_gather, "GATHER_MAX_SEEDS", 6)  # 5 reserved: one seed slot for the bridge
+    result = run(store4, bible, pivots(names=("Moises",)))
+    assert [f.label for f in result.facts if "likely" in f.marks] == ["Moses"]
+    assert not [
+        f for f in result.facts if f.kind == "searchtopic"
+    ]  # the person took the one slot, the topic found none
+    assert any("seeds: budget of 1 reached" in note for note in result.notes)
+
+
+def test_a_lone_literal_part_gets_the_whole_plan_budget(store3, bible):
+    t = thinking_gather
+    assert (
+        t.GATHER_LONE_SEARCH_CALLS
+        + t.GATHER_LONE_LOOKUP_CALLS
+        + t.GATHER_LONE_SEMANTIC_CALLS
+        + (t.GATHER_LONE_PASSAGE_CALLS + t.GATHER_LONE_CROSS_CALLS)
+        == t.GATHER_PLAN_CALLS
+        == 43
+    )
+    phrases = tuple(f"fuego eterno {n}" for n in range(12))
+    alone = with_model(store3, bible, pivots(), lone(phrases=phrases))
+    assert calls(alone, "search_text") == 12  # not the 3 of a literal part among several
+    many = with_model(store3, bible, pivots(), planned(literal(phrases=phrases), theme()))
+    assert calls(many, "search_text") == 3
+    names = ("Ada", "Moses", "Aaron", "Zipporah", "x1", "x2", "x3", "x4", "x5")
+    assert calls(with_model(store3, bible, pivots(), lone(names=names)), "lookup_name") == 8
+
+
+def test_a_lone_literal_part_takes_all_the_verse_and_fact_slots(store3, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 4)
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_VERSES", 1)
+    result = with_model(store3, bible, pivots(), lone(names=("Ada",), topics=("alma inmortal",)))
+    assert len(model_verses(result)) == 4
+
+
+def test_the_literal_fact_floor_holds_against_a_theme_with_more_candidates(store3, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_FACTS", 2)
+    monkeypatch.setattr(thinking_gather, "GATHER_LITERAL_FACTS", 1)
+    plan = planned(literal(names=("Ada",)), theme(topics=("alma inmortal", "vida eterna")))
+    facts = [f for f in with_model(store3, bible, pivots(), plan).facts if f.model]
+    assert len(facts) == 2 and facts[0].routes[0].startswith("suggested by the model for L1")
+    assert facts[1].routes[0].startswith("suggested by the model for T1")

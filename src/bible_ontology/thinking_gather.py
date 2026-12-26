@@ -10,6 +10,7 @@ model and no Strands import: the only outside object is the retriever the caller
 
 import copy
 import re
+import types
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -178,24 +179,45 @@ GATHER_ROUND2_CROSS_CALLS = 8  # cross_references calls of round 2
 GATHER_ROUND2_PRECISE = 12  # precise hits used by round 2
 GATHER_PRECISE_MAX = 5  # distinct verses at most in a search_text call whose hits are precise
 GATHER_ENCLOSING_MAX = 10  # verses at most in a topic passage read whole around a precise hit
-GATHER_MODEL_SEARCH_CALLS = 6  # search_text calls for the phrases of the understanding call (section 15.14.3)
-GATHER_MODEL_LOOKUP_CALLS = 4  # lookup_name calls for its names
-GATHER_MODEL_SEMANTIC_CALLS = 3  # semantic_search calls, one per topic phrase
-GATHER_MODEL_SEEDS = 6  # seeds from its items, in all (the names, the phrase bridge and the topics share them)
+# The plan phase (design section 5): one run per part after round 2, literal parts first, each in its own budget.
+GATHER_LITERAL_SEARCH_CALLS = 3  # search_text calls for the phrases of a literal part
+GATHER_LITERAL_LOOKUP_CALLS = 2  # lookup_name calls for its names
+GATHER_LITERAL_SEMANTIC_CALLS = 1  # semantic_search calls for its topics
+GATHER_LITERAL_SEEDS = 3  # seeds a literal part keeps (the names, the phrase bridge and the topics share them)
+GATHER_LITERAL_PASSAGE_CALLS = 3  # node_passages calls for those seeds
+GATHER_LITERAL_CROSS_CALLS = 2  # cross_references calls on the text hits of its phrases
+GATHER_THEME_SEARCH_CALLS = 1  # the same six budgets for an underlying theme, which reaches the graph through topics
+GATHER_THEME_LOOKUP_CALLS = 1
+GATHER_THEME_SEMANTIC_CALLS = 2
+GATHER_THEME_SEEDS = 2
+GATHER_THEME_PASSAGE_CALLS = 2
+GATHER_THEME_CROSS_CALLS = 1
+GATHER_LONE_SEARCH_CALLS = 12  # a lone literal part (no other part, no theme) has the whole 43-call plan budget
+GATHER_LONE_LOOKUP_CALLS = 8
+GATHER_LONE_SEMANTIC_CALLS = 6
+GATHER_LONE_SEEDS = 8
+GATHER_LONE_PASSAGE_CALLS = 8
+GATHER_LONE_CROSS_CALLS = 9  # 12 + 8 + 6 + 8 + 9 = 43
 GATHER_MODEL_NAME_SEEDS = 2  # seeds one model name keeps
-GATHER_MODEL_PASSAGE_CALLS = 6  # node_passages calls for those seeds
-GATHER_MODEL_CROSS_CALLS = 4  # cross_references calls on the text hits of the model phrases
-GATHER_MODEL_BRIDGE_QUERIES = 80  # store queries of the bridge of the model phrases (its own allowance)
-GATHER_MODEL_VERSES = 20  # verse slots of the model phase, on top of the code evidence (the owner, 2026-12-24)
-GATHER_MODEL_FACTS = 6  # fact chunks of the model phase, on top of the code facts
-GATHER_MODEL_READ_BUDGET = GATHER_MODEL_VERSES  # read_verses calls of the model phase: at most one per verse (local)
-GATHER_MODEL_CALLS = (
-    GATHER_MODEL_SEARCH_CALLS
-    + GATHER_MODEL_LOOKUP_CALLS
-    + GATHER_MODEL_SEMANTIC_CALLS
-    + GATHER_MODEL_PASSAGE_CALLS
-    + GATHER_MODEL_CROSS_CALLS
-)  # 23, all local; its reads are on top (the session grows by GATHER_MODEL_READ_BUDGET when the phase starts)
+GATHER_MODEL_BRIDGE_QUERIES = 80  # store queries of the bridge of the phrases of one part (its own allowance)
+GATHER_PLAN_VERSES = 40  # verse slots of the plan phase, on top of the code evidence (decision 4)
+GATHER_PLAN_FACTS = 12  # fact chunks of the plan phase, on top of the code facts
+GATHER_LITERAL_VERSES = 20  # verse slots the literal parts own at least (shared equally); the themes share the rest
+GATHER_LITERAL_FACTS = 6  # fact chunks the literal parts own at least
+GATHER_PLAN_READ_BUDGET = GATHER_PLAN_VERSES  # read_verses calls of the plan phase: at most one per verse (local)
+GATHER_PLAN_CALLS = 2 * (
+    GATHER_LITERAL_SEARCH_CALLS
+    + GATHER_LITERAL_LOOKUP_CALLS
+    + GATHER_LITERAL_SEMANTIC_CALLS
+    + GATHER_LITERAL_PASSAGE_CALLS
+    + GATHER_LITERAL_CROSS_CALLS
+) + 3 * (
+    GATHER_THEME_SEARCH_CALLS
+    + GATHER_THEME_LOOKUP_CALLS
+    + GATHER_THEME_SEMANTIC_CALLS
+    + GATHER_THEME_PASSAGE_CALLS
+    + GATHER_THEME_CROSS_CALLS
+)  # 2 x 11 + 3 x 7 = 43, all local; its reads are on top (the session grows by GATHER_PLAN_READ_BUDGET at the start)
 GATHER_MAX_CALLS = (
     GATHER_SEARCH_CALLS
     + GATHER_LOOKUP_CALLS
@@ -207,8 +229,8 @@ GATHER_MAX_CALLS = (
     + GATHER_ROUND2_SEEDS
     + GATHER_ROUND2_CROSS_CALLS
     + GATHER_READ_BUDGET
-    + GATHER_MODEL_CALLS
-)  # 273, the Session budget: 49 for round 1, 21 for round 2, 180 for the reads, 23 for the model phase
+    + GATHER_PLAN_CALLS
+)  # 293, the Session budget: 49 for round 1, 21 for round 2, 180 for the reads, 43 for the plan phase
 GATHER_MAX_FACTS = 80  # fact chunks
 GATHER_MAX_SEEDS = 12  # nodes kept as seeds
 GATHER_SEMANTIC_SEEDS = 5  # seeds taken from each class of a semantic result
@@ -224,6 +246,10 @@ GATHER_REVERSE_CLAIMS = 5  # claims per verse and source
 GATHER_FACT_LINKS = 8  # links kept per fact
 GATHER_CONTEXT = 1  # verses of context on each side of a text hit, inside its chapter
 GATHER_MAX_RANGE = 30  # verses of one range
+
+SAME_LABEL_SEED = (
+    False  # design section 3.4, decision 16: built only if the offline replay of 13 questions loses nothing
+)
 
 ROUTE_WEIGHTS = {  # design section 3.3
     "reference": 100,
@@ -246,9 +272,9 @@ _TOPIC_PREDICATES = {"topicPassage": "Nave's topic", "relevantTo": "OpenBible se
 
 
 def gather_session(store: GraphStore, bible: Bible, retriever, *, max_verses: int = GATHER_TOTAL_VERSES) -> Session:
-    """A `Session` with the gather budget (273 tool calls, 180 verses); the navigator's constants are untouched.
+    """A `Session` with the gather budget (293 tool calls, 180 verses); the navigator's constants are untouched.
 
-    An `ok` understanding adds the model phase's 20 verses and its 20 reads when the phase starts (design 15.14.3).
+    An `ok` plan adds the plan phase's 40 verses and its 40 reads when the phase starts (design section 5).
     """
     return Session(store, bible, retriever, max_calls=GATHER_MAX_CALLS, max_verses=max_verses)
 
@@ -342,12 +368,13 @@ def _add_once(items: list[str], value: str, limit: int | None = None) -> None:
 class _Gather:
     def __init__(self, found: Pivots, session: Session, retriever, question: str, understanding=None) -> None:
         self.pivots, self.session, self.retriever, self.question = found, session, retriever, question
-        self.used_model: dict[str, int] = {}  # calls by tool of the model phase, their own budgets
-        self.model = _model_items(found, understanding, session.bible)
-        self.mseeds: dict[str, _Seed] = {}  # the model phase's own state: it never touches the code gather's
-        self.mfacts: dict[str, _Fact] = {}
-        self.mcands: dict[tuple[int, int], _Cand] = {}
-        self.mhits: dict[str, list[int]] = {}  # model phrase pivot -> its text hits, in order
+        self.used_model: dict[str, int] = {}  # calls by tool of the whole plan phase (the counts row)
+        self.plan = _plan_items(found, understanding, session.bible)
+        self.cur = _PartRun(
+            _PartItems("", "literal")
+        )  # the part being run; the plan phase never touches the code state
+        self.answers: dict[tuple, dict] = {}  # the plan phase's tool answers, so two parts never repeat a session call
+        self.claimed: set[str] = set()  # nodes an earlier part already holds as a fact: one fact chunk per node
         self.store, self.bible = session.store, session.bible
         self.tools = make_tools(session)
         self.cands: dict[tuple[int, int], _Cand] = {}
@@ -382,14 +409,28 @@ class _Gather:
             self.note(f"round 2 {tool}: call failed")
         return None if "error" in result else result
 
-    def model_call(self, tool: str, cap_name: str, **arguments) -> dict | None:
-        """One tool call of a model pivot inside its own cap; None when the cap is spent or the call failed."""
-        cap = globals()[cap_name]
-        if self.used_model.get(tool, 0) >= cap:
-            self.note(f"model {tool}: budget of {cap} calls reached")
+    def model_call(self, tool: str, **arguments) -> dict | None:
+        """One tool call of the current part inside its own cap; None when the cap is spent or the call failed.
+
+        `read_verses` has the budget of the whole plan phase; every other tool the budget of the part's layer.
+        """
+        part = self.cur
+        if tool == "read_verses":
+            cap, used = GATHER_PLAN_READ_BUDGET, self.used_model
+        else:
+            cap, used = _part_cap(part.item, tool), part.used
+        if used.get(tool, 0) >= cap:
+            self.note(f"model {tool}{f' of {part.item.id}' if part.item.id else ''}: budget of {cap} calls reached")
             return None
-        self.used_model[tool] = self.used_model.get(tool, 0) + 1
-        result = self.tools[tool](**arguments)
+        used[tool] = used.get(tool, 0) + 1  # the call counts against this part even when another part asked it first
+        key = (tool, tuple(sorted(arguments.items())))
+        if (
+            key not in self.answers
+        ):  # the same call of another part is answered from here: the session counts duplicates
+            if used is not self.used_model:
+                self.used_model[tool] = self.used_model.get(tool, 0) + 1
+            self.answers[key] = self.tools[tool](**arguments)
+        result = self.answers[key]
         return None if "error" in result else result
 
     def add(self, span: tuple[int, int], route: str, weight: int, pivots: set[str], hit: bool = False) -> None:
@@ -544,6 +585,19 @@ class _Gather:
             if self._passes(count, len(verses)):
                 route = f"bridge of the name {text}: likely this person ({count} of {len(verses)} hits)"
                 self.seed(person, route, {pivot}, ("likely",), GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC)
+                if SAME_LABEL_SEED:
+                    self._same_label_seed(person, pivot, left)
+
+    def _same_label_seed(self, person: str, pivot: str, left: list[int]) -> None:
+        """Also seed the search topic whose label equals the person's label, counted with the reserved seed slots."""
+        label = self.store.label(person)
+        if not label or person not in self.seeds or not self.query(left):
+            return
+        for match in self.safe("find_labels", label, ["searchtopic"], 50):
+            if fold(match.label) == fold(label):  # the label only, never a longer label that holds it
+                route = f"bridge of the name: search topic of the same label as the likely person {label}"
+                self.seed(match.iri, route, {pivot}, (), GATHER_RESERVE_REVERSE + GATHER_RESERVE_SEMANTIC)
+                break
 
     def _bridge_topics(self, pivot: str, text: str, verses: list[int], left: list[int]) -> None:
         for predicate in _TOPIC_PREDICATES:
@@ -790,12 +844,12 @@ class _Gather:
         verses: dict[int, str] = {}
         for first, last in runs:
             if model:
-                result = self.model_call("read_verses", "GATHER_MODEL_READ_BUDGET", reference=span_ref(first, last))
+                result = self.model_call("read_verses", reference=span_ref(first, last))
             else:
                 result = self.call("read_verses", "GATHER_READ_BUDGET", reference=span_ref(first, last))
             if result is None:
                 if (self.used_model if model else self.used).get("read_verses", 0) >= (
-                    GATHER_MODEL_READ_BUDGET if model else GATHER_READ_BUDGET
+                    GATHER_PLAN_READ_BUDGET if model else GATHER_READ_BUDGET
                 ):
                     break
                 continue
@@ -970,24 +1024,32 @@ class _Gather:
             self.note(f"round 2 cut short by {type(error).__name__}; only the round 1 evidence is kept")
             return {}, 0, 0
 
-    # -- the model phase (design section 15.14.3): once, after round 2, with its own state, seeds, slots and budgets
+    # -- the plan phase (design section 5): once per part after round 2, literal parts first, each with its own state,
+    # seeds and budgets; the code gather's state is never touched
+
+    def _route(self, text: str) -> str:
+        """A route of the current part: `suggested by the model for L1: <text>`."""
+        return f"{_MODEL_ROUTE} for {self.cur.item.id}: {text}"
 
     def _model_seed(self, iri: str, route: str, pivot: str, marks: tuple[str, ...] = ()) -> bool:
-        """Keep a node as a model seed (at most GATHER_MODEL_SEEDS in all); False when the cap refuses a new one."""
-        if iri not in self.mseeds:
-            if len(self.mseeds) >= GATHER_MODEL_SEEDS:
-                self.note(f"model seeds: budget of {GATHER_MODEL_SEEDS} reached")
+        """Keep a node as a seed of the current part (at most its layer's cap); False when the cap refuses a new one."""
+        part = self.cur
+        cap = _part_seeds(part.item)
+        if iri not in part.seeds:
+            if len(part.seeds) >= cap:
+                self.note(f"model seeds of {part.item.id}: budget of {cap} reached")
                 return False
-            self.mseeds[iri] = _Seed()
-            if iri not in self.facts and len(self.mfacts) < GATHER_MODEL_FACTS:  # a code fact is not added again
-                self.mfacts[iri] = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
-        seed = self.mseeds[iri]
+            part.seeds[iri] = _Seed()
+            if iri not in self.facts and iri not in self.claimed:  # a code fact or an earlier part's is not added again
+                part.facts[iri] = _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+                self.claimed.add(iri)
+        seed = part.seeds[iri]
         _add_once(seed.routes, route)
         seed.pivots.add(pivot)
-        if iri in self.mfacts:
-            _add_once(self.mfacts[iri].routes, route)
+        if iri in part.facts:
+            _add_once(part.facts[iri].routes, route)
             for mark in marks:
-                _add_once(self.mfacts[iri].marks, mark)
+                _add_once(part.facts[iri].marks, mark)
         return True
 
     @staticmethod
@@ -1001,25 +1063,27 @@ class _Gather:
         return 3 if kind == "person" else 2
 
     def model_names(self) -> None:
-        """Each model name goes to `lookup_name` only (not to the text); at most 2 new seeds per name."""
-        for text in self.model.names:
-            result = self.model_call("lookup_name", "GATHER_MODEL_LOOKUP_CALLS", text=text)
+        """Each name of the part goes to `lookup_name` only (not to the text); at most 2 new seeds per name."""
+        part = self.cur
+        for text in part.item.names:
+            result = self.model_call("lookup_name", text=text)
             rows = sorted((result or {}).get("nodes", []), key=lambda row: self._lookup_rank(row["iri"]))
             kept = 0
             for row in rows:
                 if kept >= GATHER_MODEL_NAME_SEEDS:
                     break
-                if row["iri"] in self.seeds or row["iri"] in self.seeds2 or row["iri"] in self.mseeds:
+                if row["iri"] in self.seeds or row["iri"] in self.seeds2 or row["iri"] in part.seeds:
                     continue  # not a new seed: a code seed (its passages are already code candidates) or one kept before
                 marks = ("ambiguous",) if any(m["ambiguous"] for m in row["name_matches"]) else ()
-                if not self._model_seed(row["iri"], f"{_MODEL_ROUTE}: name lookup of {text}", f"mname:{text}", marks):
+                if not self._model_seed(row["iri"], self._route(f"name lookup of {text}"), f"mname:{text}", marks):
                     return
                 kept += 1
 
     def model_phrases(self) -> None:
-        """Each model phrase goes to `search_text`; its hits are candidates and anchors of the model phase."""
-        for text in self.model.phrases:
-            result = self.model_call("search_text", "GATHER_MODEL_SEARCH_CALLS", query=text)
+        """Each phrase of the part goes to `search_text`; its hits are candidates and anchors of the part."""
+        part = self.cur
+        for text in part.item.phrases:
+            result = self.model_call("search_text", query=text)
             if result is None:
                 continue
             pivot = f"mphrase:{text}"
@@ -1028,58 +1092,63 @@ class _Gather:
                 span = self.session.span(hit["reference"])
                 if isinstance(span, tuple):
                     found.append(span[0])
-            route = f"{_MODEL_ROUTE}: phrase {text}"
+            route = self._route(f"phrase {text}")
             for ordinal in found:
-                cand = self.mcands.setdefault((ordinal, ordinal), _Cand())
+                cand = part.cands.setdefault((ordinal, ordinal), _Cand())
                 cand.routes[route] = max(cand.routes.get(route, 0), ROUTE_WEIGHTS["mphrase"])
                 cand.pivots.add(pivot)
                 cand.hit = True
-            self.mhits[pivot] = found
+            part.hits[pivot] = found
 
     def model_bridge(self) -> None:
-        """The phrases with hits are bridged to topics, with the model phase's own store queries."""
-        chosen = [text for text in self.model.phrases if self.mhits.get(f"mphrase:{text}")][:GATHER_BRIDGE_PIVOTS]
+        """The phrases with hits are bridged to topics, with the part's own store queries."""
+        part = self.cur
+        chosen = [text for text in part.item.phrases if part.hits.get(f"mphrase:{text}")][:GATHER_BRIDGE_PIVOTS]
         for text in chosen:
             pivot = f"mphrase:{text}"
-            verses = list(dict.fromkeys(self.mhits[pivot]))[:GATHER_BRIDGE_HITS]
+            verses = list(dict.fromkeys(part.hits[pivot]))[:GATHER_BRIDGE_HITS]
             self._bridge_topics(pivot, text, verses, [GATHER_MODEL_BRIDGE_QUERIES // len(chosen)])
 
     def model_topics(self) -> None:
-        """One semantic search per topic phrase, 5 rows per class; they only take the seeds the names left."""
-        if not self.model.topics:
+        """One semantic search per topic of the part, 5 rows per class; they only take the seeds the names left."""
+        part = self.cur
+        if not part.item.topics:
             return
         if self.retriever is None:
             self.note("semantic_search: no retriever, so no semantic search of the model topics")
             return
-        for topic in self.model.topics:
-            if len(self.mseeds) >= GATHER_MODEL_SEEDS:
-                self.note(f"model seeds: budget of {GATHER_MODEL_SEEDS} reached, so no more model topics were searched")
+        cap = _part_seeds(part.item)
+        for topic in part.item.topics:
+            if len(part.seeds) >= cap:
+                self.note(f"model seeds of {part.item.id}: budget of {cap} reached, so no more topics were searched")
                 return
-            result = self.model_call("semantic_search", "GATHER_MODEL_SEMANTIC_CALLS", query=topic, top=5)
+            result = self.model_call("semantic_search", query=topic, top=5)
             if result is None:
-                if self.used_model.get("semantic_search", 0) < GATHER_MODEL_SEMANTIC_CALLS:
+                if part.used.get("semantic_search", 0) < _part_cap(part.item, "semantic_search"):
                     self.note("model semantic_search: call failed")
                 break
             for rows in result.values():
                 for row in rows[:GATHER_SEMANTIC_SEEDS]:
-                    if self.store.label(row["iri"]) is not None:
-                        route = f"{_MODEL_ROUTE}: semantic search of topic {topic}"
-                        if not self._model_seed(row["iri"], route, f"mtopic:{topic}"):
-                            return
+                    route = self._route(f"semantic search of topic {topic}")
+                    if self.store.label(row["iri"]) is not None and not self._model_seed(
+                        row["iri"], route, f"mtopic:{topic}"
+                    ):
+                        return
 
     def model_passages(self) -> None:
-        for iri, seed in self.mseeds.items():
-            result = self.model_call("node_passages", "GATHER_MODEL_PASSAGE_CALLS", iri=iri)
+        part = self.cur
+        for iri, seed in part.seeds.items():
+            result = self.model_call("node_passages", iri=iri)
             if result is None:
                 continue
-            fact = self.mfacts.get(iri) or _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
+            fact = part.facts.get(iri) or _Fact(self.store.label(iri) or _tail(iri), _kind(iri))
             weight = ROUTE_WEIGHTS["seed2" if len(seed.routes) >= 2 else "seed"]
             for row in result["passages"]:
                 span = self.session.span(row["reference"])
                 if not isinstance(span, tuple):
                     continue
-                cand = self.mcands.setdefault(span, _Cand())
-                route = f"{_MODEL_ROUTE}: passage of {fact.label}"
+                cand = part.cands.setdefault(span, _Cand())
+                route = self._route(f"passage of {fact.label}")
                 cand.routes[route] = max(cand.routes.get(route, 0), weight)
                 cand.pivots |= seed.pivots
                 _add_once(fact.links, f"{row['predicate']} {row['reference']}", GATHER_FACT_LINKS)
@@ -1087,62 +1156,92 @@ class _Gather:
                     fact.source = row["source"]
 
     def model_cross(self) -> None:
-        """Cross-references of the model text hits: the most agreed, then the best scored, first."""
-        hits = [(span, cand) for span, cand in self.mcands.items() if cand.hit]
+        """Cross-references of the part's text hits: the most agreed, then the best scored, first."""
+        part = self.cur
+        cap = _part_cap(part.item, "cross_references")
+        hits = [(span, cand) for span, cand in part.cands.items() if cand.hit]
         for span, cand in sorted(hits, key=lambda item: (-len(item[1].pivots), -item[1].score, item[0])):
             where = span_ref(*span)
             if where in self.crossed:
                 continue
-            result = self.model_call("cross_references", "GATHER_MODEL_CROSS_CALLS", reference=where)
+            result = self.model_call("cross_references", reference=where)
             if result is None:
-                if self.used_model.get("cross_references", 0) >= GATHER_MODEL_CROSS_CALLS:
+                if part.used.get("cross_references", 0) >= cap:
                     return
                 continue
             for row in result["references"]:
                 other = self.session.span(row["from"] if row["direction"] == "incoming" else row["to"])
                 if isinstance(other, tuple):
-                    route = f"{_MODEL_ROUTE}: cross-reference of {where} ({row['votes']} votes)"
-                    target = self.mcands.setdefault(other, _Cand())
+                    route = self._route(f"cross-reference of {where} ({row['votes']} votes)")
+                    target = part.cands.setdefault(other, _Cand())
                     weight = min(CROSS_MAX, row["votes"] // 2)
                     target.routes[route] = max(target.routes.get(route, 0), weight)
                     target.pivots |= cand.pivots
 
-    def model_select(self, taken: set[int], room: int) -> dict[int, None]:
-        """The verses the code evidence lacks, by distinct model items, then score, then Bible order; no equal share."""
+    def _ranked(self, part: "_PartRun", taken: set[int]) -> list[int]:
+        """The part's verses the code evidence lacks: distinct items, then score, then Bible order."""
         items: dict[int, set[str]] = {}
         score: dict[int, int] = {}
-        for span, cand in self.mcands.items():
+        for span, cand in part.cands.items():
             for ordinal in self._ordinals(span):
                 if ordinal not in taken:
                     items.setdefault(ordinal, set()).update(cand.pivots)
                     score[ordinal] = max(score.get(ordinal, 0), cand.score)
-        ranked = sorted(items, key=lambda o: (-len(items[o]), -score[o], o))
-        if len(ranked) > room:
-            self.note(f"model verses: cap of {room} verse slots reached")
-        return dict.fromkeys(ranked[: max(room, 0)])
+        return sorted(items, key=lambda o: (-len(items[o]), -score[o], o))
 
-    def _model_phase(self, taken: set[int]) -> tuple[tuple[Verse, ...], tuple[Fact, ...]]:
-        self.session.max_verses += GATHER_MODEL_VERSES  # the 200 verses of an `ok` understanding
-        self.session.max_calls += GATHER_MODEL_READ_BUDGET  # its reads, on top of the 273 calls
-        self.model_names()
-        self.model_phrases()
-        self.model_bridge()
-        self.model_topics()
+    def _run_part(self, part: "_PartRun") -> None:
+        self.cur = part
+        steps = (
+            (self.model_names, self.model_phrases, self.model_bridge, self.model_topics)
+            if part.item.layer == "literal"
+            else (self.model_topics, self.model_names, self.model_phrases, self.model_bridge)
+        )  # a theme reaches the graph through topics first, a literal part through names first
+        for step in steps:
+            step()
         self.model_passages()
         self.model_cross()
-        chosen = self.model_select(taken, min(GATHER_MODEL_VERSES, self.session.max_verses - len(taken)))
+
+    def _model_phase(self, taken: set[int]) -> tuple[tuple[Verse, ...], tuple[Fact, ...]]:
+        self.session.max_verses += GATHER_PLAN_VERSES  # the 220 verses of an `ok` plan
+        self.session.max_calls += GATHER_PLAN_READ_BUDGET  # its reads, on top of the 293 calls
+        runs = [_PartRun(item) for item in self.plan.parts]
+        for run in runs:
+            self._run_part(run)
+        literal = [r for r in runs if r.item.layer == "literal"]
+        themes = [r for r in runs if r.item.layer != "literal"]
+        room = max(min(GATHER_PLAN_VERSES, self.session.max_verses - len(taken)), 0)
+        ranked = {id(r): self._ranked(r, taken) for r in runs}
+        if len({o for r in runs for o in ranked[id(r)]}) > room:
+            self.note(f"model verses: cap of {room} verse slots reached")
+        kept = share_slots(
+            [ranked[id(r)] for r in literal], [ranked[id(r)] for r in themes], room, GATHER_LITERAL_VERSES
+        )
+        chosen: dict[int, None] = {}
+        owner: dict[int, _PartRun] = {}
+        for run, picked in zip([*literal, *themes], kept, strict=True):
+            for ordinal in picked:
+                chosen[ordinal] = None
+                owner[ordinal] = run
         texts = self.read_texts(chosen, model=True)
-        routes = self._route_lists(self.mcands, sorted(texts), self._ordinals)
+        routes: dict[int, list[str]] = {}
+        for run in runs:
+            mine = sorted(o for o in texts if owner.get(o) is run)
+            routes |= self._route_lists(run.cands, mine, self._ordinals)
         verses = tuple(Verse(cite(o), o, texts[o], tuple(routes[o]), False, False, True) for o in sorted(texts))
+        facts_kept = share_slots(
+            [list(r.facts) for r in literal], [list(r.facts) for r in themes], GATHER_PLAN_FACTS, GATHER_LITERAL_FACTS
+        )
         facts = tuple(
             Fact(iri, f.label, f.kind, f.parent, f.source, tuple(f.links), tuple(f.marks), tuple(f.routes), True)
-            for iri, f in self.mfacts.items()
+            for run, picked in zip([*literal, *themes], facts_kept, strict=True)
+            for iri in picked
+            for f in (run.facts[iri],)
         )
         return verses, facts
 
     def model_phase(self, taken: set[int]) -> tuple[tuple[Verse, ...], tuple[Fact, ...]]:
-        """The model verses and facts; none when the understanding is not `ok` or the phase fails (a note)."""
-        if not self.model.active:
+        """The plan verses and facts; none when the plan is not `ok` or the phase fails (a note)."""
+        if not self.plan.active:
             return (), ()
         try:
             return self._model_phase(taken)
@@ -1189,29 +1288,123 @@ class _Gather:
             ("verses_added", sum(v.round_two for v in verses)),
         )
         return GatherResult(
-            verses, facts, tuple(self.notes), tuple(self.session.trace), counts, round_two, self.model.active
+            verses, facts, tuple(self.notes), tuple(self.session.trace), counts, round_two, self.plan.active
         )
 
 
-class _ModelItems(NamedTuple):
+class _PartItems(NamedTuple):
+    """The cleaned items of one part, ready to search."""
+
+    id: str
+    layer: str  # `literal` or `underlying`
     names: tuple[str, ...] = ()
     phrases: tuple[str, ...] = ()
     topics: tuple[str, ...] = ()
-    active: bool = False  # the understanding is `ok`: the model phase runs and the caps are 200 verses and 86 facts
+    lone: bool = False  # the only part of the plan and literal: it takes the whole plan budget (design section 5)
+
+
+class _PlanItems(NamedTuple):
+    parts: tuple[_PartItems, ...] = ()  # literal parts first, then the themes, each in plan order
+    active: bool = False  # the plan is `ok`: the plan phase runs and the caps are 220 verses and 92 facts
+
+
+@dataclass
+class _PartRun:
+    """The state of one part of the plan phase: its own calls, seeds, facts, candidates and text hits."""
+
+    item: _PartItems
+    used: dict[str, int] = field(default_factory=dict)
+    seeds: dict[str, _Seed] = field(default_factory=dict)
+    facts: dict[str, _Fact] = field(default_factory=dict)
+    cands: dict[tuple[int, int], _Cand] = field(default_factory=dict)
+    hits: dict[str, list[int]] = field(default_factory=dict)  # phrase pivot -> its text hits, in order
+
+
+_CAP_NAMES = {
+    "search_text": "SEARCH_CALLS",
+    "lookup_name": "LOOKUP_CALLS",
+    "semantic_search": "SEMANTIC_CALLS",
+    "node_passages": "PASSAGE_CALLS",
+    "cross_references": "CROSS_CALLS",
+}
+
+
+def _part_cap(item: "_PartItems", tool: str) -> int:
+    """The call cap of a tool for this part (read at call time); a lone literal part has the whole plan budget."""
+    kind = "LONE" if item.lone else "LITERAL" if item.layer == "literal" else "THEME"
+    return globals()[f"GATHER_{kind}_{_CAP_NAMES[tool]}"]
+
+
+def _part_seeds(item: "_PartItems") -> int:
+    return GATHER_LONE_SEEDS if item.lone else GATHER_LITERAL_SEEDS if item.layer == "literal" else GATHER_THEME_SEEDS
+
+
+def _split(count: int, parts: int) -> list[int]:
+    """`count` slots over `parts` parts: equal, the remainder one slot each in order."""
+    return [count // parts + (1 if index < count % parts else 0) for index in range(parts)]
+
+
+def share_slots(literal: list[list], themes: list[list], total: int, guaranteed: int) -> list[list]:
+    """Choose from the ranked candidates of each part (literal parts first, then themes) within `total` slots.
+
+    The literal parts own `guaranteed` slots (shared equally) and the themes the rest (`rest // t` each, the remainder
+    one slot each in plan order); with no theme the literal parts own all of `total`. A candidate chosen by an earlier
+    part is never chosen again. Slots the literal parts cannot fill go to the themes first, slots a theme cannot fill
+    to the literal parts first; routes add candidates to a part's list and so only fill that part's share. Pure and
+    deterministic; returns the chosen candidates per part, in the order of `literal + themes`.
+    """
+    parts = [*literal, *themes]
+    if not parts:
+        return []
+    guaranteed = min(guaranteed, total)
+    quota = (
+        _split(total, len(literal))
+        if not themes
+        else _split(guaranteed, len(literal)) + _split(total - guaranteed, len(themes))
+    )
+    chosen: list[list] = [[] for _ in parts]
+    taken: set = set()
+
+    def take(index: int, room: int) -> int:
+        made = 0
+        for candidate in parts[index]:
+            if made >= room:
+                break
+            if candidate not in taken:
+                taken.add(candidate)
+                chosen[index].append(candidate)
+                made += 1
+        return made
+
+    for index, room in enumerate(quota):
+        take(index, room)
+    split = len(literal)
+    free_literal = sum(quota[:split]) - sum(len(c) for c in chosen[:split])
+    free_themes = sum(quota[split:]) - sum(len(c) for c in chosen[split:])
+    for free, order in (
+        (free_themes, [*range(split), *range(split, len(parts))]),  # a theme's free slots: the literal parts first
+        (free_literal, [*range(split, len(parts)), *range(split)]),  # a literal part's free slots: the themes first
+    ):
+        for index in order:
+            if free <= 0:
+                break
+            free -= take(index, free)
+    return chosen
 
 
 def kind_is_model(pivot: str) -> bool:
     return pivot.partition(":")[0] in _MODEL_KINDS
 
 
-def _model_items(found: Pivots, understanding, bible: Bible) -> _ModelItems:
-    """The items of an `ok` understanding that no code pivot already holds, reference-like ones dropped (section 15.5).
+def _plan_items(found: Pivots, understanding, bible: Bible) -> _PlanItems:
+    """The items of an `ok` plan that no code pivot already holds, reference-like ones dropped, per part.
 
-    The understanding call returns no reference; an item that still reads as one is dropped here as well, so no verse
-    ever enters because the model named it. `about` is only recorded in the trace: it orders nothing (section 15.14.3).
+    The plan returns no reference; an item that still reads as one is dropped here as well, so no verse ever enters
+    because the model named it. A part's `text` and `reason` are never read. A saved understanding of WI-038 (no parts)
+    is one literal part `L1`. Literal parts come first, then the themes, each in plan order.
     """
     if understanding is None or str(getattr(understanding, "status", "")) != "ok":
-        return _ModelItems()
+        return _PlanItems()
     books = default_books(bible)  # the book names of the local Bible file as well as the codes
 
     def clean(items, held: tuple[str, ...]) -> tuple[str, ...]:
@@ -1223,10 +1416,29 @@ def _model_items(found: Pivots, understanding, bible: Bible) -> _ModelItems:
                 kept.append(item.strip())
         return tuple(kept)
 
-    names = clean(understanding.names, found.names)
-    phrases = clean(understanding.phrases, found.windows + found.quotes + found.words + found.names)
-    topics = clean(understanding.topics, ())
-    return _ModelItems(names, phrases, topics, True)
+    raw = getattr(understanding, "parts", ()) or (
+        types.SimpleNamespace(
+            id="L1",
+            layer="literal",
+            names=understanding.names,
+            phrases=understanding.phrases,
+            topics=understanding.topics,
+        ),
+    )
+    parts = [
+        _PartItems(
+            part.id,
+            "literal" if part.layer == "literal" else "underlying",
+            clean(part.names, found.names),
+            clean(part.phrases, found.windows + found.quotes + found.words + found.names),
+            clean(part.topics, ()),
+        )
+        for part in raw
+    ]
+    if len(parts) == 1 and parts[0].layer == "literal":
+        parts[0] = parts[0]._replace(lone=True)
+    parts.sort(key=lambda part: part.layer != "literal")  # stable: plan order inside each layer
+    return _PlanItems(tuple(parts), True)
 
 
 def gather(found: Pivots, session: Session, retriever, *, question: str = "", understanding=None) -> GatherResult:

@@ -302,3 +302,90 @@ def test_a_model_verse_is_counted_apart_and_is_not_a_round_one_verse():
     row = replay.question_row(1, gathered, evidence, None, table)
     assert [(i["in_evidence"], i["in_round_one"]) for i in row["items"]] == [(True, True), (True, False)]
     assert row["model_verses"] == 1
+
+
+# --- TASK-164: --plan <folder>, validated plan files read from outside the repository (design sections 5 and 14)
+
+PLAN_FILE = {
+    "parts": [
+        {
+            "id": "L1", "layer": "literal", "text": "an invented part", "kind": "passage", "reason": "",
+            "names": [], "topics": [], "phrases": ["verse one"],
+        }
+    ]
+}  # fmt: skip
+
+
+@pytest.fixture
+def plan_dir(tmp_path):
+    folder = tmp_path / "plan"
+    folder.mkdir()
+    (folder / "3.json").write_text(json.dumps(PLAN_FILE), encoding="utf-8")
+    return folder
+
+
+def test_a_plan_file_reaches_a_verse_the_question_does_not_and_both_coverages_are_reported(world, queries, plan_dir):
+    code, out, err = replayed(world, queries, "--plan", str(plan_dir))
+    assert code == 0, err
+    rows = rows_of(world)
+    assert rows[3]["understanding"] == "used"
+    assert [i["in_evidence"] for i in rows[3]["items"]] == [True]
+    assert [i["in_evidence"] for i in rows[3]["items_without"]] == [False]
+    assert rows[3]["parts"] == {"L1": 1}  # the plan verses of each part, ids and counts only
+    assert rows[1]["understanding"] == "none" and "items_without" not in rows[1]
+    assert "the supplied plan" in out
+
+
+def test_a_plan_file_is_validated_and_a_bad_one_gives_the_code_pivots_alone(world, queries, plan_dir):
+    bad = {"parts": [{**PLAN_FILE["parts"][0], "kind": "theological"}]}  # a kind that does not fit its layer
+    (plan_dir / "3.json").write_text(json.dumps(bad), encoding="utf-8")
+    assert replayed(world, queries, "--plan", str(plan_dir))[0] == 0
+    row = rows_of(world)[3]
+    assert row["understanding"] == "rejected:empty" and [i["in_evidence"] for i in row["items"]] == [False]
+    (plan_dir / "3.json").write_text(json.dumps({"parts": 5}), encoding="utf-8")
+    replayed(world, queries, "--plan", str(plan_dir))
+    assert rows_of(world)[3]["understanding"] == "rejected:types"
+    (plan_dir / "3.json").write_text(json.dumps({**PLAN_FILE, "status": "fallback:json"}), encoding="utf-8")
+    replayed(world, queries, "--plan", str(plan_dir))
+    assert rows_of(world)[3]["understanding"] == "fallback"
+    (plan_dir / "3.json").write_text("not json", encoding="utf-8")
+    replayed(world, queries, "--plan", str(plan_dir))
+    assert rows_of(world)[3]["understanding"] == "rejected:json"
+
+
+def test_without_a_plan_the_evidence_is_the_same_as_with_no_option(world, queries, plan_dir, tmp_path):
+    replayed(world, queries)
+    plain = rows_of(world)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    replayed(world, queries, "--plan", str(empty))
+    for number, row in rows_of(world).items():
+        assert (row["verses"], row["facts"], row["evidence_chars"]) == (
+            plain[number]["verses"], plain[number]["facts"], plain[number]["evidence_chars"],
+        )  # fmt: skip
+
+
+def test_the_plan_folder_must_exist_and_lie_outside_the_repository_and_not_with_the_items(
+    world, queries, plan_dir, items_dir, tmp_path
+):
+    assert replayed(world, queries, "--plan", str(tmp_path / "nope"))[0] == 2
+    inside = replay.ROOT / "plan-folder-that-never-exists-xyz"
+    code, _, err = replayed(world, queries, "--plan", str(inside))
+    assert code == 2 and "outside the repository" in err
+    code, _, err = replayed(world, queries, "--plan", str(plan_dir), "--understanding", str(items_dir))
+    assert code == 2 and "not both" in err
+
+
+def test_the_report_with_a_plan_holds_no_part_text(world, queries, plan_dir):
+    code, out, err = replayed(world, queries, "--plan", str(plan_dir))
+    assert code == 0
+    raw = (world / "replay" / "replay.json").read_text(encoding="utf-8")
+    assert "an invented part" not in raw + out + err and "verse one" not in raw + out + err
+
+
+def test_the_same_label_seed_switch_is_set_by_the_replay_option_only(world, queries, monkeypatch):
+    from bible_ontology import thinking_gather
+
+    monkeypatch.setattr(thinking_gather, "SAME_LABEL_SEED", False)  # restored after the test
+    assert replayed(world, queries)[0] == 0 and thinking_gather.SAME_LABEL_SEED is False
+    assert replayed(world, queries, "--same-label-seed")[0] == 0 and thinking_gather.SAME_LABEL_SEED is True
