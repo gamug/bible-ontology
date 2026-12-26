@@ -70,6 +70,16 @@ def route_ttl() -> str:
         *form_claims("person:Zam", {"Y1": [f"GEN.5.{n}" for n in range(1, 26)]}),
         *form_claims("place:Salem", {"S1": ["GEN.6.1", "GEN.6.2"], "S2": ["GEN.6.2"]}),
         *form_claims("group:Rho", {"R1": ["GEN.6.10"]}),
+        *[passage_line(f"GEN.7.{n}", 1007000 + n) for n in range(1, 5)],
+        *[passage_line(f"GEN.8.{n}", 1008000 + n) for n in range(1, 9)],
+        'person:Qux a bo:Person ; bo:labelEn "Qux" .',
+        'person:Pax a bo:Person ; bo:labelEn "Pax" .',
+        # Qux: the form with the largest id reaches the most verses
+        *form_claims("person:Qux", {"Q1": ["GEN.7.1"], "Q2": ["GEN.7.1"], "Q3": ["GEN.7.1"]}),
+        *form_claims("person:Qux", {"Q4": [f"GEN.8.{n}" for n in range(1, 9)]}),
+        # Pax: GEN 7:2 is reached by 3 forms, 7:3 by 2, 7:1 and 7:4 by 1 each (a tie that Bible order breaks)
+        *form_claims("person:Pax", {"P1": ["GEN.7.1", "GEN.7.2"], "P2": ["GEN.7.2", "GEN.7.3"]}),
+        *form_claims("person:Pax", {"P3": ["GEN.7.2", "GEN.7.3", "GEN.7.4"]}),
         *form_claims("person:Zob", {"X1": [f"GEN.6.{n}" for n in range(11, 31)]}),
     ]
     return PRE + HEAD + "\n".join(lines) + "\n"
@@ -384,6 +394,33 @@ def test_a_kind_that_runs_no_route_has_no_route_fact_to_rank(store, bible):
     # the design ranks route facts after the topic facts for other kinds; no other kind runs a route that makes a fact
     result = go(store, bible, literal(kind="topic", names=("Zed",)))
     assert not [f for f in result.facts if any(r.endswith(("L1: tribe", "L1: parents")) for r in f.routes)]
+
+
+# --- the orders: forms, verses and members
+
+
+def test_the_forms_read_are_the_first_three_by_id_not_the_most_frequent(store, bible, monkeypatch):
+    # rule of the build: the route cannot know a form's frequency without a query, so it takes the first 3 forms by id
+    spy = Spy(store, monkeypatch)
+    result = go(store, bible, literal(names=("Qux",)))
+    assert {s for _, s in spy.of("occursIn")} == {f"{ID}form/Q1", f"{ID}form/Q2", f"{ID}form/Q3"}
+    assert route_verses(result, "L1", "passages") == ["GEN 7:1"]  # Q4 reaches 8 verses and is not read
+
+
+def test_verses_rank_by_the_forms_that_reach_them_then_bible_order(store, bible, monkeypatch):
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 3)
+    result = go(store, bible, literal(names=("Pax",)))
+    # 7:2 (3 forms) and 7:3 (2 forms) first; 7:1 and 7:4 tie on 1 form and Bible order takes 7:1
+    assert route_verses(result, "L1", "passages") == ["GEN 7:1", "GEN 7:2", "GEN 7:3"]
+    monkeypatch.setattr(thinking_gather, "GATHER_PLAN_VERSES", 2)
+    assert route_verses(go(store, bible, literal(names=("Pax",))), "L1", "passages") == ["GEN 7:2", "GEN 7:3"]
+
+
+def test_the_members_of_a_tribe_are_the_first_ten_by_id(store, bible):
+    result = go(store, bible, literal(kind="group", names=("Rho",)))
+    (fact,) = route_facts(result, "L1", "tribe")
+    assert list(fact.links) == [f"member Member {n:02d}" for n in range(1, 11)]
+    assert len(fact.links) == 10
 
 
 # --- the gates by the kind of the node
