@@ -26,7 +26,7 @@ dev = [
 # WI-032 (TASK-123): the int8 vectors; CI never installs this group (uv sync --locked --group retrieval).
 retrieval = [
     # CUDA 12 build (1.22 and older on PyPI): a driver that supports CUDA 12.x is enough; 1.24 and newer need CUDA 13.
-    "onnxruntime-gpu>=1.20,<1.23",
+    "onnxruntime-gpu>=1.20,<1.33",
     # The CUDA 12 libraries the build loads, so no system-wide CUDA Toolkit or cuDNN install is needed.
     "nvidia-cuda-runtime-cu12>=12",
     "nvidia-cublas-cu12>=12",
